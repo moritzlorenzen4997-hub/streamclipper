@@ -1,6 +1,6 @@
 // node test.js  –  lässt Computergegner gegeneinander spielen und prüft Regeln und Balance
 require('./js/data.js'); require('./js/sim.js');
-const { Game, LEVELS, botDeck, CARDS } = KF, assert = require('assert');
+const { Game, LEVELS, botDeck, CARDS, CONST } = KF, assert = require('assert');
 const N = +process.argv[2] || 60, OFF = +process.argv[3] || 0, win = [0, 0, 0, 0, 0], use = {}, won = {}; let len = 0, maxE = 0, ot = 0, crowns = 0, ko = 0, stuck = 0;
 for (let g = OFF; g < OFF + N; g++) {
   let s = g * 7919 + 1; const r = () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x1234567 >>> 0; return s / 4294967296; };
@@ -9,7 +9,8 @@ for (let g = OFF; g < OFF + N; g++) {
   const seen = new Map(); let chaos = 0;
   while (!G.over) {
     G.step(0.05); maxE = Math.max(maxE, G.ents.length);
-    for (const e of G.events) if (e.k === 'chaos') chaos++; G.events.length = 0;
+    for (const e of G.events) if (e.k === 'chaos') chaos++; for (const e of G.events) if (e.k === 'attack') { const w = G.byId.get(e.id); assert(!(w && w.tower && Math.abs(e.x) < CONST.HALF && Math.abs(e.z) < CONST.HALF), 'Turm trifft die Mitte'); }
+    G.events.length = 0;
     for (const e of G.ents) {
       assert(isFinite(e.x + e.z + e.hp), 'NaN bei ' + e.card);
       assert(e.tower || e.layer === 'a' || G.inside(e.x, e.z, -0.05), e.card + ' außerhalb');

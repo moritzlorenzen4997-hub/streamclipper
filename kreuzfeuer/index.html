@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Kreuzfeuer Arena</title>
-<meta name="claude:search" content="A cartoon 3D real-time strategy card battler with a cross-shaped arena. Four bases fight in two duels, top against bottom and left against right, and all troops collide in the middle. Players drag troop cards for ground, air and underground units and pick a chaos ability every 30 seconds. Similar to tower rush and lane battle games.">
+<meta name="claude:search" content="A 3D real-time strategy card battler with a cross-shaped arena. Four bases fight in two duels, top against bottom and left against right, and all troops collide in the middle. Players drag troop cards for ground, air and underground units and pick a chaos ability every 30 seconds. Similar to tower rush and lane battle games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 @font-face{font-family:"Lilita One";src:url(fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
@@ -9,7 +9,7 @@
 :root{color-scheme:light;--ink:#17203a;--blue:#2f86ff;--pink:#ff4fa3;--gold:#ffc933;--panel:#f3f6ff}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:#27a9c4;color:var(--ink);font:800 16px/1.35 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+body{margin:0;background:#123c48;color:var(--ink);font:800 16px/1.35 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 h1,h2,b,button,.num{font-family:"Lilita One",Nunito,sans-serif;font-weight:400}
 h1,h2,p{margin:0}
 [hidden]{display:none!important}
@@ -68,27 +68,27 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #menu h1{font-size:clamp(48px,14vw,84px);line-height:1;margin-top:max(16px,3vh);-webkit-text-stroke-width:10px;text-align:center}
 #sheet{width:min(560px,100%);max-height:66%;overflow-y:auto;touch-action:pan-y;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 0 0 4px var(--ink);padding:14px 14px max(16px,env(safe-area-inset-bottom));display:grid;gap:12px;grid-auto-rows:max-content}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between}
-#lv{display:flex;background:#d5ddf3;border-radius:13px;padding:4px;flex:1}#lv button{flex:1;background:none;border-radius:10px;min-height:44px;padding:0 4px}#lv [aria-pressed=true]{background:var(--blue);color:#fff}
+.seg{display:flex;background:#d5ddf3;border-radius:13px;padding:4px;flex:1}.seg button{flex:1;background:none;border-radius:10px;min-height:44px;padding:0 4px}.seg [aria-pressed=true]{background:var(--blue);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px 9px}
 #sheet h2{font-size:21px}#sheet .card.sel{transform:none}
 #info{background:#dfe7fb;border-radius:12px;padding:8px 12px;font-size:14px;min-height:60px}#info b{font-size:17px}
 .wide #menu{flex-direction:row;padding-left:4vw}.wide #sheet{height:100%;max-height:none;width:min(430px,54%);border-radius:22px 0 0 22px;align-content:start}.wide #menu h1{font-size:clamp(38px,7vw,84px)}
 #end .res{background:var(--panel);border-radius:18px;box-shadow:0 0 0 4px var(--ink);padding:14px 22px;display:grid;gap:8px;min-width:270px;font-size:17px}
 #end .res div{display:flex;justify-content:space-between;gap:24px}.ov .row{justify-content:center;flex-wrap:wrap}
-#load{position:fixed;inset:0;background:#27a9c4;display:grid;place-content:center;text-align:center;font-size:44px}
+#load{position:fixed;inset:0;background:#123c48;display:grid;place-content:center;text-align:center;font-size:44px}
 @media(max-width:380px){.duel i{min-width:50px}#clock{padding:4px 9px}.opt{padding:7px 5px 11px}}
 @media(prefers-reduced-motion:reduce){#msg.on,#feed div{animation-timing-function:steps(1)}}
 </style></head><body>
 <canvas id="gl" aria-label="Spielfeld"></canvas><canvas id="fx" aria-hidden="true"></canvas>
-<div id="top" hidden><div class="duels" id="duels"></div><div id="clock"><b id="time">3:00</b><span id="nx">Chaos in 30</span></div><div id="btns"><button class="sq" id="snd" aria-label="Ton an oder aus"></button><button class="sq" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button></div></div>
+<div id="top" hidden><div class="duels" id="duels"></div><div id="clock"><b id="time">3:00</b><span id="nx">Chaos in 30</span></div><div id="btns"><button class="sq" id="eye" aria-label="Zwischen eigener und gegnerischer Basis wechseln"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg></button><button class="sq" id="snd" aria-label="Ton an oder aus"></button><button class="sq" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button></div></div>
 <div id="feed"></div><div id="msg" class="num out" role="status"></div>
 <div id="hand" hidden><div id="en"><b id="ev">5</b><div id="bar"><u></u></div></div></div>
 <div id="menu" hidden><h1 class="out">Kreuzfeuer</h1><div id="sheet">
-<div class="row"><div id="lv" role="group" aria-label="Stärke der Gegner"></div><button class="big" id="go">Kampf</button></div>
-<div id="info"></div><h2>Dein Deck</h2><div class="grid" id="deck"></div><h2>Weitere Karten</h2><div class="grid" id="coll"></div></div></div>
+<div class="row"><div id="lv" class="seg" role="group" aria-label="Stärke der Gegner"></div><button class="big" id="go">Kampf</button></div>
+<div id="info"></div><h2>Dein Deck</h2><div class="grid" id="deck"></div><h2>Weitere Karten</h2><div class="grid" id="coll"></div><h2>Grafik</h2><div class="seg gq"></div></div></div>
 <div class="ov" id="chaos" hidden><h2 class="out">Wähle dein Chaos!</h2><div id="opts"></div><div id="cd"><u></u></div></div>
-<div class="ov" id="pz" hidden><h2 class="out">Pause</h2><div class="row"><button class="big" id="res">Weiter</button><button class="big" id="quit">Aufgeben</button></div></div>
+<div class="ov" id="pz" hidden><h2 class="out">Pause</h2><div class="seg gq" style="width:min(420px,90vw)"></div><div class="row"><button class="big" id="res">Weiter</button><button class="big" id="quit">Aufgeben</button></div></div>
 <div class="ov" id="end" hidden><h2 class="out" id="et"></h2><div class="res" id="er"></div><div class="row"><button class="big" id="again">Nochmal</button><button class="big" id="home">Menü</button></div></div>
 <div id="load" class="num out">Kreuzfeuer</div>
-<script src="js/three.min.js"></script><script src="js/data.js"></script><script src="js/sim.js"></script><script src="js/models.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
+<script src="js/three.min.js"></script><script src="js/noise.js"></script><script src="js/data.js"></script><script src="js/sim.js"></script><script src="js/meshes.js"></script><script src="js/models.js"></script><script src="js/gfx.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
 </body></html>

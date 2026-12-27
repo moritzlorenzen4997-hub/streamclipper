@@ -26,7 +26,7 @@
         return T;
       });
       for (const T of this.teams) {
-        T.towers = [['king', 0, 13], ['side', -4, 9], ['side', 4, 9]].map(([k, x, z]) => {
+        T.towers = [['king', 0, C.KING_Z], ['side', -4, C.SIDE_Z], ['side', 4, C.SIDE_Z]].map(([k, x, z]) => {
           const [wx, wz] = toWorld(T.i, x, z), s = C.TOWERS[k];
           return this.add({ tower: k, team: T.i, x: wx, z: wz, s, hp: s.hp, max: s.hp, layer: 'g', cd: 0 });
         });
@@ -39,13 +39,13 @@
     ev(k, o) { this.events.push(Object.assign({ k }, o)); }
     layerOf(e) { return e.tower ? 'g' : e.layer === 'u' && e.surf > 0 ? 'g' : e.layer; }
     // Boden aus fünf Feldern in Kreuzform
-    inside(x, z, m) { const h = C.HALF - m, l = C.END - m; return (Math.abs(x) <= h && Math.abs(z) <= l) || (Math.abs(z) <= h && Math.abs(x) <= l); }
+    inside(x, z, m) { const h = C.HALF - m, a = C.ARM - m, l = C.END - m; x = Math.abs(x); z = Math.abs(z); return (x <= h && z <= h) || (x <= a && z <= l) || (z <= a && x <= l); }
 
     canPlace(t, id, x, z) {
       if (CARDS[id].spell) return this.inside(x, z, 0);
       const [lx, lz] = toLocal(t, x, z);
       const free = this.teams[RIVAL[t]].towers.some(w => w.hp <= 0);
-      return Math.abs(lx) <= C.HALF - 0.3 && lz <= C.END - 0.3 && lz >= (free ? 0.5 : C.HALF);
+      return Math.abs(lx) <= C.ARM - 0.3 && lz <= C.END - 0.3 && lz >= (free ? 0.5 : C.HALF);
     }
     play(t, slot, x, z) {
       const T = this.teams[t], id = T.hand[slot], s = T.st[id];
@@ -66,11 +66,13 @@
       return e;
     }
     confine(e) {
-      const m = e.s.r * 0.6, h = C.HALF - m, l = C.END - m;
+      const m = e.s.r * 0.6, h = C.HALF - m, a = C.ARM - m, l = C.END - m;
       e.x = clamp(e.x, -l, l); e.z = clamp(e.z, -l, l);
-      if (e.layer !== 'a' && Math.abs(e.x) > h && Math.abs(e.z) > h) {
-        if (Math.abs(e.x) < Math.abs(e.z)) e.x = Math.sign(e.x) * h; else e.z = Math.sign(e.z) * h;
-      }
+      if (e.layer === 'a' || this.inside(e.x, e.z, m)) return;
+      // auf den nächstgelegenen begehbaren Punkt zurücksetzen
+      const x = Math.abs(e.x), z = Math.abs(e.z); let best = null, bd = 1e9;
+      for (const [w, d] of [[h, h], [a, l], [l, a]]) { const X = Math.min(x, w), Z = Math.min(z, d), q = Math.hypot(X - x, Z - z); if (q < bd) { bd = q; best = [X, Z]; } }
+      e.x = Math.sign(e.x) * best[0]; e.z = Math.sign(e.z) * best[1];
     }
 
     // ---- Chaos-Auswahl ----
@@ -196,14 +198,14 @@
       let best = null, bd = max;
       for (const o of this.ents) {
         if (!this.hostile(e.team, o) || o.wait > 0 || (unitsOnly && o.tower) || !this.canHit(e.s.hits, o)) continue;
-        const d = D(e, o) - o.s.r - (e.tower ? 0 : e.s.r); if (d < bd) { bd = d; best = o; }
+        const d = D(e, o) - o.s.r - e.s.r; if (d < bd) { bd = d; best = o; }
       }
       return best;
     }
     towerTick(e, dt) {
       e.cd -= dt; if (e.cd > 0) return;
       let t = this.byId.get(e.tid);
-      if (!t || t.hp <= 0 || !this.canHit(e.s.hits, t) || D(e, t) - t.s.r > e.s.range) t = this.nearest(e, e.s.range, true);
+      if (!t || t.hp <= 0 || !this.canHit(e.s.hits, t) || D(e, t) - t.s.r - e.s.r > e.s.range) t = this.nearest(e, e.s.range, true);
       e.tid = t && t.id; if (t) { e.cd = e.s.rate; this.shoot(e, t); }
     }
     unitTick(e, dt) {
@@ -225,7 +227,7 @@
       let dx = gx - e.x, dz = gz - e.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       if (e.layer !== 'a') {
         // Um Ecken der Kreuzform laufen, wenn das Ziel in einem anderen Arm liegt
-        const h = C.HALF - 0.6; if (Math.abs(e.x) > C.HALF && Math.abs(gx) < C.HALF && Math.abs(gz) > C.HALF || Math.abs(e.z) > C.HALF && Math.abs(gz) < C.HALF && Math.abs(gx) > C.HALF) { const cx = clamp(e.x, -h, h) * 0.8, cz = clamp(e.z, -h, h) * 0.8, k = Math.hypot(cx - e.x, cz - e.z); if (k > 0.3) { dx = (cx - e.x) / k; dz = (cz - e.z) / k; } }
+        const h = C.ARM - 0.6; if (Math.abs(e.x) > C.HALF && Math.abs(gx) < C.HALF && Math.abs(gz) > C.HALF || Math.abs(e.z) > C.HALF && Math.abs(gz) < C.HALF && Math.abs(gx) > C.HALF) { const cx = clamp(e.x, -h, h) * 0.8, cz = clamp(e.z, -h, h) * 0.8, k = Math.hypot(cx - e.x, cz - e.z); if (k > 0.3) { dx = (cx - e.x) / k; dz = (cz - e.z) / k; } }
         if (e.layer === 'g') for (const o of this.ents) {
           if (!o.tower || o.hp <= 0 || o === t) continue;
           const nx = e.x - o.x, nz = e.z - o.z, d = Math.hypot(nx, nz) || 1;
@@ -272,8 +274,8 @@
       const hand = T.hand.map((id, i) => ({ id, i, s: T.st[id] })).filter(c => c.s.cost <= T.energy); if (!hand.length) return;
       const L = e => toLocal(T.i, e.x, e.z);
       const foes = this.ents.filter(e => !e.tower && e.team !== T.i && e.hp > 0);
-      const danger = foes.filter(e => { const [x, z] = L(e); return z > (e.team === T.rival ? 2 : 5) && Math.abs(x) < 7; }).sort((a, b) => L(b)[1] - L(a)[1]);
-      const put = (c, lx, lz) => { const [x, z] = toWorld(T.i, clamp(lx, -5.5, 5.5), clamp(lz, c.s.spell ? -15 : 6.2, 15)); return this.play(T.i, c.i, x, z); };
+      const danger = foes.filter(e => { const [x, z] = L(e); return z > (e.team === T.rival ? 2 : 6) && Math.abs(x) < C.HALF; }).sort((a, b) => L(b)[1] - L(a)[1]);
+      const put = (c, lx, lz) => { const [x, z] = toWorld(T.i, clamp(lx, -5.7, 5.7), clamp(lz, C.HALF + 0.1, 20.5)); return this.play(T.i, c.i, x, z); };
       const spells = hand.filter(c => c.s.spell), units = hand.filter(c => !c.s.spell);
       for (const c of spells) {
         let best = null, bn = 0;
@@ -284,12 +286,12 @@
       if (danger.length) {
         const e = danger[0], [x, z] = L(e), threat = danger.reduce((n, o) => n + (o.s.cost || 2) / (o.s.count || 1), 0);
         const own = this.ents.filter(o => o.team === T.i && !o.tower && L(o)[1] > 2 && o.hp > 0).reduce((n, o) => n + (o.s.cost || 2) / (o.s.count || 1), 0);
-        if (own < threat * 1.2) { const a = units.filter(c => c.s.hits.includes(this.layerOf(e))); if (a.length) { a.sort((p, q) => p.s.cost - q.s.cost); const c = this.rnd() < 0.6 ? a[0] : this.pick(a); return put(c, x * 0.7, Math.max(z + (c.s.range > 2 ? 3 : 0.8), 7)); } }
+        if (own < threat * 1.2) { const a = units.filter(c => c.s.hits.includes(this.layerOf(e))); if (a.length) { a.sort((p, q) => p.s.cost - q.s.cost); const c = this.rnd() < 0.6 ? a[0] : this.pick(a); return put(c, x * 0.7, Math.max(z + (c.s.range > 2 ? 3 : 0.8), C.HALF + 0.6)); } }
       }
       if (!units.length || T.energy < T.bot.save * (this.speed() > 1 ? 0.75 : 1)) return;
       const lane = this.rnd() < 0.5 ? -1 : 1, tank = units.find(c => c.s.hp > 1900), c = tank && this.rnd() < 0.7 ? tank : this.pick(units);
       const front = this.ents.find(o => o.team === T.i && !o.tower && o.s.hp > 1200 && L(o)[1] > 0);
-      put(c, front ? L(front)[0] + (this.rnd() - 0.5) * 2 : lane * (3 + this.rnd() * 2), c === tank ? 11 : front ? Math.max(6.5, L(front)[1] + 1.5) : 6.5 + this.rnd() * 2);
+      put(c, front ? L(front)[0] + (this.rnd() - 0.5) * 2 : lane * (3 + this.rnd() * 2), c === tank ? 12 : front ? Math.max(C.HALF + 0.3, L(front)[1] + 1.5) : C.HALF + 0.3 + this.rnd() * 2);
     }
   }
   const LEVELS = { easy: { name: 'Leicht', pace: 2.6, save: 9.5, rate: 0.75 }, normal: { name: 'Normal', pace: 1.3, save: 7.5, rate: 1 }, hard: { name: 'Schwer', pace: 0.7, save: 6, rate: 1.2 } };

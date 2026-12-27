@@ -9,7 +9,7 @@
   };
   const modIcon = m => IC[m] === LAYER.a || IC[m] === LAYER.u ? IC[m][1] : svg(...IC[m]);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem('kf_' + k)) ?? d; } catch (e) { return d; } }, save = (k, v) => { try { localStorage.setItem('kf_' + k, JSON.stringify(v)); } catch (e) { /* ohne Speicher spielbar */ } };
-  let deck = load('deck', KF.DECK), level = load('level', 'normal'), muted = load('mute', false);
+  let deck = load('deck', KF.DECK), level = load('level', 'normal'), muted = load('mute', false), gq = load('gfx', 'auto');
   if (!Array.isArray(deck) || deck.length !== 8 || new Set(deck).size !== 8 || deck.some(c => !CARDS[c])) deck = KF.DECK.slice(); if (!LEVELS[level]) level = 'normal';
 
   // ---- Ton ----
@@ -36,7 +36,7 @@
   }
   function aim(px, py, done) {
     const T = G.teams[0], id = T.hand[sel]; if (sel < 0 || !id) return; const s = T.st[id]; let [x, z] = view.ground(px, py); const over = document.elementFromPoint(px, py), onBoard = over && over.id === 'gl';
-    const free = G.teams[1].towers.some(w => w.hp <= 0); if (!s.spell && onBoard && Math.abs(x) < 7.5 && z > -9 && z < 17) { x = Math.max(-5.6, Math.min(5.6, x)); z = Math.max(free ? 0.6 : 6.1, Math.min(15, z)); }
+    const free = G.teams[1].towers.some(w => w.hp <= 0); if (!s.spell && onBoard && Math.abs(x) < C.HALF + 0.8 && z > -9 && z < C.END + 2) { x = Math.max(0.4 - C.ARM, Math.min(C.ARM - 0.4, x)); z = Math.max(free ? 0.6 : C.HALF + 0.05, Math.min(C.END - 0.4, z)); }
     const ok = onBoard && G.canPlace(0, id, x, z);
     if (done) { if (ok && T.energy >= s.cost && G.play(0, sel, x, z)) { snd('play'); sel = -1; view.ghost(null); return true; } if (onBoard) { snd('no'); if (T.energy < s.cost) say('Zu wenig Energie'); else if (!s.spell) say('Setze Truppen auf deiner Seite ab'); } view.ghost(id, s, undefined, 0, 0, free); return false; }
     onBoard ? view.ghost(id, s, x, z, ok && T.energy >= s.cost, free) : view.ghost(id, s, undefined, 0, 0, free);
@@ -46,10 +46,13 @@
     b.addEventListener('pointerdown', e => { if (!live()) return; e.preventDefault(); wake(); if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); ptr = { was: sel === i, x: e.clientX, y: e.clientY, drag: false }; sel = i; aim(e.clientX, e.clientY); });
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { sel = i; aim(0, 0); e.preventDefault(); } });
   });
-  addEventListener('pointermove', e => { if (!live() || sel < 0) return; if (ptr && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 12) ptr.drag = true; if (!ptr || ptr.drag) aim(e.clientX, e.clientY); });
-  addEventListener('pointerup', e => { if (!ptr) return; const p = ptr; ptr = null; if (!live()) return; if (p.drag) { aim(e.clientX, e.clientY, true); } else if (p.was) { sel = -1; view.ghost(null); } });
-  addEventListener('pointercancel', () => { ptr = null; if (view) view.ghost(null); sel = -1; });
-  $('gl').addEventListener('pointerdown', e => { if (!live() || ptr || sel < 0) return; aim(e.clientX, e.clientY); ptr = { drag: true, x: e.clientX, y: e.clientY }; });
+  let edge = 0, pan = null;
+  addEventListener('pointermove', e => { if (pan) { if (live()) { view.panBy(-(e.clientY - pan.y)); pan.y = e.clientY; } return; } if (!live() || sel < 0) return; edge = ptr && ptr.drag && G.teams[0].hand[sel] && G.teams[0].st[G.teams[0].hand[sel]].spell ? (e.clientY < 110 ? 1 : 0) : 0; if (ptr && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 12) ptr.drag = true; if (!ptr || ptr.drag) aim(e.clientX, e.clientY); });
+  addEventListener('pointerup', e => { pan = null; edge = 0; if (!ptr) return; const p = ptr; ptr = null; if (!live()) return; if (p.drag) { aim(e.clientX, e.clientY, true); } else if (p.was) { sel = -1; view.ghost(null); } });
+  addEventListener('pointercancel', () => { ptr = pan = null; edge = 0; if (view) view.ghost(null); sel = -1; });
+  $('gl').addEventListener('pointerdown', e => { if (!live() || ptr) return; if (sel < 0) { pan = { y: e.clientY }; return; } aim(e.clientX, e.clientY); ptr = { drag: true, x: e.clientX, y: e.clientY }; });
+  addEventListener('wheel', e => { if (live()) view.panBy(e.deltaY * 0.8); }, { passive: true });
+  $('eye').onclick = () => { if (live()) view.panT = view.panT > (view.zMin + view.zMax) / 2 ? view.zMin : view.zMax; };
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => { if (mode !== 'play') return; if (e.key === 'Escape') setPause(!paused); else if (+e.key >= 1 && +e.key <= 4) { if (!$('chaos').hidden) choose(+e.key - 1); else if (live()) { sel = +e.key - 1; const id = G.teams[0].hand[sel]; view.ghost(id, G.teams[0].st[id], undefined, 0, 0, G.teams[1].towers.some(w => w.hp <= 0)); } } });
 
@@ -65,7 +68,7 @@
   const rngDeck = () => botDeck(Math.random);
   function demo() { G = new Game({ seed: Math.random() * 1e9, decks: [0, 1, 2, 3].map(rngDeck), bots: [0, 1, 2, 3].map(() => LEVELS.hard) }); view.reset(); acc = 0; }
   function show(m) { mode = m; paused = false; ['top', 'hand'].forEach(i => $(i).hidden = m !== 'play'); $('menu').hidden = m !== 'menu'; $('pz').hidden = $('end').hidden = $('chaos').hidden = true; $('feed').textContent = ''; $('msg').classList.remove('on'); sel = -1; ptr = null; if (view) view.ghost(null); size(); }
-  function start() { wake(); G = new Game({ seed: Math.random() * 1e9, decks: [deck, rngDeck(), rngDeck(), rngDeck()], bots: [null, LEVELS[level], LEVELS[level], LEVELS[level]] }); view.reset(); acc = 0; handKey = ''; endT = 0; show('play'); hand(); say('Kampf!'); snd('chaos'); }
+  function start() { wake(); G = new Game({ seed: Math.random() * 1e9, decks: [deck, rngDeck(), rngDeck(), rngDeck()], bots: [null, LEVELS[level], LEVELS[level], LEVELS[level]] }); view.reset(); acc = 0; handKey = ''; endT = 0; show('play'); view.panT = view.zHome; hand(); say('Kampf!'); snd('chaos'); }
   function menu() { demo(); show('menu'); drawDeck(); }
   function setPause(p) { if (mode !== 'play' || G.over || !$('chaos').hidden) return; paused = p; $('pz').hidden = !p; }
   $('go').onclick = $('again').onclick = start; $('home').onclick = $('quit').onclick = menu; $('pause').onclick = () => setPause(true); $('res').onclick = () => { wake(); setPause(false); };
@@ -91,6 +94,8 @@
   }
   function events() {
     for (const e of G.events) {
+      { const o = e.x === undefined || e.k === 'attack' ? G.byId.get(e.id) : e; if (mode === 'play' && o && o.x !== undefined && (o.team === undefined ? Math.abs(o.x) > C.HALF + 0.7 && e.k !== 'tower' : view.hidden(o.team, o.x)) && e.k !== 'tower') continue; }
+      if (e.k === 'tower' && mode === 'play' && e.team > 1) { view.ruin(e); continue; }
       view.event(e); if (mode !== 'play') continue;
       if (e.k === 'attack') snd('hit'); else if (e.k === 'death') snd('death'); else if (e.k === 'blast' || e.k === 'wave') snd('boom'); else if (e.k === 'tower') { snd('tower'); if (e.team < 2 && !e.king) say(e.team ? 'Turm zerstört!' : 'Turm verloren!'); }
       else if (e.k === 'chaos') { snd('chaos'); if (G.speed() > 1 && G.t < C.MATCH - 58) say('Doppelte Energie!'); } else if (e.k === 'overtime') say('Verlängerung!'); else if (e.k === 'chosen') feed(e.team, e.card, e.mod); else if (e.k === 'out' && e.team > 1) say(`${TEAMS[e.team].name} ist raus!`);
@@ -101,23 +106,28 @@
     const w = G.over.winner; $('chaos').hidden = true; $('et').textContent = w === 0 ? 'Sieg!' : w === 1 ? 'Niederlage' : 'Unentschieden'; snd(w === 0 ? 'win' : 'lose');
     const line = (a, b, win) => `<div><b style="color:${TEAMS[a].dark}">${TEAMS[a].name}</b><b>${G.teams[a].crowns} : ${G.teams[b].crowns}</b><b style="color:${TEAMS[b].dark}">${TEAMS[b].name}</b></div>`; $('er').innerHTML = line(0, 1) + line(2, 3); $('end').hidden = false; sel = -1; view.ghost(null);
   }
-  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { t: 0, b: h * 0.6, l: -w * 0.05, r: -w * 0.05 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 60, b: $('hand').offsetHeight + 2, l: 2, r: 2 }; view.resize(w, h, ins); }
+  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 60, b: $('hand').offsetHeight + 2, l: 2, r: 2 }; view.resize(w, h, ins); }
   addEventListener('resize', size);
 
-  // Zu langsam? Auflösung stufenweise senken, zuletzt Schatten aus.
-  let ft = 0, fn = 0;
-  function tune(d) { if (d > 0.5 || document.hidden) return; ft += d; if (++fn < 90) return; const a = ft / fn; ft = fn = 0; if (a < 0.03) return; const q = view.q || 1; if (q > 0.5) { view.q = q - 0.2; size(); } else if (view.sun.castShadow) view.sun.castShadow = false; }
+  // Grafikstufe: von Hand wählbar; bei „Auto“ schaltet das Spiel herunter, wenn es ruckelt.
+  function drawGfx() { for (const b of document.querySelectorAll('.gq')) { b.innerHTML = [['auto', 'Auto'], ...Object.entries(KF.TIERS).map(([k, t]) => [k, t.name])].map(([k, n]) => `<button data-q="${k}" aria-pressed="${k === gq}">${n}</button>`).join(''); for (const x of b.children) x.onclick = () => { gq = x.dataset.q; save('gfx', gq); view.setTier(gq === 'auto' ? load('auto', 'high') : gq); drawGfx(); }; } }
+  let ft = [], warm = 0;
+  function tune(d) {
+    if (d > 1 || document.hidden || gq !== 'auto') { ft = []; return; } if ((warm += d) < 3) return; ft.push(d); if (ft.length < 40) return;
+    const m = ft.sort((a, b) => a - b)[20]; ft = []; if (m < 0.026) return; warm = 1;
+    const k = ['high', 'mid', 'low'], i = k.indexOf(view.tier); if (i < 2) { view.setTier(k[i + 1]); save('auto', k[i + 1]); } else if (view.q > 0.6) { view.q -= 0.15; size(); }
+  }
   let last = 0;
   function frame(now) {
     requestAnimationFrame(frame); tune((now - last) / 1000); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     const pick = !$('chaos').hidden; if (pick) { chaosT += dt; $('cd').firstChild.style.transform = `scaleX(${Math.max(0, 1 - chaosT / 8)})`; if (chaosT >= 8) choose(Math.floor(Math.random() * 3)); }
-    const sp = paused ? 0 : pick ? 0.06 : 1; view.scale = sp; acc += dt * sp;
+    const sp = paused ? 0 : pick ? 0.06 : 1; if (edge) view.panBy(-420 * dt * edge); if (mode === 'menu') view.panT = view.zMin + (view.zMax - view.zMin) * (0.5 + 0.35 * Math.sin(now / 9000)); view.dim = pick ? 0.55 : 0; view.scale = sp; acc += dt * sp;
     while (acc >= 0.05) { acc -= 0.05; if (!G.over) { G.step(0.05); events(); if (G.over && mode === 'play') endT = 1.6; } if (mode === 'play' && G.teams[0].offer && $('chaos').hidden && !G.over) { openChaos(); break; } }
     if (G.over) { if (mode === 'menu') demo(); else if (endT > 0 && (endT -= dt) <= 0) finish(); }
     if (mode === 'play') { hud(); hand(); }
     view.render(G, Math.min(1, acc / 0.05), paused ? 0 : pick ? dt * 0.3 : dt);
   }
   window.KFdebug = () => ({ G, view, mode });
-  const boot = () => { try { view = new KF.View($('gl'), $('fx')); icons = view.icons(); } catch (e) { console.error(e); $('load').textContent = 'Dein Gerät unterstützt kein WebGL.'; return; } menu(); $('load').remove(); requestAnimationFrame(frame); };
+  const boot = () => { try { view = new KF.View($('gl'), $('fx'), gq === 'auto' ? load('auto', 'high') : gq); icons = view.icons(); } catch (e) { console.error(e); $('load').textContent = 'Dein Gerät unterstützt kein WebGL 2.'; return; } drawGfx(); menu(); $('load').remove(); requestAnimationFrame(frame); };
   requestAnimationFrame(() => setTimeout(boot, 30));
 }

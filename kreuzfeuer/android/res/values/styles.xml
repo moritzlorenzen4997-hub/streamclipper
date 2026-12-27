@@ -1,1 +1,1 @@
-<resources><style name="App" parent="@android:style/Theme.Material.NoActionBar.Fullscreen"><item name="android:windowBackground">@color/sea</item></style><color name="sea">#27a9c4</color></resources>
+<resources><style name="App" parent="@android:style/Theme.Material.NoActionBar.Fullscreen"><item name="android:windowBackground">@color/sea</item></style><color name="sea">#123c48</color></resources>
