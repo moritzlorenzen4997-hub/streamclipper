@@ -16,7 +16,7 @@
   }
 
   // ---- Wege: vier Arme, je zwei Brücken über den Fluss, in der Mitte ein Ring um das Becken ----
-  const LN = C.LANE;
+  const LN = C.LANE, inMid = o => Math.abs(o.x) < C.HALF && Math.abs(o.z) < C.HALF; // Türme schießen nie in die Mitte
   function walk(x, z, m) {
     const p = Math.max(Math.abs(x), Math.abs(z)), q = Math.min(Math.abs(x), Math.abs(z));
     if (p <= C.RING - m) { if (Math.hypot(x, z) >= C.POOL + m) return true; }
@@ -261,7 +261,7 @@
     nearest(e, max, unitsOnly) {
       let best = null, bd = max;
       for (const o of this.ents) {
-        if (!this.hostile(e.team, o) || o.wait > 0 || (unitsOnly && o.tower) || !this.canHit(e.s.hits, o)) continue;
+        if (!this.hostile(e.team, o) || o.wait > 0 || (unitsOnly && o.tower) || (e.tower && inMid(o)) || !this.canHit(e.s.hits, o)) continue;
         const d = D(e, o) - o.s.r - e.s.r; if (d >= bd) continue;
         // über den Fluss hinweg nur angreifen, was schon in Reichweite ist
         if (!e.tower && e.layer !== 'a' && d > e.s.range && !clear(e.x, e.z, o.x, o.z)) continue; bd = d; best = o;
@@ -271,7 +271,7 @@
     towerTick(e, dt) {
       e.cd -= dt; if (e.cd > 0) return;
       let t = this.byId.get(e.tid);
-      if (!t || t.hp <= 0 || !this.canHit(e.s.hits, t) || D(e, t) - t.s.r - e.s.r > e.s.range) t = this.nearest(e, e.s.range, true);
+      if (!t || t.hp <= 0 || inMid(t) || !this.canHit(e.s.hits, t) || D(e, t) - t.s.r - e.s.r > e.s.range) t = this.nearest(e, e.s.range, true);
       e.tid = t && t.id; if (t) { e.cd = e.s.rate; this.shoot(e, t); }
     }
     unitTick(e, dt) {
@@ -333,7 +333,7 @@
       const L = e => toLocal(T.i, e.x, e.z);
       const foes = this.ents.filter(e => !e.tower && e.team !== T.i && e.hp > 0);
       const danger = foes.filter(e => { const [x, z] = L(e); return z > (e.team === T.rival ? 2 : 6) && Math.abs(x) < C.HALF; }).sort((a, b) => L(b)[1] - L(a)[1]);
-      const put = (c, lx, lz) => { const [x, z] = toWorld(T.i, clamp(lx, -5.7, 5.7), clamp(lz, C.HALF + 0.1, 20.5)); return this.play(T.i, c.i, x, z); };
+      const put = (c, lx, lz) => { const [x, z] = toWorld(T.i, clamp(lx, -5.7, 5.7), clamp(lz, C.HALF + 0.1, C.END - 0.7)); return this.play(T.i, c.i, x, z); };
       const spells = hand.filter(c => c.s.spell), units = hand.filter(c => !c.s.spell);
       for (const c of spells) {
         let best = null, bn = 0;
@@ -349,7 +349,7 @@
       if (!units.length || T.energy < T.bot.save * (this.speed() > 1 ? 0.75 : 1)) return;
       const lane = this.rnd() < 0.5 ? -1 : 1, tank = units.find(c => c.s.hp > 1900), c = tank && this.rnd() < 0.7 ? tank : this.pick(units);
       const front = this.ents.find(o => o.team === T.i && !o.tower && o.s.hp > 1200 && L(o)[1] > 0);
-      put(c, front ? L(front)[0] + (this.rnd() - 0.5) * 2 : lane * (3 + this.rnd() * 2), c === tank ? 12 : front ? Math.max(C.HALF + 0.3, L(front)[1] + 1.5) : C.HALF + 0.3 + this.rnd() * 2);
+      put(c, front ? L(front)[0] + (this.rnd() - 0.5) * 2 : lane * (3 + this.rnd() * 2), c === tank ? 10.4 : front ? Math.max(C.HALF + 0.3, L(front)[1] + 1.5) : C.HALF + 0.3 + this.rnd() * 2);
     }
   }
   const LEVELS = { easy: { name: 'Leicht', pace: 2.6, save: 9.5, rate: 0.75 }, normal: { name: 'Normal', pace: 1.3, save: 7.5, rate: 1 }, hard: { name: 'Schwer', pace: 0.7, save: 6, rate: 1.2 } };

@@ -11,13 +11,13 @@
       const tex = b => { const t = new T.Texture(); t.flipY = false; t.premultiplyAlpha = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; const i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; this.n = (this.n || 0) + 1; }; i.src = 'data:image/webp;base64,' + b; return t; };
       const m = this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { A: { value: tex(KF.VFX.A) }, B: { value: tex(KF.VFX.B) } },
         vertexShader: `attribute vec4 iP,iC,iF,iV;varying vec2 u;varying vec4 c,f;void main(){c=iC;f=iF;vec2 q=position.xy;u=q*.5+.5;float s=sin(iF.y),k=cos(iF.y);
-          if(iV.w<-.5){vec2 r=mat2(k,s,-s,k)*q*iP.w;gl_Position=projectionMatrix*viewMatrix*vec4(iP.xyz+vec3(r.x,0.,-r.y),1.);gl_Position.z-=.0011*gl_Position.w;return;}
+          if(iV.w<-.5){vec2 r=mat2(k,s,-s,k)*q*iP.w;gl_Position=projectionMatrix*viewMatrix*vec4(iP.xyz+vec3(r.x,0.,-r.y),1.);vec4 h=projectionMatrix*(viewMatrix*vec4(iP.xyz+vec3(r.x,0.,-r.y),1.)+vec4(0.,0.,.4,0.));gl_Position.z=h.z/h.w*gl_Position.w;return;}
           vec4 v=viewMatrix*vec4(iP.xyz,1.);vec2 r;if(iV.w>.0){vec2 d=(viewMatrix*vec4(iV.xyz,0.)).xy;float l=length(d);d=l>1e-4?d/l:vec2(0.,1.);r=(vec2(d.y,-d.x)*q.x+d*q.y*(1.+iV.w*min(l,14.)))*iP.w;}else r=mat2(k,s,-s,k)*q*iP.w;
           v.xy+=r;gl_Position=projectionMatrix*v;vec4 z=projectionMatrix*(v+vec4(0.,0.,iP.w*.8,0.));gl_Position.z=z.z/z.w*gl_Position.w;}`,
         fragmentShader: `varying vec2 u;varying vec4 c,f;uniform sampler2D A,B;
           vec2 cell(float i,vec2 p){p=clamp(vec2(p.x,1.-p.y),.004,.996);return (vec2(mod(i,8.),floor(i/8.))+p)/8.;}
           vec3 ramp(float h){vec3 c=mix(vec3(.10,.008,.004),vec3(.62,.045,.006),smoothstep(.02,.32,h));c=mix(c,vec3(1.05,.20,.012),smoothstep(.28,.6,h));c=mix(c,vec3(1.35,.52,.05),smoothstep(.58,.85,h));c=mix(c,vec3(1.7,1.15,.35),smoothstep(.86,1.05,h));return c*smoothstep(.0,.1,h);}
-          void main(){float i=floor(f.x),k=f.x-i;vec4 s;if(f.x>=100.){i-=100.;s=mix(texture2D(A,cell(i,u)),texture2D(A,cell(min(i+1.,63.),u)),k);}else if(f.x<16.)s=mix(texture2D(B,cell(i,u)),texture2D(B,cell(mod(i+1.,16.),u)),k);else s=texture2D(B,cell(i,u));
+          void main(){float i=floor(f.x+.002),k=max(f.x-i,0.);vec4 s;if(i>=100.){i-=100.;s=mix(texture2D(A,cell(i,u)),texture2D(A,cell(min(i+1.,63.),u)),k);}else if(i<16.)s=mix(texture2D(B,cell(i,u)),texture2D(B,cell(mod(i+1.,16.),u)),k);else s=texture2D(B,cell(i,u));
             float a=s.a*c.a;if(a<.004)discard;vec3 q=f.w>0.?ramp(s.r*f.w)*c.rgb+mix(vec3(.10,.085,.09),vec3(.62,.56,.52),s.g*s.g)*(1.-smoothstep(.1,.5,s.r*f.w)):c.rgb*s.g;gl_FragColor=vec4(q*a,a*(1.-f.z));}` });
       this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh); this.ps = []; this.wait = []; this.calm = false;
     }

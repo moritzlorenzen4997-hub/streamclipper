@@ -133,7 +133,7 @@
     const w = G.over.winner; $('chaos').hidden = $('omen').hidden = true; $('et').textContent = w === 0 ? 'Sieg!' : w === 1 ? 'Niederlage' : 'Unentschieden';  if (w === 0) snd('cheer', 0.5, { at: 0.4 });
     const line = (a, b, win) => `<div><b style="color:${TEAMS[a].dark}">${TEAMS[a].name}</b><b>${G.teams[a].crowns} : ${G.teams[b].crowns}</b><b style="color:${TEAMS[b].dark}">${TEAMS[b].name}</b></div>`; $('er').innerHTML = line(0, 1) + line(2, 3); $('end').hidden = false; sel = -1; view.ghost(null);
   }
-  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { menu: 1, t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { menu: 1, t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 60, b: $('hand').offsetHeight + 2, l: 2, r: 2 }; view.resize(w, h, ins); }
+  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { menu: 1, t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { menu: 1, t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 8, b: $('hand').offsetHeight, l: 0, r: 0 }; view.resize(w, h, ins); }
   addEventListener('resize', size);
 
   // Grafikstufe: von Hand wählbar; bei „Auto“ schaltet das Spiel herunter, wenn es ruckelt.

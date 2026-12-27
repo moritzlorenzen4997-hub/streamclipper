@@ -3,13 +3,13 @@
 (function (root) {
   const CARDS = {
     knight: { name: 'Blechritter', cost: 3, layer: 'g', hits: 'g', hp: 1450, dmg: 165, rate: 1.1, range: 0.7, speed: 2.03, count: 1, r: 0.5, text: 'Zäher Nahkämpfer. Hält die Mitte.' },
-    archers: { name: 'Pfeilzwillinge', cost: 3, layer: 'g', hits: 'ga', hp: 310, dmg: 95, rate: 0.95, range: 4.6, speed: 2.03, count: 2, r: 0.4, proj: 'arrow', text: 'Zwei Schützinnen gegen Boden und Luft.' },
+    archers: { name: 'Pfeilzwillinge', cost: 3, layer: 'g', hits: 'ga', hp: 310, dmg: 95, rate: 0.95, range: 3.5, speed: 2.03, count: 2, r: 0.4, proj: 'arrow', text: 'Zwei Schützinnen gegen Boden und Luft.' },
     imps: { name: 'Knochenbande', cost: 2, layer: 'g', hits: 'g', hp: 190, dmg: 78, rate: 0.9, range: 0.5, speed: 3.10, count: 4, r: 0.32, text: 'Vier schnelle Klappergestelle.' },
-    witch: { name: 'Funkenhexe', cost: 5, layer: 'g', hits: 'ga', hp: 640, dmg: 210, rate: 1.4, range: 4.6, speed: 1.89, count: 1, r: 0.45, splash: 1.4, proj: 'spark', text: 'Flächenschaden an Boden und Luft.' },
+    witch: { name: 'Funkenhexe', cost: 5, layer: 'g', hits: 'ga', hp: 640, dmg: 210, rate: 1.4, range: 3.5, speed: 1.89, count: 1, r: 0.45, splash: 1.4, proj: 'spark', text: 'Flächenschaden an Boden und Luft.' },
     golem: { name: 'Knochenkoloss', cost: 7, layer: 'g', hits: '', bOnly: true, hp: 4300, dmg: 270, rate: 1.7, range: 0.7, speed: 1.28, count: 1, r: 0.85, text: 'Läuft stur auf Türme zu.' },
     stomper: { name: 'Stampfer', cost: 4, layer: 'g', hits: 'gu', hp: 1250, dmg: 185, rate: 1.5, range: 0.9, speed: 1.76, count: 1, r: 0.6, splash: 1.7, wave: true, text: 'Schockwellen treffen Boden und Untergrund.' },
-    harpoon: { name: 'Harpunier', cost: 4, layer: 'g', hits: 'gau', hp: 720, dmg: 215, rate: 1.5, range: 4.9, speed: 1.82, count: 1, r: 0.45, proj: 'harpoon', text: 'Trifft als Einziger alle drei Ebenen.' },
-    drake: { name: 'Glutdrache', cost: 4, layer: 'a', hits: 'ga', hp: 950, dmg: 135, rate: 1.4, range: 3.6, speed: 2.16, count: 1, r: 0.55, splash: 1.2, proj: 'fire', text: 'Speit Feuer auf Boden und Luft.' },
+    harpoon: { name: 'Harpunier', cost: 4, layer: 'g', hits: 'gau', hp: 720, dmg: 215, rate: 1.5, range: 3.8, speed: 1.82, count: 1, r: 0.45, proj: 'harpoon', text: 'Trifft als Einziger alle drei Ebenen.' },
+    drake: { name: 'Glutdrache', cost: 4, layer: 'a', hits: 'ga', hp: 950, dmg: 135, rate: 1.4, range: 3.0, speed: 2.16, count: 1, r: 0.55, splash: 1.2, proj: 'fire', text: 'Speit Feuer auf Boden und Luft.' },
     bats: { name: 'Flatterschwarm', cost: 2, layer: 'a', hits: 'ga', hp: 85, dmg: 70, rate: 1.0, range: 0.7, speed: 3.38, count: 5, r: 0.28, text: 'Fünf bissige Fledermäuse.' },
     balloon: { name: 'Bombenballon', cost: 5, layer: 'a', hits: '', bOnly: true, hp: 1500, dmg: 480, rate: 2.6, range: 0.5, speed: 1.55, count: 1, r: 0.7, splash: 1.5, text: 'Schwebt zum Turm und lässt es krachen.' },
     mole: { name: 'Grabemeister', cost: 3, layer: 'u', hits: 'gu', hp: 980, dmg: 130, rate: 1.0, range: 0.7, speed: 2.29, count: 1, r: 0.45, text: 'Gräbt sich unter der Front hindurch.' },
@@ -40,7 +40,7 @@
     rebirth: { name: 'Zweites Leben', text: 'steht einmal mit halbem Leben auf', apply: s => { s.rebirth = true; } },
     thorns: { name: 'Stachelhaut', text: 'wirft 35 % Nahkampfschaden zurück', ok: c => c.hp > 500, apply: s => { s.thorns = 0.35; } },
     regen: { name: 'Selbstheilung', text: 'heilt 4 % Leben pro Sekunde', ok: c => c.hp > 250, apply: s => { s.regen = 0.04; } },
-    sniper: { name: 'Adlerauge', text: 'schießt deutlich weiter', ok: c => c.proj, apply: s => { s.range += 1.6; } },
+    sniper: { name: 'Adlerauge', text: 'schießt deutlich weiter', ok: c => c.proj, apply: s => { s.range += 1.3; } },
     crit: { name: 'Volltreffer', text: 'jeder 4. Angriff macht 3-fachen Schaden', apply: s => { s.crit = 4; } },
     stun: { name: 'Donnerschlag', text: 'jeder 3. Treffer betäubt kurz', ok: c => !c.bOnly, apply: s => { s.stun = 3; } },
     poison: { name: 'Giftklinge', text: 'vergiftet: +60 % Schaden über 3 Sekunden', ok: c => !c.bOnly, apply: s => { s.poison = 0.6; } },
@@ -61,10 +61,10 @@
   for (const k in MODS) MODS[k].id = k;
 
   const CONST = {
-    HALF: 7.2, ARM: 6.2, RING: 5.6, POOL: 2.5, LANE: 4, BR: 1.35, EVENT: 90, WARN: 6, END: 21.2, SIDE_Z: 14.2, KING_Z: 18.8, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
+    HALF: 7.2, ARM: 6.2, RING: 5.6, POOL: 2.5, LANE: 4, BR: 1.35, EVENT: 90, WARN: 6, END: 16.3, SIDE_Z: 12.5, KING_Z: 14.6, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
     TOWERS: {
-      side: { hp: 1500, dmg: 62, rate: 0.85, range: 4.9, r: 1.15, hits: 'ga', proj: 'bolt' },
-      king: { hp: 2600, dmg: 85, rate: 1.0, range: 4.9, r: 1.6, hits: 'ga', proj: 'ball' }
+      side: { hp: 1500, dmg: 62, rate: 0.85, range: 3.5, r: 1.15, hits: 'ga', proj: 'bolt' },
+      king: { hp: 2600, dmg: 85, rate: 1.0, range: 4.6, r: 1.6, hits: 'ga', proj: 'ball' }
     }
   };
   // Alle 90 Sekunden trifft eines davon jede Truppe in der Mitte
