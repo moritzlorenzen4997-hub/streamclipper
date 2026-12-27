@@ -14,5 +14,7 @@ Echtzeit-Strategie auf einer Kreuz-Arena: unten gegen oben, links gegen rechts, 
 | `js/view.js`, `js/models.js` | Kamera, Figuren, Partikel, Materialien |
 | `tools/figures.py`, `tools/forms.py` | Bauen die animierten Figuren mit Blender, das erzeugt `js/figures.js`. Quellen und Ablauf: `CREDITS.md` |
 | `tools/shapes.js` | Aufbau von Geschossen und Umgebung. Danach `node tools/bake.js` ausführen, das erzeugt `js/meshes.js` |
-| `tools/sounds.py` | Erzeugt `js/sounds.js` aus CC0-Aufnahmen |
+| `tools/sounds.py` | Mischt `js/sounds.js` aus freien Aufnahmen (teils CC BY 4.0, siehe `CREDITS.md`) |
+| `js/vfx.js`, `tools/vfx.py` | Feuer, Rauch, Funken, Explosionen; das Skript rechnet die Bildstreifen `js/vfxtex.js` |
+| `design/`, `tools/design.js`, `tools/design_page.py` | Entwurfsblätter der Figuren, aus den Spielmodellen gerendert |
 | `js/main.js` | Eingabe, Menüs, Ton |

@@ -137,13 +137,16 @@ def worm(lod, names, g):
         if c == 'run': bx = [0.13 * math.sin(s - i * 0.8) for i in range(NB)]; lean = 0.13; open_ = 0.12
         if c == 'atk':
             a = ease(u / 0.22) * -0.5 if u < 0.22 else -0.5 + 1.5 * ease((u - 0.22) / 0.16) if u < 0.38 else 1.0 * (1 - ease((u - 0.45) / 0.55)); lean = 0.09 + a * 0.2; bx = [x * 0.3 for x in bx]; open_ = 0.95 * ease(u / 0.2) if u < 0.33 else 0.95 * (1 - ease((u - 0.33) / 0.08)) if u < 0.45 else 0.3 * ease((u - 0.5) / 0.4)
+        die = 0
+        if c == 'win': bx = [0.2 * math.sin(s - i * 0.6) for i in range(NB)]; open_ = 0.5 + 0.3 * math.sin(s * 3)
+        if c == 'die': die = ease((u - 0.3) / 0.45); lean = 0.09 - 0.3 * math.sin(min(1, u / 0.34) * PI) * 0.6 + 0.24 * die; bx = [0.16 * math.sin(u * 26 - i) * (1 - die) + 0.13 * die for i in range(NB)]; open_ = 1.0 - 0.9 * ease((u - 0.6) / 0.3)
         M = np.eye(4); out = []
         for i in range(NB): y = base + i * seg; M = M @ about(rot('x', lean * (i > 1) + ang[i]) @ rot('z', bx[i]), (0, y, 0)); out.append(M.copy())
         out.append(out[-1])
         for p, ax in piv:
             x = np.array(ax); th = open_ - 0.32; c_, s_ = math.cos(th), math.sin(th); X_ = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); r = np.eye(3) + s_ * X_ + (1 - c_) * X_ @ X_; out.append(out[NB] @ about(r, p))
         return out
-    return dict(chunks=K.c, bones=list(range(NB + 5)), clips=dict(idle=2.0, run=0.9, atk=1.0), pose=pose)
+    return dict(chunks=K.c, bones=list(range(NB + 5)), clips=dict(idle=2.0, run=0.9, atk=1.0, die=1.5, win=1.4), pose=pose)
 
 # ---- Bohrbot: Kettenfahrwerk, genieteter Rumpf, Wendelbohrer, leuchtendes Auge ----
 def driller(lod, names, g):
@@ -187,10 +190,13 @@ def driller(lod, names, g):
     for j in range(3):   # goldene Schneiden
         p = [np.array(dr(((0.5 + v * 2.3) / 3 + j / 3) % 1, v)) for v in np.linspace(0.005, 0.95, 34 if lod == 0 else 18)]; K.tube(p, lambda v: 0.026 * (1 - v * 0.75), (250, 190, 55), GOLD, DRILL, n=7)
     def pose(cl, u, t):
-        s = 2 * PI * u; turns = {'idle': 1, 'run': 3, 'atk': 4}[cl]; b = 0.012 * math.sin(s * 2) if cl == 'idle' else 0.022 * abs(math.sin(s * 2)); kick = 0
+        s = 2 * PI * u; turns = {'idle': 1, 'run': 3, 'atk': 4, 'die': 2, 'win': 4}[cl]; b = 0.012 * math.sin(s * 2) if cl == 'idle' else 0.022 * abs(math.sin(s * 2)); kick = 0
+        if cl == 'die':   # Schütteln, Kopf klappt ab, Bohrer fällt heraus
+            q = ease((u - 0.45) / 0.3); sh = 0.05 * math.sin(u * 90) * (1 - q); bd = about(rot('z', 0.2 * q + sh) @ rot('x', 0.16 * q), (0, 0.2, 0)); hd = bd @ mat(t=(0.1 * q, 0.5 * math.sin(q * PI) + 0.05 * q, -0.45 * q)) @ about(rot('x', -1.1 * q), (0, 0.95, 0.06)); return [mat(t=(sh, 0, 0)), bd, mat(t=(0.1 * q, -0.26 * q, 0.42 * q)) @ about(rot('x', 0.4 * q), c) @ bd @ about(rot('z', 9 * u * (1 - q * 0.5)), c), hd, bd]
+        if cl == 'win': b = 0.14 * abs(math.sin(s * 2))
         if cl == 'atk': kick = 0.16 * math.sin(min(1, u * 1.6) * PI) + 0.012 * math.sin(s * 14)
         bd = mat(rot('x', -0.03 * math.sin(s) if cl != 'atk' else 0.12 * kick / 0.16 * 0.6), (0, b, kick)); hd = bd @ about(rot('y', 0.28 * math.sin(s) if cl == 'idle' else 0), (0, 0.95, 0.06)); return [mat(t=(0, 0, kick * 0.6)), bd, bd @ about(rot('z', s * turns), c), hd, bd]
-    return dict(chunks=K.c, bones=list(range(5)), clips=dict(idle=2.4, run=0.8, atk=0.7), pose=pose)
+    return dict(chunks=K.c, bones=list(range(5)), clips=dict(idle=2.4, run=0.8, atk=0.7, die=1.1, win=1.2), pose=pose)
 
 # ---- Bombenballon: Haifisch-Hülle, Korb mit Flechtwerk, Bomben, Knochenpilot ----
 def balloon(lod, names, g):
@@ -220,7 +226,10 @@ def balloon(lod, names, g):
         a = i / 5 * 2 * PI + PI; p = np.array((math.sin(a) * 0.52, 0.2, math.cos(a) * 0.52)); K.ball(0.135, p, (48, 52, 68), (0.3, 0.75, 0.1, 0), BAS, n=20); K.lathe([(0.0, 0.05), (0.05, 0.05), (0.055, 0)], 12, (120, 126, 142), METAL, BAS, m=mat(t=p + (0, 0.115, 0))); K.tube([p + (0, 0.16, 0), p + (0.02, 0.2, 0.0), p + (0.05, 0.225, 0.01)], 0.012, (214, 190, 140), WOOD, BAS, n=6); K.ball(0.03, p + (0.055, 0.235, 0.01), (255, 170, 40), (0.3, 0, 0, 3.4), BAS, n=8)
     K.lathe([(0.09, 0), (0.1, 0.05), (0.07, 0.09)], 16, (120, 126, 142), METAL, BAS, m=mat(t=(0, 1.0 - 0.02, 0))) ; K.grid(lambda u, v: (0.075 * math.sin(v * PI) ** 0.7 * (1 - v * 0.5) * math.sin(-u * 2 * PI), 1.06 + v * 0.34, 0.075 * math.sin(v * PI) ** 0.7 * (1 - v * 0.5) * math.cos(u * 2 * PI)), 12, 10, (255, 150, 40), (0.5, 0, 0, 3.6), FIRE)
     def pose(c, u, t):
-        s = 2 * PI * u; k = math.sin(min(1, u * 1.4) * PI) if c == 'atk' else 0; tilt = 0.05 if c == 'run' else 0; b = about(rot('x', tilt + 0.025 * math.sin(s) + 0.1 * k) @ rot('z', 0.035 * math.sin(s)), (0, 1.0, 0)); a = b @ about(rot('x', -0.03 * math.sin(s)), (0, 1.1, 0)); f = mat(np.diag([1, 1 + 0.25 * math.sin(s * 4), 1]), (0, -1.06 * 0.25 * math.sin(s * 4), 0)); return [a, b, b @ f]
+        s = 2 * PI * u; k = math.sin(min(1, u * 1.4) * PI) if c == 'atk' else 0; tilt = 0.05 if c == 'run' else 0; b = about(rot('x', tilt + 0.025 * math.sin(s) + 0.1 * k) @ rot('z', 0.035 * math.sin(s)), (0, 1.0, 0)); a = b @ about(rot('x', -0.03 * math.sin(s)), (0, 1.1, 0)); f = mat(np.diag([1, 1 + 0.25 * math.sin(s * 4), 1]), (0, -1.06 * 0.25 * math.sin(s * 4), 0))
+        if c == 'die':   # Hülle verliert Luft und flattert
+            q = ease(u / 0.9); wb = 0.16 * math.sin(u * 40) * (1 - q * 0.4); z = np.diag([1 - 0.55 * q + wb * 0.6, 1 - 0.62 * q, 1 - 0.62 * q - wb * 0.4]); b = about(rot('z', 0.35 * q + wb * 0.5), (0, 0.5, 0)); a = b @ about(rot('z', 0.9 * q + wb) @ z, (0, 1.1, 0)); f = mat(np.diag([1, 1 + 1.6 * abs(math.sin(u * 30)), 1]), (0, -1.06 * 1.6 * abs(math.sin(u * 30)), 0))
+        return [a, b, b @ f]
     return dict(chunks=K.c, bones=[0, 1, 2], pose=pose)
 
 # ---- Ausrüstung, die an Knochen der KayKit-Figuren hängt (Bindungsraum: y oben, z vorn) ----
@@ -263,6 +272,33 @@ def g_king(lod, names, g):
     return _own(K)
 def g_guard(lod, names, g):
     K = Kit(len(names), lod); h = names.index('head'); crown(K, h, 1.98, 0.545, 0.17, 7); pads(K, names, 0.22); return _own(K)
+
+def crystal(K, b, c, d, h, r, col=(80, 225, 255), glow=1.5):
+    c = np.array(c, float); d = np.array(d, float); d /= np.linalg.norm(d); K.cone(r, h * 0.72, c + d * h * 0.28, d, col, (0.12, 0, 0.1, glow), b, n=6, k=2); K.cone(r, h * 0.3, c + d * h * 0.28, -d, col, (0.12, 0, 0.1, glow * 0.5), b, n=6, k=2)
+def g_golem(lod, names, g):   # Seelenkristalle wachsen aus Rücken und Schultern
+    K = Kit(len(names), lod); c = names.index('chest')
+    for x, y, z, dx, dy, dz, h, r in ((0, 3.45, -0.78, 0, 0.9, -0.55, 1.5, 0.26), (-0.42, 3.4, -0.66, -0.4, 0.9, -0.5, 1.05, 0.2), (0.44, 3.35, -0.7, 0.45, 0.8, -0.5, 1.2, 0.22), (-0.2, 2.9, -0.88, -0.25, 0.35, -1, 0.8, 0.17), (0.28, 2.8, -0.86, 0.35, 0.3, -1, 0.7, 0.16), (0.75, 3.3, -0.35, 0.75, 0.8, -0.2, 0.6, 0.13), (-0.75, 3.3, -0.35, -0.75, 0.8, -0.2, 0.7, 0.14)): crystal(K, c, (x, y, z), (dx, dy, dz), h, r)
+    for s, n in ((1, 'upperarm.l'), (-1, 'upperarm.r')): b = names.index(n); crystal(K, b, (s * 1.12, 3.2, -0.05), (s * 0.35, 1, -0.1), 0.62, 0.15); crystal(K, b, (s * 1.36, 3.12, 0.1), (s * 0.7, 0.9, 0.1), 0.42, 0.11); K.lathe([(0.44, -0.07), (0.5, -0.06), (0.5, 0.06), (0.44, 0.07)], 26, (255, 184, 36), GOLD, b, m=mat(rot('z', PI / 2), (s * 1.5, 2.7, 0)))
+    return _own(K)
+def g_stomper(lod, names, g):   # Pelzkragen, Dornenschultern und Kriegsbanner in Teamfarbe
+    K = Kit(len(names), lod); c = names.index('chest'); FUR = (0.95, 0, 0.8, 0)
+    for i in range(26): a = i / 26 * 2 * PI; K.ball(0.25 + 0.05 * math.sin(i * 2.4), (math.sin(a) * 0.92, 3.18 + 0.16 * math.cos(i * 1.7) - 0.2 * math.cos(a), math.cos(a) * 0.62 - 0.05), (122, 84, 58) if i % 3 else (164, 122, 86), FUR, c, n=9, sc=(1, 0.8, 1))
+    K.tube([(0.0, 1.9, -0.8), (0.0, 5.0, -1.0)], 0.07, (120, 74, 38), WOOD, c, n=8); K.tube([(-0.62, 4.86, -1.0), (0.62, 4.86, -1.0)], 0.06, (120, 74, 38), WOOD, c, n=8); K.ball(0.15, (0, 5.08, -1.0), (255, 184, 36), GOLD, c, n=12)
+    for s in (-1, 1): K.ball(0.09, (s * 0.66, 4.86, -1.0), (255, 184, 36), GOLD, c, n=10)
+    for back in (0, 1): K.grid(lambda u, v: ((u - 0.5) * 1.12, 4.84 - v * 1.5 * (1 - 0.25 * abs(u - 0.5) * 2 * (v > 0.9)), -1.0 + (0.012 if back else 0.03) + 0.07 * math.sin(v * 4 + u * 2) - 0.12 * v), 12, 10, None, CLOTH, c, attr=lambda u, v: ((255, 214, 110), 0, CLOTH) if v > 0.9 or u < 0.07 or u > 0.93 else ((225, 225, 225), 1, CLOTH), keep=True) if not back else K.grid(lambda u, v: ((0.5 - u) * 1.12, 4.84 - v * 1.5, -1.012 + 0.07 * math.sin(v * 4 + (1 - u) * 2) - 0.12 * v), 12, 10, (205, 205, 205), CLOTH, c, 1, keep=True)
+    for s, n in ((1, 'upperarm.l'), (-1, 'upperarm.r')):
+        b = names.index(n)
+        for j, (x, z) in enumerate(((0.95, 0), (1.2, 0.2), (1.2, -0.2))): K.cone(0.12, 0.42 - 0.06 * j, (s * x, 3.0, z), (s * (0.25 + j * 0.2), 1, z), (255, 240, 205), BONE, b, n=9, curve=0.05)
+    for s, n in ((1, 'lowerarm.l'), (-1, 'lowerarm.r')): K.lathe([(0.40, -0.09), (0.47, -0.07), (0.47, 0.07), (0.40, 0.09)], 26, (225, 225, 225), PAINT, names.index(n), 1, m=mat(rot('z', PI / 2), (s * 1.62, 2.72, 0)))
+    return _own(K)
+def g_drake(lod, names, g):   # Goldhalsband mit Glutstein, Rückenstacheln, Teamschärpe (Bindungsraum: z oben, -y vorn)
+    K = Kit(len(names), lod); n = names.index('Neck'); m = mat(rot('x', PI / 2 - 0.25), (0.0, 0.0, 0.12)); K.lathe([(0.165, -0.03), (0.2, -0.03), (0.21, 0.0), (0.2, 0.03), (0.165, 0.03)], 32, (255, 184, 36), GOLD, n, m=m); K.ball(0.045, (0.0, -0.2, 0.07), (255, 120, 30), (0.1, 0, 0, 2.6), n, n=12)
+    for i, (b, y, z, h) in enumerate((('Torso', 0.18, 0.05, 0.13), ('Torso', 0.19, -0.05, 0.13), ('Body1', 0.17, -0.17, 0.12), ('Body2', 0.14, -0.28, 0.10), ('Body3', 0.11, -0.37, 0.08))): K.cone(0.04, h, (0, y - 0.02, z), (0, 1, -0.45), (255, 206, 120), BONE, names.index(b), n=8, curve=-0.02)
+    return _own(K)
+def g_bats(lod, names, g):   # Halstuch in Teamfarbe und goldene Ohrringe
+    K = Kit(len(names), lod); f = names.index('Face'); K.lathe([(0.22, -0.05), (0.29, -0.04), (0.30, 0.03), (0.23, 0.06)], 20, (225, 225, 225), CLOTH, names.index('Body'), 1, m=mat(rot('x', PI / 2 - 0.9), (-0.035, -0.42, -0.12)))
+    for s in (-1, 1): K.tube([(-0.035 + s * 0.42 + 0.07 * math.cos(a), -0.7, 0.62 + 0.07 * math.sin(a)) for a in np.linspace(0, 2 * PI, 13)], 0.018, (255, 184, 36), GOLD, f, n=6)
+    return _own(K)
 
 # ---- Mauerwerk: jeder Stein ist ein eigener Quader mit runden Kanten ----
 STONE = (0.86, 0, 1.2, 0)

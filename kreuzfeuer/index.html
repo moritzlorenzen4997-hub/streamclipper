@@ -65,6 +65,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #cd{width:min(400px,80vw);height:14px;background:var(--ink);border-radius:7px;padding:3px}#cd u{display:block;height:100%;border-radius:4px;background:var(--gold);transform-origin:left}
 /* Menü */
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(#0f5f7400 30%,#0f5f7455)}
+#cr{font-size:12px;line-height:1.4;opacity:.75;margin:4px 0 0;text-align:center}
 #menu h1{font-size:clamp(48px,14vw,84px);line-height:1;margin-top:max(16px,3vh);-webkit-text-stroke-width:10px;text-align:center}
 #sheet{width:min(560px,100%);max-height:66%;overflow-y:auto;touch-action:pan-y;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 0 0 4px var(--ink);padding:14px 14px max(16px,env(safe-area-inset-bottom));display:grid;gap:12px;grid-auto-rows:max-content}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between}
@@ -85,12 +86,12 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 <div id="hand" hidden><div id="x3" hidden>3× Elixier</div><div id="en"><b id="ev">5</b><div id="bar"><u></u></div></div></div>
 <div id="menu" hidden><h1 class="out">Kreuzfeuer</h1><div id="sheet">
 <div class="row"><div id="lv" class="seg" role="group" aria-label="Stärke der Gegner"></div><button class="big" id="go">Kampf</button></div>
-<div id="info"></div><h2>Dein Deck</h2><div class="grid" id="deck"></div><h2>Weitere Karten</h2><div class="grid" id="coll"></div><h2>Grafik</h2><div class="seg gq"></div></div></div>
+<div id="info"></div><h2>Dein Deck</h2><div class="grid" id="deck"></div><h2>Weitere Karten</h2><div class="grid" id="coll"></div><h2>Grafik</h2><div class="seg gq"></div><p id="cr">Klänge: Oculus Audio Pack von Meta (CC BY 4.0, bearbeitet), Kenney, OpenGameArt, fastmotion. Musik: cynicmusic. Figuren: KayKit, Quaternius.</p></div></div>
 <div id="omen" hidden><b id="on"></b><span id="ow"></span><i id="ot" class="num"></i></div>
 <div class="ov" id="chaos" hidden><h2 class="out">Wähle dein Chaos!</h2><div id="opts"></div><div id="cd"><u></u></div></div>
 <div class="ov" id="pz" hidden><h2 class="out">Pause</h2><div class="seg gq" style="width:min(420px,90vw)"></div><div class="row"><button class="big" id="res">Weiter</button><button class="big" id="quit">Aufgeben</button></div></div>
 <div class="ov" id="end" hidden><h2 class="out" id="et"></h2><div class="res" id="er"></div><div class="row"><button class="big" id="again">Nochmal</button><button class="big" id="home">Menü</button></div></div>
 <div id="load" class="num out">Kreuzfeuer</div>
 <script src="js/three.min.js"></script><script src="js/noise.js"></script><script src="js/data.js"></script><script src="js/sim.js"></script><script src="js/meshes.js"></script><script src="js/figures.js"></script><script src="js/sounds.js"></script>
-<script src="js/models.js"></script><script src="js/gfx.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
+<script src="js/models.js"></script><script src="js/gfx.js"></script><script src="js/vfxtex.js"></script><script src="js/vfx.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
 </body></html>

@@ -112,7 +112,7 @@
       for (const e of this.ents.slice()) {
         if (e.tower || e.hp <= 0 || Math.max(Math.abs(e.x), Math.abs(e.z)) > C.HALF) continue; n++;
         if (k === 'bless') { e.buff = 20; e.hp = Math.min(e.max, e.hp + e.max * 0.5); }
-        else if (k === 'doom') { e.shield = 0; e.reborn = true; e.hp = 0; this.die(e); }
+        else if (k === 'doom') { e.shield = 0; e.reborn = true; e.hp = 0; this.why = { id: 'doom', x: e.x, z: e.z }; this.die(e); this.why = null; }
         else { const t = RIVAL[e.team]; if (!this.teams[t].alive) continue; e.team = t; e.tid = 0; }
         this.ev('touched', { id: e.id, type: k });
       }
@@ -178,7 +178,7 @@
       const s = src.s; let sum = 0;
       if (s.splash) {
         // bOnly-Truppen treffen mit ihrer Fläche auch Bodentruppen
-        sum = this.area(team, x, z, s.splash, d, s.hits || 'g', src); this.ev(s.wave ? 'wave' : 'splash', { x, z, r: s.splash, p: s.proj, team });
+        sum = this.area(team, x, z, s.splash, d, s.hits || 'g', src); this.ev(s.wave ? 'wave' : 'splash', { x, z, r: s.splash, p: s.proj, team, c: src.card });
       } else if (target && target.hp > 0) sum = this.strike(src, target, d);
       if (s.chain && target) {
         let from = target; const seen = new Set([target.id]);
@@ -191,11 +191,11 @@
       }
       if (s.vamp && src.hp > 0) src.hp = Math.min(src.max, src.hp + sum * s.vamp);
     }
-    die(e) {
+    die(e, src) {
       if (e.tower) return this.towerDown(e);
       if (e.s.rebirth && !e.reborn) { e.reborn = true; e.hp = e.max * 0.5; e.wait = 0.9; this.ev('rebirth', { id: e.id, x: e.x, z: e.z }); return; }
       if (e.s.nova) { this.ev('nova', { x: e.x, z: e.z, r: 2.6 }); for (const o of this.ents) if (!o.tower && this.hostile(e.team, o) && D(o, e) < 2.6) { o.wait = Math.max(o.wait || 0, 1.5); o.slow = Math.max(o.slow, 3); } }
-      e.dead = true; this.ev('death', { id: e.id, x: e.x, z: e.z, team: e.team, layer: this.layerOf(e) });
+      e.dead = true; const w = this.why; this.ev('death', { id: e.id, x: e.x, z: e.z, team: e.team, layer: this.layerOf(e), by: w ? w.id : src ? src.tower ? 'tower' : src.card : '', sx: w ? w.x : src ? src.x : e.x, sz: w ? w.z : src ? src.z : e.z });
       if (e.s.boom) { this.casts.push({ t: 0.15, x: e.x, z: e.z, s: { dmg: e.s.boom, radius: 2, hits: 'gau', tower: 0.6 }, team: e.team, boom: 1 }); }
       if (e.s.split) for (let i = 0; i < e.s.split; i++) { const c = this.spawn(e.team, 'imps', stats('imps'), e.x + Math.cos(i * 2.1) * 0.6, e.z + Math.sin(i * 2.1) * 0.6, 0.3); c.child = true; }
     }
@@ -230,9 +230,9 @@
       for (const p of this.shots) this.shotTick(p, dt);
       this.shots = this.shots.filter(p => !p.done);
       for (const c of this.casts) if ((c.t -= dt) <= 0 && !c.done) {
-        c.done = 1;
+        c.done = 1; this.why = { id: c.boom ? 'boom' : c.s.id, x: c.x, z: c.z };
         for (const e of this.ents.slice()) if (this.hostile(c.team, e) && this.canHit(c.s.hits, e) && Math.hypot(e.x - c.x, e.z - c.z) <= c.s.radius + e.s.r * 0.6) this.hurt(e, c.s.dmg * (e.tower ? c.s.tower : this.layerOf(e) === 'u' && c.s.under ? c.s.under : 1));
-        this.ev('blast', { x: c.x, z: c.z, r: c.s.radius, id: c.boom ? 'boom' : c.s.id });
+        this.why = null; this.ev('blast', { x: c.x, z: c.z, r: c.s.radius, id: c.boom ? 'boom' : c.s.id });
       }
       this.casts = this.casts.filter(c => !c.done);
       this.ents = this.ents.filter(e => { if (e.dead) this.byId.delete(e.id); return !e.dead; });
@@ -275,10 +275,10 @@
       e.tid = t && t.id; if (t) { e.cd = e.s.rate; this.shoot(e, t); }
     }
     unitTick(e, dt) {
-      if (e.psn > 0) { e.psn -= dt; this.hurt(e, e.pd * dt, e.pby); if (e.hp <= 0) return; }
+      if (e.psn > 0) { e.psn -= dt; this.why = { id: 'poison', x: e.x, z: e.z }; this.hurt(e, e.pd * dt, e.pby); this.why = null; if (e.hp <= 0) return; }
       if (e.wait > 0) { e.wait -= dt; e.moving = false; if (e.wait <= 0 && e.s.impact && !e.landed && !e.child) { e.landed = true; this.area(e.team, e.x, e.z, 2.2, e.s.impact, 'gu', null); this.ev('wave', { x: e.x, z: e.z, r: 2.2 }); } return; }
       if (e.s.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * e.s.regen * dt);
-      if (e.s.burn && (e.bt = (e.bt || 0) - dt) <= 0) { e.bt = 0.5; for (const o of this.ents) if (!o.tower && this.hostile(e.team, o) && this.layerOf(o) === this.layerOf(e) && D(o, e) < 1.5 + o.s.r) this.hurt(o, e.s.burn * 0.5, e); }
+      if (e.s.burn && (e.bt = (e.bt || 0) - dt) <= 0) { e.bt = 0.5; for (const o of this.ents) if (!o.tower && this.hostile(e.team, o) && this.layerOf(o) === this.layerOf(e) && D(o, e) < 1.5 + o.s.r) { this.why = { id: 'burn', x: e.x, z: e.z }; this.hurt(o, e.s.burn * 0.5, e); this.why = null; } }
       const s = e.s, f = (e.slow > 0 ? 0.55 : 1) * (e.buff > 0 ? 1.35 : 1) * (e.s.fury && e.hp < e.max * 0.5 ? e.s.fury : 1); e.slow -= dt; e.buff -= dt; e.cd -= dt * f; e.surf -= dt; e.moving = false;
       let t = this.byId.get(e.tid);
       const inR = o => D(e, o) - o.s.r - s.r <= s.range;

@@ -80,12 +80,12 @@ FIG = {
     'archers': dict(src='k/rogue-hooded', lib=MED, rule=r_hood, h=1.5, tris=(12000, 5000), extra=X.g_archer, arms=[('w/bow-with-string', 'handslot.l', Sc(1.2))], clips=dict(idle=('Ranged_Bow_Idle', 0, None), run=('Running_HoldingBow', 0, None), atk=('Ranged_Bow_Release', 0, None))),
     'imps': dict(src='k/skeleton-minion', lib=MED, rule=r_skel, h=1.2, tris=(8000, 3800), extra=X.g_imp, arms=[('w/skeleton-axe', 'handslot.r', Sc(1.25))], clips=dict(idle=('Idle_B', 0, None), run=('Running_B', 0, None), atk=('Melee_1H_Attack_Chop', 0.15, None))),
     'witch': dict(src='k/mage', lib=MED, rule=r_mage, h=1.95, tris=(15000, 6000), extra=X.g_witch, arms=[('w/staff', 'handslot.r', R('x', 1.7))], clips=dict(idle=('Idle_A', 0, None), run=('Running_A', 0, None), atk=('Ranged_Magic_Shoot', 0, None))),
-    'golem': dict(src='k/skeleton-golem', lib=LAR, rule=r_golem, h=2.6, tris=(18000, 6000), arms=[], clips=dict(idle=('Idle_A', 0, None), run=('Walking_A', 0, None), atk=('Melee_Unarmed_Smash', 'schlag', None))),
-    'stomper': dict(src='k/barbarian-large', lib=LAR, rule=r_barb, h=2.15, tris=(20000, 9000), arms=[('w/hammer-d', 'handslot.r', Sc(1.6))], clips=dict(idle=('Melee_2H_Idle', 0, None), run=('Running_A', 0, None), atk=('Melee_2H_Slam', 'schlag', None))),
+    'golem': dict(src='k/skeleton-golem', lib=LAR, rule=r_golem, h=2.6, tris=(18000, 6000), extra=X.g_golem, arms=[], clips=dict(idle=('Idle_A', 0, None), run=('Walking_A', 0, None), atk=('Melee_Unarmed_Smash', 'schlag', None))),
+    'stomper': dict(src='k/barbarian-large', lib=LAR, rule=r_barb, h=2.15, tris=(20000, 9000), extra=X.g_stomper, arms=[('w/hammer-d', 'handslot.r', Sc(1.6))], clips=dict(idle=('Melee_2H_Idle', 0, None), run=('Running_A', 0, None), atk=('Melee_2H_Slam', 'schlag', None))),
     'harpoon': dict(src='k/ranger', lib=MED, rule=r_ranger, h=1.65, tris=(15000, 6000), extra=X.g_ranger, arms=[('w/crossbow-2handed', 'handslot.r', Sc(1.25))], clips=dict(idle=('Ranged_2H_Aiming', 0, None), run=('Running_HoldingRifle', 0, None), atk=('Ranged_2H_Shoot', 0, None))),
     'mole': dict(src='k/engineer', lib=MED, rule=r_eng, h=1.55, tris=(17000, 6500), extra=X.g_mole, clips=dict(idle=('Idle_B', 0, None), run=('Running_A', 0, None), atk=('Pickaxe', 'schlag', None))),
-    'drake': dict(src='q/dragon', lib=['q/dragon'], rule=r_dragon, h=2.0, tris=(17000, 7000), drop=('Middle', 'Pinky', 'Index', 'Thumb'), clips=dict(idle=('Flying_Idle', 0, None), run=('Fast_Flying', 0, None), atk=('Headbutt', 0.1, None), die=('Death', 0, None))),
-    'bats': dict(src='q/bat', lib=['q/bat'], rule=r_bat, h=1.15, tris=(4600, 2000), clips=dict(idle=('Bat_Flying', 0, None), run=('Bat_Flying', 0, None), atk=('Bat_Attack', 0.1, None), die=('Bat_Death', 0, 0.9))),
+    'drake': dict(src='q/dragon', lib=['q/dragon'], rule=r_dragon, h=2.0, tris=(17000, 7000), extra=X.g_drake, drop=('Middle', 'Pinky', 'Index', 'Thumb'), clips=dict(idle=('Flying_Idle', 0, None), run=('Fast_Flying', 0, None), atk=('Headbutt', 0.1, None), die=('Death', 0, None))),
+    'bats': dict(src='q/bat', lib=['q/bat'], rule=r_bat, h=1.15, tris=(4600, 2000), extra=X.g_bats, clips=dict(idle=('Bat_Flying', 0, None), run=('Bat_Flying', 0, None), atk=('Bat_Attack', 0.1, None), die=('Bat_Death', 0, 0.9))),
     'balloon': dict(src='k/skeleton-minion', lib=MED, rule=r_skel, h=1.0, tris=(6000, 3000), place=T(0, 0.12, 0), extra=X.balloon, clips=dict(idle=('Waving', 0, None), run=('Waving', 0, None), atk=('Throw', 0, None))),
     'worm': dict(extra=X.worm), 'driller': dict(extra=X.driller),
     'king': dict(src='k/engineer', lib=MED, rule=r_king, h=1.6, tris=(15000, 6000), extra=X.g_king, arms=[], clips=dict(idle=('Idle_A', 0, None), atk=('Interact', 0.1, 1.0), win=('Cheering', 0, None), die=('Death_A', 0, None))),
@@ -96,7 +96,18 @@ FIG = {
 for _k, _f in FIG.items():
     if _f.get('lib') is MED: _f['clips'].setdefault('die', ('Skeletons_Death', 0, 1.5) if _k in ('imps',) else ('Death_A', 0, None))
     if _f.get('lib') is LAR: _f['clips'].setdefault('die', ('Death_A', 0, 1.3))
-ONCE = ('atk', 'die')
+_more = dict(knight=('Melee_1H_Attack_Slice_Horizontal', 0.1, None), imps=('Melee_1H_Attack_Slice_Horizontal', 0.1, None), mole=('Melee_2H_Attack_Chop', 'schlag', None), golem=('Melee_Unarmed_Punch', 0.1, None), stomper=('Melee_2H_Attack', 0.1, None), drake=('Punch', 0, None), bats=('Bat_Attack2', 0, None))
+for _k, _f in FIG.items():   # zweiter Angriff, zweiter Tod, Treffer, Fall, Landung, Jubel
+    _c = _f.get('clips'); _l = _f.get('lib')
+    if not _c or _k == 'balloon': continue
+    if _k in _more: _c['atk2'] = _more[_k]
+    if _l is MED:
+        _c['die2'] = ('Death_A' if _k == 'imps' else 'Death_B', 0, None); _c.setdefault('win', ('Cheering', 0, None))
+        if _k not in ('king', 'guard'): _c.update(hit=('Hit_A', 0, None), fall=('Jump_Idle', 0, None), land=('Jump_Land', 0, None))
+    if _l is LAR: _c.update(hit=('Hit_A', 0, None), win=('Flexing', 0, None))
+    if _k == 'drake': _c.update(hit=('HitReact', 0, None), win=('Yes', 0, None))
+    if _k == 'bats': _c.update(hit=('Bat_Hit', 0, None))
+ONCE = ('atk', 'atk2', 'die', 'die2', 'hit', 'land')
 
 def refine(V, F, uv, mats, W, target, sub):
     """Netz in Blender verschweißen, Kanten runden (Catmull-Clark mit Falten) und auf die Zielgröße bringen."""

@@ -1,0 +1,59 @@
+// Effekte: ein Stapel gerichteter Bildflächen für Feuer, Rauch, Funken und Licht. Bildstreifen aus vfxtex.js (tools/vfx.py).
+(function () {
+  const T = THREE, lin = h => new T.Color(h).convertSRGBToLinear(), R = Math.random, rr = (a, b) => a + R() * (b - a), N = 900;
+  // Bildnummern in Bogen B; ab 100 läuft der Explosionsfilm aus Bogen A
+  const F = KF.FX = { flame: 0, smoke: 16, puff: 19, cloud: 21, ringsmoke: 23, zap: 24, bolt: 25, bolt2: 26, flare: 28, halo: 29, disc: 30, star: 31, spark: 32, cross: 33, burst: 34, twirl: 35, twirl2: 36, magic: 37, rune: 38, gleam: 39, scorch: 40, dirt: 43, slash: 46, muzzle: 48, beam: 52, trace: 53, heart: 54, star5: 55, shock: 56, ring: 57, ghost: 58, shard: 59, bone: 60, feather: 61, drop: 62, dot: 63, boom: 100 };
+  const FIRE = [1, 1, 1];
+  class Fx {
+    constructor(scene, maxA) {
+      const g = this.g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      this.at = ['iP', 'iC', 'iF', 'iV'].map(n => { const a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute(n, a); return a; });
+      const tex = b => { const t = new T.Texture(); t.flipY = false; t.premultiplyAlpha = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; const i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; this.n = (this.n || 0) + 1; }; i.src = 'data:image/webp;base64,' + b; return t; };
+      const m = this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { A: { value: tex(KF.VFX.A) }, B: { value: tex(KF.VFX.B) } },
+        vertexShader: `attribute vec4 iP,iC,iF,iV;varying vec2 u;varying vec4 c,f;void main(){c=iC;f=iF;vec2 q=position.xy;u=q*.5+.5;float s=sin(iF.y),k=cos(iF.y);
+          if(iV.w<-.5){vec2 r=mat2(k,s,-s,k)*q*iP.w;gl_Position=projectionMatrix*viewMatrix*vec4(iP.xyz+vec3(r.x,0.,-r.y),1.);gl_Position.z-=.0011*gl_Position.w;return;}
+          vec4 v=viewMatrix*vec4(iP.xyz,1.);vec2 r;if(iV.w>.0){vec2 d=(viewMatrix*vec4(iV.xyz,0.)).xy;float l=length(d);d=l>1e-4?d/l:vec2(0.,1.);r=(vec2(d.y,-d.x)*q.x+d*q.y*(1.+iV.w*min(l,14.)))*iP.w;}else r=mat2(k,s,-s,k)*q*iP.w;
+          v.xy+=r;gl_Position=projectionMatrix*v;vec4 z=projectionMatrix*(v+vec4(0.,0.,iP.w*.8,0.));gl_Position.z=z.z/z.w*gl_Position.w;}`,
+        fragmentShader: `varying vec2 u;varying vec4 c,f;uniform sampler2D A,B;
+          vec2 cell(float i,vec2 p){p=clamp(vec2(p.x,1.-p.y),.004,.996);return (vec2(mod(i,8.),floor(i/8.))+p)/8.;}
+          vec3 ramp(float h){vec3 c=mix(vec3(.10,.008,.004),vec3(.62,.045,.006),smoothstep(.02,.32,h));c=mix(c,vec3(1.05,.20,.012),smoothstep(.28,.6,h));c=mix(c,vec3(1.35,.52,.05),smoothstep(.58,.85,h));c=mix(c,vec3(1.7,1.15,.35),smoothstep(.86,1.05,h));return c*smoothstep(.0,.1,h);}
+          void main(){float i=floor(f.x),k=f.x-i;vec4 s;if(f.x>=100.){i-=100.;s=mix(texture2D(A,cell(i,u)),texture2D(A,cell(min(i+1.,63.),u)),k);}else if(f.x<16.)s=mix(texture2D(B,cell(i,u)),texture2D(B,cell(mod(i+1.,16.),u)),k);else s=texture2D(B,cell(i,u));
+            float a=s.a*c.a;if(a<.004)discard;vec3 q=f.w>0.?ramp(s.r*f.w)*c.rgb+mix(vec3(.10,.085,.09),vec3(.62,.56,.52),s.g*s.g)*(1.-smoothstep(.1,.5,s.r*f.w)):c.rgb*s.g;gl_FragColor=vec4(q*a,a*(1.-f.z));}` });
+      this.mesh = new T.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh); this.ps = []; this.wait = []; this.calm = false;
+    }
+    // p: f Bild, x y z, vx vy vz, s0 s1 Größe, l Leben, a Deckkraft, add 0..1, heat, g Schwerkraft, drag, flat, st Streckung, rot, vr, fps, d Verzögerung
+    add(p) { if (this.ps.length > N - 4 && !p.key) return; const c = p.c || FIRE; p.t = -(p.d || 0); p.r = c[0]; p.gg = c[1]; p.b = c[2]; p.vx = p.vx || 0; p.vy = p.vy || 0; p.vz = p.vz || 0; if (p.rot === undefined) p.rot = 0; this.ps.push(p); return p; }
+    clear() { this.ps.length = 0; }
+    update(dt, cam) {
+      const L = this.ps; let j = 0; for (let i = 0; i < L.length; i++) { const p = L[i]; p.t += dt; if (p.t >= p.l) continue; L[j++] = p; if (p.t < 0) continue; if (p.g) p.vy -= p.g * dt; const k = Math.max(0, 1 - (p.drag || 0) * dt); p.vx *= k; p.vz *= k; if (!p.g) p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.floor !== undefined && p.y < p.floor && p.vy < 0) { p.y = p.floor; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; if (p.vr) p.vr *= 0.5; } if (p.vr) p.rot += p.vr * dt; if (p.near) { p.x = p.near.x + (p.ox || 0); p.y = p.near.y + (p.oy || 0); p.z = p.near.z; } }
+      L.length = j; const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z; for (const p of L) p.q = p.flat ? 1e6 + (p.y < 0.13 ? 1 : 0) : (p.x - cx) ** 2 + (p.y - cy) ** 2 + (p.z - cz) ** 2; L.sort((a, b) => b.q - a.q);
+      const [P, C, Q, V] = this.at.map(a => a.array); let n = 0; for (const p of L) { if (p.t < 0 || n >= N) continue; const k = p.t / p.l, o = n * 4, e = 1 - (1 - k) * (1 - k), fi = p.in ? Math.min(1, k / p.in) : 1, al = (p.a === undefined ? 1 : p.a) * fi * (p.hold ? Math.min(1, (1 - k) / (1 - p.hold)) : p.film ? 1 : 1 - k * k); P[o] = p.x; P[o + 1] = p.y; P[o + 2] = p.z; P[o + 3] = p.s0 + (p.s1 === undefined ? 0 : (p.s1 - p.s0) * e); C[o] = p.r; C[o + 1] = p.gg; C[o + 2] = p.b; C[o + 3] = al; Q[o] = p.film ? 100 + k * 62.9 : p.fps ? p.f + (p.t * p.fps + (p.ph || 0)) % 16 : p.f; Q[o + 1] = p.rot; Q[o + 2] = p.add || 0; Q[o + 3] = p.heat ? p.heat * (p.cool ? 1 - k * p.cool : 1) : 0; V[o] = p.vx; V[o + 1] = p.vy; V[o + 2] = p.vz; V[o + 3] = p.flat ? -1 : p.st || 0; n++; }
+      this.g.instanceCount = n; for (const a of this.at) { a.updateRange.count = n * 4; a.needsUpdate = true; } this.mesh.visible = n > 0;
+    }
+    // ---- Zusammengesetzte Effekte ----
+    col(h, k = 1) { const c = lin(h); return [c.r * k, c.g * k, c.b * k]; }
+    glow(x, z, s, h, l, a = 0.7) { this.add({ f: F.dot, x, y: 0.12, z, s0: s, s1: s * 0.7, l, a, add: 1, flat: 1, c: this.col(h, 1.6) }); }
+    scorch(x, z, s) { this.add({ f: F.scorch + (R() * 3 | 0), x, y: 0.1, z, s0: s, l: 7, hold: 0.6, a: 0.8, flat: 1, rot: R() * 6, c: [0.02, 0.012, 0.015] }); }
+    shock(x, y, z, s, h, l = 0.4, a = 0.9) { this.add({ f: F.shock, x, y, z, s0: s * 0.2, s1: s * 1.15, l, a, add: 0.9, flat: 1, rot: R() * 6, c: this.col(h, 1.8) }); }
+    sparks(x, y, z, n, v, h = '#ffc24a', s = 0.07, up = 0.6) { for (let i = 0; i < n; i++) { const a = R() * 6.283, e = rr(-0.1, 1) * up, k = v * rr(0.4, 1); this.add({ f: F.dot, x, y, z, vx: Math.cos(a) * k * (1 - e * 0.5), vz: Math.sin(a) * k * (1 - e * 0.5), vy: k * (e + 0.25), s0: s * rr(0.7, 1.3), s1: 0.01, l: rr(0.25, 0.7), g: 13, drag: 1.4, add: 1, st: 0.45, floor: 0.06, c: this.col(h, 5) }); } }
+    embers(x, y, z, n, r, h = '#ff8a2a') { for (let i = 0; i < n; i++) this.add({ f: F.dot, x: x + rr(-r, r), y: y + rr(0, r), z: z + rr(-r, r), vx: rr(-0.5, 0.5), vy: rr(0.8, 2.4), vz: rr(-0.5, 0.5), s0: rr(0.04, 0.08), s1: 0.02, l: rr(0.7, 1.6), add: 1, c: this.col(h, 4), d: rr(0, 0.3) }); }
+    dust(x, z, n, v, s, h = '#d9c7a2', y = 0.15) { for (let i = 0; i < n; i++) { const a = (i + R()) / n * 6.283, k = v * rr(0.6, 1); this.add({ f: F.smoke + (R() * 8 | 0) % 7, x: x + Math.cos(a) * s * 0.4, y: y + s * 0.3, z: z + Math.sin(a) * s * 0.4, vx: Math.cos(a) * k, vz: Math.sin(a) * k, vy: rr(0.2, 0.8), s0: s * 0.5, s1: s * rr(1.2, 1.7), l: rr(0.5, 0.95), a: 0.75, drag: 3.5, rot: R() * 6, vr: rr(-1, 1), c: this.col(h, 1.25) }); } }
+    smoke(x, y, z, s, l = 1.2, h = '#55505a', a = 0.6) { this.add({ f: F.puff + (R() * 4 | 0), x, y, z, vx: rr(-0.2, 0.2), vy: rr(0.7, 1.3), vz: rr(-0.2, 0.2), s0: s * 0.45, s1: s * 1.35, l, a, in: 0.12, rot: R() * 6, vr: rr(-0.8, 0.8), c: this.col(h) }); }
+    flame(x, y, z, s, l = 0.45, vy = 1.2) { this.add({ f: 0, fps: 26, ph: R() * 16, x, y: y + s * 0.4, z, vy, s0: s, s1: s * 0.55, l, a: 0.95, add: 0.35, heat: 1.0, cool: 0.45, in: 0.1, rot: rr(-0.2, 0.2) }); }
+    // Volle Explosion: Blitz, Feuerball, Druckwelle, Funken, Glut, Rauch, Brandfleck
+    boom(x, y, z, r, o = {}) {
+      const q = this.calm ? 0.5 : 1, d = o.d || 0; this.add({ f: F.burst, x, y: y + r * 0.35, z, s0: r * 1.0, s1: r * 1.8, l: 0.11, add: 1, rot: R() * 6, c: this.col('#ffc870', 3), d }); this.add({ f: F.dot, x, y: 0.13, z, s0: r * 2.6, s1: r * 1.8, l: 0.55, a: 0.6, add: 1, flat: 1, c: this.col('#ff7a20', 0.9), d });
+      this.add({ film: 1, f: 100, x, y: y + r * 0.62, z, s0: r * 1.5, s1: r * 1.72, l: (o.l || 1) * (0.75 + r * 0.16), heat: 0.98, add: 0.05, rot: rr(-0.5, 0.5), key: 1, d });
+      if (r > 1) for (let i = 0; i < 3; i++) { const a = i * 2.1 + R(), k = r * 0.5; this.add({ film: 1, f: 100, x: x + Math.cos(a) * k, y: y + r * rr(0.15, 0.5), z: z + Math.sin(a) * k, vx: Math.cos(a) * 0.8, vz: Math.sin(a) * 0.8, s0: r * 0.7, s1: r * 0.85, l: rr(0.6, 0.85), heat: 0.95, add: 0.05, rot: R() * 6, d: d + rr(0.03, 0.12) }); }
+      if (!d) { this.shock(x, 0.16, z, r * 1.7, '#ffd9a0', 0.38); this.dust(x, z, Math.round(9 * q), r * 3.2, r * 0.42, '#a08a78'); this.sparks(x, y + 0.3, z, Math.round(16 * q + r * 8), 4 + r * 2.6); this.embers(x, y + 0.3, z, Math.round(8 * q), r * 0.7); this.scorch(x, z, r * 1.05); for (let i = 0; i < 3 * q; i++) this.add({ f: F.puff + i % 3, x: x + rr(-r, r) * 0.4, y: y + r * 0.7, z: z + rr(-r, r) * 0.4, vy: rr(1, 1.7), s0: r * 0.4, s1: r * 1.0, l: rr(1.2, 1.9), a: 0.42, in: 0.35, rot: R() * 6, vr: rr(-0.5, 0.5), d: 0.32, c: this.col('#3a343c') }); }
+    }
+    hit(x, y, z, h, s = 1) { this.add({ f: F.spark, x, y, z, s0: 0.75 * s, s1: 0.3 * s, l: 0.14, add: 1, rot: R() * 3, c: this.col(h, 4) }); this.add({ f: F.ring, x, y, z, s0: 0.12 * s, s1: 0.62 * s, l: 0.2, add: 1, a: 0.8, c: this.col(h, 1.6) }); }
+    zap(x, y, z, s, n = 5) { for (let i = 0; i < n; i++) this.add({ f: F.zap + [0, 3, 0][i % 3], x: x + rr(-0.3, 0.3) * s, y: y + rr(-0.3, 0.4) * s, z: z + rr(-0.2, 0.2) * s, s0: s * rr(0.6, 1), l: rr(0.06, 0.14), add: 1, rot: R() * 6, c: this.col('#7fefff', 5), d: i * 0.045 }); }
+    ghost(x, y, z, h, s = 0.42) { this.add({ f: F.ghost, x, y, z, vx: rr(-0.2, 0.2), vy: 1.5, s0: s * 0.5, s1: s * 1.15, l: 1.35, a: 0.8, in: 0.15, add: 0.35, c: this.col(h, 1.1), d: 0.55, key: 1 }); }
+  }
+  // Glühender Kern eines Feuerballs: Kugel, deren Oberfläche brodelt
+  const fbm = 'float h3(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}float fb(vec3 p){return n3(p)*.55+n3(p*2.1)*.3+n3(p*4.3)*.15;}';
+  let core = {}; const geo = new T.IcosahedronGeometry(1, 5);
+  KF.fireball = (r, cold) => { const k = cold ? 1 : 0; core[k] = core[k] || new T.ShaderMaterial({ uniforms: { time: KF.U.time }, vertexShader: 'uniform float time;varying float n;varying vec3 nn,vv;' + fbm + 'void main(){n=fb(position*2.4-vec3(0.,0.,time*3.));vec3 p=position*(.72+.55*n);vec4 v=modelViewMatrix*vec4(p,1.);vv=normalize(-v.xyz);nn=normalize(normalMatrix*normal);gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float n;varying vec3 nn,vv;void main(){float h=clamp(1.75-n*1.9+pow(max(dot(nn,vv),0.),2.)*.35,0.,1.3);' + (cold ? 'gl_FragColor=vec4(mix(mix(vec3(.01,.05,.4),vec3(.03,.55,1.2),smoothstep(.15,.6,h)),vec3(.8,1.5,1.7),smoothstep(.65,1.12,h)),1.);}' : 'gl_FragColor=vec4(mix(mix(vec3(.28,.015,.004),vec3(1.1,.17,.01),smoothstep(.15,.6,h)),vec3(1.6,.75,.12),smoothstep(.6,1.12,h)),1.);}') }); const m = new T.Mesh(geo, core[k]); m.scale.setScalar(r); m.base = r; return m; };
+  KF.Fx = Fx;
+})();

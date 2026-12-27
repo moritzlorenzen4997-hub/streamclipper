@@ -1,23 +1,59 @@
-# Erzeugt js/sounds.js aus CC0-Aufnahmen:  python3 -I tools/sounds.py ORDNER_SOUNDS MUSIK.mp3   (braucht ffmpeg, Quellen: CREDITS.md)
-import base64, json, os, subprocess, sys
-D, MUS = sys.argv[1:3]; O, I, R, F, S, J = 'opengameart/', 'impact-sounds/', 'rpg-audio/', 'freesound/', 'sci-fi-sounds/', 'music-jingles/'
-# Name -> (Dateien, längste Dauer in s, Lautstärke in LUFS-Näherung über den Spitzenpegel)
+# Mischt js/sounds.js aus freien Aufnahmen. Braucht ffmpeg und numpy. Quellen und Lizenzen: CREDITS.md
+# python3 -I tools/sounds.py GAME_SOUNDS OCULUS_OGG FASTMOTION OGA_INDEX_AUDIO MUSIK.mp3
+import base64, json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+D, M, F, G, MUS = sys.argv[1:6]; SR = 32000
+O, I, R, S = 'opengameart/', 'impact-sounds/', 'rpg-audio/', 'sci-fi-sounds/'
+def v(p, *n): return [p.replace('#', str(i)) for i in n]
+# Name -> (Fassungen, längste Dauer). Fassung = Spuren mit '+': quelle*lautstärke@verzögerung~tempo.  m: Oculus, f: Fastmotion, r: RPG-Paket, h: Treffer, ohne: game-sound-effects
 SET = {
-    'click': (['ui-audio/click1', 'ui-audio/click2'], 0.3), 'no': (['interface-sounds/error_004'], 0.5), 'pick': ([O + 'chime-1'], 1.6), 'drop': ([O + 'whoosh-1', O + 'whoosh-2'], 0.5),
-    'land': ([I + 'impactSoft_heavy_000', I + 'impactSoft_heavy_001', I + 'impactSoft_heavy_002'], 0.5), 'landbig': ([O + 'ground_slam-1', O + 'ground_slam-3'], 1.0),
-    'sword': ([I + 'impactMetal_medium_000', I + 'impactMetal_medium_001', I + 'impactMetal_medium_002', R + 'knifeSlice', R + 'knifeSlice2'], 0.45), 'bone': ([I + 'impactWood_light_000', I + 'impactWood_light_001', I + 'impactWood_medium_002'], 0.35),
-    'bow': ([O + 'arrow-1', O + 'arrow-2'], 0.6), 'magic': ([O + 'magic-1', O + 'magic-2', O + 'magic-3'], 0.8), 'zap': ([O + 'electric-1'], 0.6), 'fire': ([O + 'whoosh-4', O + 'whoosh-5'], 0.6), 'bite': ([O + 'eat-1', O + 'eat-3'], 0.35), 'flap': ([O + 'wing_flap-1', O + 'wing_flap-2'], 0.5),
-    'slam': ([O + 'ground_slam-2', O + 'ground_slam-4'], 1.1), 'pickaxe': ([I + 'impactMining_000', I + 'impactMining_001', I + 'impactMining_002'], 0.4), 'drill': ([O + 'drill-1', O + 'drill-2'], 0.6), 'dig': ([O + 'dig-1', I + 'impactSoft_heavy_004'], 0.8),
-    'boom': ([S + 'explosionCrunch_000', S + 'explosionCrunch_001', S + 'explosionCrunch_002'], 1.5), 'cannon': ([S + 'explosionCrunch_003'], 0.8), 'hit': ([I + 'impactPunch_medium_000', I + 'impactPunch_medium_001', I + 'impactPunch_medium_002'], 0.3), 'stone': ([I + 'impactPlate_heavy_000', I + 'impactPlate_heavy_002'], 0.4),
-    'pop': ([O + 'pop-1', O + 'pop-2', O + 'pop-3'], 0.4), 'clatter': ([I + 'impactWood_heavy_000', I + 'impactPlank_medium_001'], 0.5), 'crash': ([O + 'car_crash-1'], 1.8), 'rubble': ([O + 'ground_slam-5'], 1.6),
-    'roar': ([O + 'roar-1', O + 'roar-2'], 1.2), 'growl': ([O + 'roar-4', O + 'roar-5'], 1.2), 'groan': ([O + 'zombie-1', O + 'zombie-3'], 1.0), 'laugh': ([O + 'laugh-1'], 1.3), 'draw': ([R + 'drawKnife1', R + 'drawKnife2'], 0.6), 'gear': ([O + 'wrench-1', O + 'reload-1'], 0.7),
-    'chaos': ([O + 'portal-1'], 1.8), 'horn': ([F + 'trumpet-1'], 2.0), 'drum': ([O + 'drumroll-1'], 3.0), 'bless': ([O + 'magic-5'], 1.8), 'doom': ([O + 'thunder-1'], 2.6), 'swap': ([O + 'portal-3'], 1.8), 'ice': ([O + 'ice-1'], 0.8), 'bell': ([O + 'bell-1'], 1.6), 'win': ([J + 'jingles_STEEL07'], 2.5), 'lose': ([J + 'jingles_SAX07'], 2.5), 'cheer': ([O + 'crowd-1', ], 3.0)
+    # Bedienung
+    'click': (['m:UIClick_WoodConfirm_OS_01', 'm:UIClick_WoodOpen_OS_01'], 0.3), 'no': (['m:UIAlert_WoodError_OS_01'], 0.5), 'pick': (['m:UIMisc_Powerup_OS_01', 'm:UIMisc_Powerup_OS_02'], 1.6), 'drop': (['m:SWSH_Swoosh_OS_01', 'm:SWSH_Swoosh_OS_03'], 0.5), 'coin': (v('r:inventory/coin#', '', 2, 3), 0.6),
+    # Einsatz, Schritte, Aufschlag
+    'land': ([f'm:FEETHmn_ShoeGrassLand_OS_0{i}+{I}impactSoft_heavy_00{i}*.8' for i in (1, 2)], 0.6), 'landbig': ([O + 'ground_slam-1+f:booms-and-bass/boom-hit-strong*.7+m:WOODImpt_LargeWoodDrop_OS_01*.4', O + 'ground_slam-3+f:booms-and-bass/boom-hit-medium*.8'], 1.3), 'thud': ([I + f'impactSoft_heavy_00{i}+m:FEETHmn_ShoeDirtLand_OS_0{i}*.8+r:inventory/cloth-heavy*.5' for i in (1, 2)] + [I + 'impactSoft_heavy_003+r:inventory/chainmail1*.45'], 0.7),
+    'step': ([f'm:FEETHmn_ShoeDirtWalk_OS_0{i}~.62+{I}impactSoft_heavy_00{i % 3}*.7~.7' for i in (1, 2, 3, 4)], 0.45), 'whoosh': (v('m:WHSH_WhooshMedium_OS_0#', 1, 2, 3), 0.7), 'swing': (v('r:battle/swing#', '', 2, 3) + v('r:../../oga-battle/battle_sound_effects/swish_#', 2, 3, 4), 0.45),
+    # Waffen
+    'sword': (['m:WEAPSwrd_Sword_OS_01', 'm:WEAPSwrd_Sword_OS_02', 'm:WEAPSwrd_SwordClash_OS_01', f'm:METLImpt_MetalHitSurface_OS_02*.8+{I}impactMetal_medium_000', f'm:METLImpt_MetalHitSurface_OS_04*.8+{I}impactMetal_medium_002'], 0.7), 'draw': (v('r:battle/sword-unsheathe#', '', 2, 3, 5), 0.8), 'bone': ([I + f'impactWood_light_00{i}+m:FGHTImpt_Kick_OS_0{i + 1}*.5' for i in (0, 1, 2)], 0.35),
+    'bow': ([f'r:../../oga-battle/battle_sound_effects/Bow+{O}arrow-1*.7@.06', O + 'arrow-1+m:WHSH_WhooshSmall_OS_01*.5', O + 'arrow-2+m:WHSH_WhooshSmall_OS_03*.5'], 0.6), 'harpoon': ([f'm:MACHInd_Hydraulic_OS_01*.5~1.8+{O}arrow-2~.7+m:METLImpt_MetalHitSurface_OS_01*.4'], 0.8), 'zap': ([O + 'electric-1+m:MAGSpel_MagicSpell_OS_01*.5', O + 'electric-1~1.2+m:MAGSpel_MagicSpell_OS_02*.5', O + 'electric-1~.85'], 0.8), 'magic': (['m:MAGSpel_MagicSpell_OS_01', 'm:MAGSpel_MagicSpell_OS_02', 'r:battle/magic1'], 1.2),
+    'bite': (v('r:NPC/beetle/bite-small#', '', 2, 3), 0.35), 'flap': ([O + 'wing_flap-1', O + 'wing_flap-2'], 0.5), 'slam': ([O + 'ground_slam-2+m:FGHTImpt_PunchHardest_OS_01*.7+f:booms-and-bass/boom-hit-medium*.5', O + 'ground_slam-4+m:FGHTImpt_PunchHarder_OS_02*.7', O + 'ground_slam-2~.85+m:METLImpt_HammerAnvil_OS_01*.25'], 1.1), 'pickaxe': ([I + f'impactMining_00{i}+m:METLImpt_MetalHitSurface_OS_0{i + 1}*.35' for i in (0, 1, 2)], 0.45), 'drill': ([O + 'drill-1', O + 'drill-2'], 0.7), 'dig': ([O + 'dig-1+m:FEETHmn_ShoeDirtLand_OS_01', O + f'ground_slam-5*.5~1.3+{O}dig-1'], 0.9), 'gore': (v('m:GORESqsh_BloodSquishSlimy_OS_0#', 1, 2, 3), 0.7),
+    'hit': ([f'm:FGHTImpt_PunchRegular_OS_0{i}' for i in (1, 2, 4, 6)] + [f'm:FGHTImpt_PunchHarder_OS_0{i}' for i in (1, 3)] + ['h:hit04', 'h:hit18', 'h:hit27'], 0.35), 'hitbig': (['m:FGHTImpt_PunchHardest_OS_01+h:hit30*.6', 'm:FGHTImpt_PunchHarder_OS_04+h:hit12*.6'], 0.5), 'stone': ([I + f'impactPlate_heavy_00{i}*.7+{I}impactMining_00{i}' for i in (0, 1, 2)], 0.45),
+    # Feuer und Explosionen in drei Größen: Knall, Tiefe, Trümmer
+    'fire': ([O + 'whoosh-4+f:whooshes/whoosh-medium-hard*.6', O + 'whoosh-5+f:whooshes/whoosh-fast-hard*.6'], 0.9), 'boomsmall': ([S + f'explosionCrunch_00{i}*1~1.15+f:booms-and-bass/boom-hit-soft*.8+{O}whoosh-4*.4@.03' for i in (0, 1, 3)], 1.2),
+    'boom': ([S + f'explosionCrunch_00{a}+f:booms-and-bass/boom-hit-strong*.9+f:cinematic-hits/cinematic-slam-big*.45+{O}ground_slam-5*.4@.18' for a in (0, 1, 2)], 2.0), 'boombig': ([S + 'explosionCrunch_002~.75+f:cinematic-hits/cinematic-slam-massive*.7+f:booms-and-bass/bass-sub-drop-medium*.8@.05+' + O + 'ground_slam-5*.7@.3'], 3.0), 'cannon': ([S + 'explosionCrunch_003+f:booms-and-bass/boom-hit-medium*.7', S + 'explosionCrunch_004~1.1+f:booms-and-bass/boom-hit-medium*.7'], 0.9), 'meteor': (['f:reverse-whooshes/reverse-whoosh-medium-strong*.8+' + O + 'whoosh-5*.7~.6'], 1.4),
+    'crash': ([O + 'car_crash-1*.6+' + O + 'ground_slam-5+m:WOODImpt_LargeWoodDrop_OS_01*.7@.2+f:cinematic-hits/cinematic-slam-big*.5', ], 2.4), 'rubble': ([O + 'ground_slam-5+' + I + 'impactMining_003*.6@.2+' + I + 'impactPlate_heavy_002*.5@.42+' + I + 'impactMining_001*.5@.6'], 1.8), 'clatter': ([f'm:GOREBone_BonesBreaking_OS_0{i}+{I}impactWood_light_00{i}*.7@.08+{I}impactPlank_medium_001*.5@.2' for i in (1, 2, 3)], 0.9), 'crystal': (['m:GLASBrk_WindowPaneSmallBreak_OS_01~1.2+' + O + 'ice-1*.6', 'm:GLASBrk_GlassBottleBreak_OS_01~1.3+' + O + 'ice-1*.6'], 1.0), 'metal': (['m:METLImpt_BucketDrop_OS_01+m:METLImpt_MetalObjDrop_OS_02*.7@.12', 'm:METLImpt_MetalObjDrop_OS_04+m:METLImpt_CanDrop_OS_01*.6@.1'], 1.0), 'ghost': (['f:appear-and-vanish/appear-dissolve', 'f:appear-and-vanish/appear-poof'], 0.9), 'burn': ([O + 'whoosh-5~.8+f:appear-and-vanish/appear-burst*.6'], 0.9),
+    # Stimmen: Angriff (v), Schmerz (h), Tod (d), Lachen (l)
+    'v_m1': (['m:VOXEfrt_Male01Effort_OS_01'], 0.7), 'h_m1': (v('m:VOXMale_Male01Hurt_OS_0#', 1, 2, 3), 0.6), 'd_m1': (v('m:VOXMale_Male01Death_OS_0#', 1, 2, 3) + ['m:VOXMale_Male01DeathScream_OS_01'], 1.4), 'l_m1': (v('m:VOXLaff_Male01Laugh_OS_0#', 1, 2), 1.5),
+    'v_m2': (['m:VOXEfrt_Male02Effort_OS_01'], 0.7), 'h_m2': (v('m:VOXMale_Male02Hurt_OS_0#', 1, 2, 3), 0.6), 'd_m2': (v('m:VOXMale_Male02Death_OS_0#', 1, 2, 3) + ['m:VOXMale_Male02DeathScream_OS_01'], 1.4), 'l_m2': (v('m:VOXLaff_Male02Laugh_OS_0#', 1, 2), 1.5),
+    'v_f1': (['m:VOXEfrt_Female01Effort_OS_01'], 0.7), 'h_f1': (v('m:VOXFem_Female01Hurt_OS_0#', 1, 2, 3), 0.6), 'd_f1': (v('m:VOXFem_Female01Death_OS_0#', 1, 2, 3), 1.3), 'h_f2': (v('m:VOXFem_Female02Hurt_OS_0#', 1, 2, 3), 0.6), 'd_f2': (v('m:VOXFem_Female02Death_OS_0#', 1, 2, 3) + ['m:VOXFem_Female02DeathScream_OS_01'], 1.4), 'l_f2': (v('m:VOXLaff_Female02Laugh_OS_0#', 1, 2, 3), 1.5),
+    'v_gi': (['m:CREAHmn_GiantEffort_OS_01', 'm:CREAHmn_GiantLaugh_OS_01'], 1.4), 'h_gi': (v('m:CREAHmn_GiantHurt_OS_0#', 1, 2, 3), 0.8), 'd_gi': (v('m:CREAHmn_GiantDeath_OS_0#', 1, 2, 3) + ['m:CREAHmn_GiantDeathScream_OS_01'], 2.0), 'v_og': (['m:CREAHmn_OgreEffort_OS_01', 'm:CREAHmn_OgreLaugh_OS_01'], 1.4), 'h_og': (v('m:CREAHmn_OgreHurt_OS_0#', 1, 2, 3), 0.8), 'd_og': (v('m:CREAHmn_OgreDeath_OS_0#', 1, 2, 3) + ['m:CREAHmn_OgreDeathScream_OS_01'], 2.0),
+    'v_wo': (['r:NPC/gutteral beast/mnstr7+m:CREAHmn_TrollEffort_OS_01*.5~.7', 'r:NPC/gutteral beast/mnstr10'], 1.4), 'd_wo': (['m:CREAHmn_TrollDeath_OS_01~.7+m:GORESqsh_BloodSquishSlimy_OS_04*.7', 'm:CREAHmn_TrollDeathScream_OS_01~.75+m:GORESqsh_BloodSquishSlimy_OS_01*.7'], 2.0), 'v_dr': ([O + 'roar-1', O + 'roar-2', 'r:NPC/gutteral beast/mnstr2~.9'], 1.3), 'd_dr': ([O + 'roar-4~.8', 'r:NPC/gutteral beast/mnstr15~.8'], 1.7), 'v_sk': (['r:NPC/shade/shade4~1.3', 'r:NPC/shade/shade7~1.3', O + 'zombie-3~1.4'], 0.9), 'd_sk': (['r:NPC/shade/shade10~1.3', 'r:NPC/shade/shade12~1.4', O + 'zombie-1~1.5'], 0.9), 'v_ba': (['m:CREAMnstr_CreatureCreepy_OS_01~1.7', 'r:NPC/shade/shade2~2'], 0.7), 'd_ba': (['m:CREAMnstr_CreatureCreepy_OS_03~1.9', 'r:NPC/shade/shade5~2'], 0.7), 'v_mo': (['r:NPC/ogre/ogre2~1.25', 'r:NPC/ogre/ogre4~1.25'], 0.9),
+    'gear': (['m:MACHInd_Hydraulic_OS_01', 'm:MOTRSrvo_Servo_OS_01+f:mechanical/mechanical-ratchet-heavy*.7'], 1.0), 'evil': (['m:VOXLaff_EvilLaugh_OS_01', 'm:VOXLaff_EvilLaugh_OS_03'], 2.4),
+    # Ereignisse und Schluss
+    'chaos': ([O + 'portal-1+m:UIMisc_BelltreeUp_OS_01*.6'], 1.9), 'horn': (['freesound/trumpet-1'], 2.0), 'drum': (['m:MUSCStngr_MarchingSnare_OS_01', O + 'drumroll-1'], 3.0), 'bless': ([O + 'magic-5+m:UIMisc_BelltreeUp_OS_01*.7'], 2.2), 'doom': ([O + 'thunder-1+f:cinematic-hits/cinematic-thunder-massive*.8+f:booms-and-bass/bass-sub-drop-long*.7'], 3.4), 'swap': ([O + 'portal-3+m:UIMisc_BelltreeDown_OS_01*.6'], 2.0), 'ice': ([O + 'ice-1+m:GLASBrk_GlassBottleBreak_OS_01*.4~1.3'], 0.9), 'bell': ([O + 'bell-1'], 1.6), 'hype': (['m:MUSCStngr_LevelUpOrchestral_OS_01'], 2.5),
+    'win': (['m:MUSCStngr_VictoryOrchestral_OS_01', 'm:MUSCStngr_VictoryOrchestral_OS_02'], 6), 'lose': (['m:MUSCStngr_LossOrchestral_OS_01', 'm:MUSCStngr_LossOrchestral_OS_02'], 5), 'cheer': ([O + 'crowd-1'], 3.0),
 }
-def enc(src, d, extra=(), rate='40k', ss=0):
-    f = f'afade=t=out:st={max(0, d - 0.12)}:d=0.12'; return subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(ss), '-t', str(d), '-i', src, '-af', ','.join([*extra, f]), '-ac', '1', '-ar', '32000', '-b:a', rate, '-f', 'mp3', '-'], capture_output=True, check=True).stdout
-out = {}; n = 0
-for k, (fs, d) in SET.items():
-    out[k] = []
-    for f in fs: b = enc(os.path.join(D, f + '.mp3'), d, ['dynaudnorm=f=150:g=5:p=0.85'] if d > 1 else []); n += len(b); out[k].append(base64.b64encode(b).decode())
-m = enc(MUS, 62, rate='56k', ss=1); out['music'] = [base64.b64encode(m).decode()]
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'sounds.js'), 'w').write('// Erzeugt von tools/sounds.py. Quellen: CREDITS.md\nKF.SND=' + json.dumps(out, separators=(',', ':')) + ';\n'); print('Effekte', n // 1024, 'KB, Musik', len(m) // 1024, 'KB')
+def path(n):
+    p = {'m:': (M, '.ogg'), 'f:': (F, '.flac'), 'r:': (os.path.join(G, 'oga-rpg-pack', 'RPG Sound Pack'), '.wav'), 'h:': (os.path.join(G, 'oga-hits-punches', 'hits'), '.mp3.flac')}
+    d, e = p.get(n[:2], (D, '.mp3')); return os.path.normpath(os.path.join(d, (n[2:] if n[:2] in p else n) + e))
+def load(n, rate=1.0, dur=8):
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path(n), '-af', f'aresample={SR},asetrate={int(SR * rate)},aresample={SR}', '-t', str(dur), '-ac', '1', '-f', 'f32le', '-'], capture_output=True)
+    if r.returncode or not r.stdout: raise SystemExit(f'fehlt: {path(n)} {r.stderr[-200:]}')
+    a = np.frombuffer(r.stdout, np.float32).copy(); a /= np.abs(a).max() + 1e-9; i = int(np.argmax(np.abs(a) > 0.03)); return a[max(0, i - 64):]
+def mix(spec, d):
+    n = int(d * SR); o = np.zeros(n, np.float32); end = 0
+    for t in spec.split('+'):
+        m = re.match(r'^(.*?)(?:\*([\d.]+))?(?:@([\d.]+))?(?:~([\d.]+))?$', t); x = load(m[1], float(m[4] or 1), d + 1) * float(m[2] or 1); s = int(float(m[3] or 0) * SR); x = x[:n - s]; o[s:s + len(x)] += x; end = max(end, s + len(x))
+    o = o[:end]; b = 1600; e = np.sqrt(np.convolve(o * o, np.ones(b) / b, 'same')) if len(o) > b else np.sqrt((o * o).mean(keepdims=True)); o = o * min(0.32 / (e.max() + 1e-6), 1.6 / (np.abs(o).max() + 1e-6)); o = np.tanh(o * 1.1) * 0.95   # gleiche gefühlte Lautheit, weich begrenzt
+    q = np.nonzero(np.abs(o) > 0.004)[0]; o = o[:q[-1] + 1]; f = min(len(o) // 3, int(0.12 * SR)) or 1; o[-f:] *= np.linspace(1, 0, f) ** 1.5; return o
+def enc(a, rate): return subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', rate, '-f', 'mp3', '-'], input=a.astype('<f4').tobytes(), capture_output=True, check=True).stdout
+def loop(n, d, x=1.5):   # nahtlose Schleife: Ende in den Anfang überblendet
+    a = load(n, 1, d + x); k = int(x * SR); m = len(a) - k; o = a[:m].copy(); w = np.linspace(0, 1, k); o[:k] = o[:k] * np.sqrt(w) + a[m:] * np.sqrt(1 - w); return o * 0.5 / (np.abs(o).max() + 1e-6)
+jobs = [(k, s, d) for k, (fs, d) in SET.items() for s in fs]
+with ThreadPoolExecutor(6) as P: res = list(P.map(lambda j: enc(mix(j[1], j[2]), '48k'), jobs)); sea = enc(loop('m:WATRWave_OceanWaves_LOOP_01', 14), '32k'); wind = enc(loop('m:WINDVege_LightWindTreesBirds_LOOP_01', 14), '32k')
+out = {}
+for (k, _, _), b in zip(jobs, res): out.setdefault(k, []).append(base64.b64encode(b).decode())
+out['sea'] = [base64.b64encode(sea).decode()]; out['wind'] = [base64.b64encode(wind).decode()]
+m = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '1', '-t', '62', '-i', MUS, '-af', 'afade=t=out:st=61.88:d=0.12', '-ac', '1', '-ar', str(SR), '-b:a', '56k', '-f', 'mp3', '-'], capture_output=True, check=True).stdout; out['music'] = [base64.b64encode(m).decode()]
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'sounds.js'), 'w').write('// Erzeugt von tools/sounds.py. Quellen: CREDITS.md\nKF.SND=' + json.dumps(out, separators=(',', ':')) + ';\n')
+print(len(SET), 'Klänge,', len(jobs), 'Fassungen,', sum(map(len, res)) // 1024, 'KB, Schleifen', (len(sea) + len(wind)) // 1024, 'KB, Musik', len(m) // 1024, 'KB')
