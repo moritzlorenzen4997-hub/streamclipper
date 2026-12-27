@@ -15,10 +15,45 @@
     return s;
   }
 
+  // ---- Wege: vier Arme, je zwei Brücken über den Fluss, in der Mitte ein Ring um das Becken ----
+  const LN = C.LANE;
+  function walk(x, z, m) {
+    const p = Math.max(Math.abs(x), Math.abs(z)), q = Math.min(Math.abs(x), Math.abs(z));
+    if (p <= C.RING - m) { if (Math.hypot(x, z) >= C.POOL + m) return true; }
+    if (p >= C.HALF + m && p <= C.END - m && q <= C.ARM - m) return true;
+    return p >= C.RING - 1 && p <= C.HALF + 1 && Math.abs(q - LN) <= C.BR - m;
+  }
+  function project(x, z, m) {
+    let best = null, bd = 1e9; const X = Math.abs(x), Z = Math.abs(z), tryIt = (a, b) => { const d = Math.hypot(a - X, b - Z); if (d < bd) { bd = d; best = [a, b]; } };
+    for (const f of [0, 1]) { const p = f ? X : Z, q = f ? Z : X, put = (P, Q) => f ? tryIt(P, Q) : tryIt(Q, P); put(clamp(p, C.HALF + m, C.END - m), Math.min(q, C.ARM - m)); put(clamp(p, C.RING - 1, C.HALF + 1), clamp(q, LN - C.BR + m, LN + C.BR - m)); }
+    let a = Math.min(X, C.RING - m), b = Math.min(Z, C.RING - m); const l = Math.hypot(a, b), R = C.POOL + m + 0.001; if (l < R) { if (l < 0.01) { a = R; b = 0; } else { a *= R / l; b *= R / l; } } tryIt(a, b);
+    return [x < 0 ? -best[0] : best[0], z < 0 ? -best[1] : best[1]];
+  }
+  const TW = []; for (let t = 0; t < 4; t++) for (const [k, x, z] of [['king', 0, C.KING_Z], ['side', -LN, C.SIDE_Z], ['side', LN, C.SIDE_Z]]) { const w = toWorld(t, x, z); TW.push({ x: w[0], z: w[1], r: C.TOWERS[k].r }); }
+  // Entfernungsfeld je Ziel (Dijkstra auf einem Raster); die Straßenmitte ist billiger als der Rand
+  const CS = 0.4, GN = 2 * Math.ceil(C.END / CS) + 1, GH = (GN - 1) / 2, cell = v => clamp(Math.round(v / CS) + GH, 0, GN - 1), pos = i => (i - GH) * CS, fields = new Map(); let base = null;
+  function field(goal) {
+    let f = fields.get(goal); if (f) return f;
+    if (!base) { base = new Float32Array(GN * GN); for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = pos(i), z = pos(j), p = Math.max(Math.abs(x), Math.abs(z)), q = Math.min(Math.abs(x), Math.abs(z)); base[j * GN + i] = walk(x, z, 0.3) ? 1 + 0.55 * Math.min(1.5, Math.abs((p < C.RING ? p : q) - LN)) * (p < 13 ? 1 : 0.2) : 0; } }
+    f = new Float64Array(GN * GN).fill(1e9); const g = goal >= 0 ? TW[goal] : null, heap = [], push = (d, k) => { let i = heap.length; heap.push([d, k]); while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return t; };
+    const cost = base.slice(); for (const w of TW) if (w !== g) for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) if (Math.hypot(pos(i) - w.x, pos(j) - w.z) < w.r + 0.5) cost[j * GN + i] = 0;
+    for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = pos(i), z = pos(j); if (g ? Math.hypot(x - g.x, z - g.z) < 0.5 : cost[j * GN + i] && Math.max(Math.abs(x), Math.abs(z)) < C.RING - 0.8) { f[j * GN + i] = 0; push(0, j * GN + i); } }
+    while (heap.length) { const [d, k] = pop(); if (d > f[k]) continue; const i = k % GN, j = (k - i) / GN; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const I = i + a, J = j + b; if ((!a && !b) || I < 0 || J < 0 || I >= GN || J >= GN) continue; const q = J * GN + I; if (!cost[q] || (a && b && (!cost[j * GN + I] || !cost[J * GN + i]))) continue; const n = d + cost[q] * (a && b ? 1.414 : 1) * CS; if (n < f[q] - 1e-6) { f[q] = n; push(n, q); } } }
+    f.cost = cost; fields.set(goal, f); return f;
+  }
+  function near(f, x, z) { const i = cell(x), j = cell(z); let k = j * GN + i; if (f[k] < 1e8) return k; let b = -1, bd = 1e9; for (let R = 1; R < 6 && b < 0; R++) for (let a = -R; a <= R; a++) for (let c = -R; c <= R; c++) { const I = i + a, J = j + c; if (I < 0 || J < 0 || I >= GN || J >= GN) continue; const q = J * GN + I, d = Math.hypot(a, c); if (f[q] < 1e8 && d < bd) { bd = d; b = q; } } return b; }
+  function clear(ax, az, bx, bz, cost) { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (!walk(x, z, 0.25) || (cost && !cost[cell(z) * GN + cell(x)])) return false; } return true; }
+  function steer(goal, x, z) {
+    const f = field(goal); let k = near(f, x, z); if (k < 0) return null; const path = [k];
+    for (let s = 0; s < 9 && f[k] > 0; s++) { let b = k; const i = k % GN, j = (k - i) / GN; for (let c = -1; c < 2; c++) for (let a = -1; a < 2; a++) { const I = i + a, J = j + c; if (I < 0 || J < 0 || I >= GN || J >= GN || (a && c && (!f.cost[j * GN + I] || !f.cost[J * GN + i]))) continue; const q = J * GN + I; if (f[q] < f[b]) b = q; } if (b === k) break; path.push(k = b); }
+    for (let s = path.length - 1; s > 0; s -= s > 4 ? 3 : 1) { const i = path[s] % GN, X = pos(i), Z = pos((path[s] - i) / GN); if (clear(x, z, X, Z, f.cost)) return [X, Z]; }
+    const q = path[Math.min(1, path.length - 1)], i = q % GN; return [pos(i), pos((q - i) / GN)];
+  }
+
   class Game {
     constructor(o) {
       this.seed = (o.seed || 1) >>> 0; this.t = 0; this.nid = 1; this.ents = []; this.shots = []; this.casts = []; this.events = [];
-      this.over = null; this.overtime = false; this.nextChaos = C.CHAOS; this.byId = new Map();
+      this.over = null; this.overtime = false; this.nextChaos = C.CHAOS; this.nextEvent = C.EVENT; this.omen = null; this.byId = new Map();
       this.teams = o.decks.map((deck, i) => {
         const q = this.shuffle(deck.slice());
         const T = { i, rival: RIVAL[i], energy: C.START, hand: q.splice(0, 4), queue: q, mods: {}, st: {}, crowns: 0, alive: true, offer: null, bot: o.bots[i], think: 1 + i * 0.3 };
@@ -26,16 +61,16 @@
         return T;
       });
       for (const T of this.teams) {
-        T.towers = [['king', 0, C.KING_Z], ['side', -4, C.SIDE_Z], ['side', 4, C.SIDE_Z]].map(([k, x, z]) => {
+        T.towers = [['king', 0, C.KING_Z], ['side', -4, C.SIDE_Z], ['side', 4, C.SIDE_Z]].map(([k, x, z], n) => {
           const [wx, wz] = toWorld(T.i, x, z), s = C.TOWERS[k];
-          return this.add({ tower: k, team: T.i, x: wx, z: wz, s, hp: s.hp, max: s.hp, layer: 'g', cd: 0 });
+          return this.add({ nav: T.i * 3 + n, tower: k, team: T.i, x: wx, z: wz, s, hp: s.hp, max: s.hp, layer: 'g', cd: 0 });
         });
       }
     }
     rnd() { let t = this.seed = (this.seed + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
     shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
     pick(a) { return a[Math.floor(this.rnd() * a.length)]; }
-    add(e) { e.id = this.nid++; e.px = e.x; e.pz = e.z; e.slow = 0; e.shield = 0; this.ents.push(e); this.byId.set(e.id, e); return e; }
+    add(e) { e.id = this.nid++; e.px = e.x; e.pz = e.z; e.slow = 0; e.buff = 0; e.grown = 0; e.shield = 0; this.ents.push(e); this.byId.set(e.id, e); return e; }
     ev(k, o) { this.events.push(Object.assign({ k }, o)); }
     layerOf(e) { return e.tower ? 'g' : e.layer === 'u' && e.surf > 0 ? 'g' : e.layer; }
     // Boden aus fünf Feldern in Kreuzform
@@ -66,13 +101,22 @@
       return e;
     }
     confine(e) {
-      const m = e.s.r * 0.6, h = C.HALF - m, a = C.ARM - m, l = C.END - m;
-      e.x = clamp(e.x, -l, l); e.z = clamp(e.z, -l, l);
-      if (e.layer === 'a' || this.inside(e.x, e.z, m)) return;
-      // auf den nächstgelegenen begehbaren Punkt zurücksetzen
-      const x = Math.abs(e.x), z = Math.abs(e.z); let best = null, bd = 1e9;
-      for (const [w, d] of [[h, h], [a, l], [l, a]]) { const X = Math.min(x, w), Z = Math.min(z, d), q = Math.hypot(X - x, Z - z); if (q < bd) { bd = q; best = [X, Z]; } }
-      e.x = Math.sign(e.x) * best[0]; e.z = Math.sign(e.z) * best[1];
+      const m = e.s.r * 0.6;
+      if (e.layer === 'a') { const l = C.END - m; e.x = clamp(e.x, -l, l); e.z = clamp(e.z, -l, l); return; }
+      if (!walk(e.x, e.z, m)) [e.x, e.z] = project(e.x, e.z, m);
+    }
+
+    // ---- Großes Ereignis in der Mitte ----
+    centerEvent() {
+      const k = this.omen; this.omen = null; let n = 0; this.ev('event', { type: k });
+      for (const e of this.ents.slice()) {
+        if (e.tower || e.hp <= 0 || Math.max(Math.abs(e.x), Math.abs(e.z)) > C.HALF) continue; n++;
+        if (k === 'bless') { e.buff = 20; e.hp = Math.min(e.max, e.hp + e.max * 0.5); }
+        else if (k === 'doom') { e.shield = 0; e.reborn = true; e.hp = 0; this.die(e); }
+        else { const t = RIVAL[e.team]; if (!this.teams[t].alive) continue; e.team = t; e.tid = 0; }
+        this.ev('touched', { id: e.id, type: k });
+      }
+      return n;
     }
 
     // ---- Chaos-Auswahl ----
@@ -99,10 +143,11 @@
     hostile(team, e) { return e.hp > 0 && e.team !== team && (!e.tower || RIVAL[team] === e.team); }
     canHit(hits, e) { return !!e.tower || hits.includes(this.layerOf(e)); }
     hurt(e, d, src) {
-      if (e.hp <= 0) return 0;
+      if (e.hp <= 0) return 0; if (e.s.armor) d *= e.s.armor;
       if (e.shield > 0) { const a = Math.min(e.shield, d); e.shield -= a; d -= a; if (d <= 0) { this.ev('hurt', { id: e.id, d: a, sh: 1 }); return a; } }
       const real = Math.min(e.hp, d); e.hp -= d; this.ev('hurt', { id: e.id, d });
-      if (e.hp <= 0) this.die(e, src);
+      if (e.hp <= 0) { this.die(e, src); if (src && src.s && src.hp > 0 && !src.tower && !e.tower && e.dead) { if (src.s.thief) { const T = this.teams[src.team]; T.energy = Math.min(C.MAX, T.energy + 1); } if (src.s.glutton && src.grown < 5) { src.grown++; src.max *= 1 + src.s.glutton * 0.5; src.hp = Math.min(src.max, src.hp + src.max * 0.2); this.ev('grow', { id: src.id }); } } }
+      else if (e.s.copy && !e.copied && !e.child && e.hp < e.max * 0.5) { e.copied = true; const c = this.spawn(e.team, e.card, e.s, e.x + 0.6, e.z + 0.3, 0.2); c.copied = true; c.child = true; c.hp = e.max * 0.4; this.ev('mod', { id: c.id }); }
       return real;
     }
     area(team, x, z, r, d, hits, src, towerF) {
@@ -114,7 +159,14 @@
       return sum;
     }
     strike(src, e, d) {
+      const S = src && src.s;
+      if (S && !src.tower) { if (S.siege && e.tower) d *= S.siege; if (S.execute && !e.tower && e.hp < e.max * 0.35) d *= S.execute; }
       const real = this.hurt(e, d, src);
+      if (S && !e.tower && e.hp > 0) {
+        if (S.poison) { e.psn = 3; e.pd = Math.max(e.pd || 0, d * S.poison / 3); e.pby = src; }
+        if (S.stun && src.n % S.stun === 0) { e.wait = Math.max(e.wait || 0, 0.8); this.ev('stun', { id: e.id }); }
+        if (S.charm && src.hp > 0 && this.rnd() < S.charm) { e.team = src.team; e.tid = 0; this.ev('touched', { id: e.id, type: 'swap' }); return real; }
+      }
       if (src && src.s && !e.tower && e.hp > 0) {
         if (src.s.frost) e.slow = Math.max(e.slow, src.s.frost);
         if (src.s.knock && src.x !== undefined) { const l = D(e, src) || 1, k = src.s.knock / (e.s.r > 0.8 ? 3 : 1); e.x += (e.x - src.x) / l * k; e.z += (e.z - src.z) / l * k; this.confine(e); }
@@ -142,6 +194,7 @@
     die(e) {
       if (e.tower) return this.towerDown(e);
       if (e.s.rebirth && !e.reborn) { e.reborn = true; e.hp = e.max * 0.5; e.wait = 0.9; this.ev('rebirth', { id: e.id, x: e.x, z: e.z }); return; }
+      if (e.s.nova) { this.ev('nova', { x: e.x, z: e.z, r: 2.6 }); for (const o of this.ents) if (!o.tower && this.hostile(e.team, o) && D(o, e) < 2.6) { o.wait = Math.max(o.wait || 0, 1.5); o.slow = Math.max(o.slow, 3); } }
       e.dead = true; this.ev('death', { id: e.id, x: e.x, z: e.z, team: e.team, layer: this.layerOf(e) });
       if (e.s.boom) { this.casts.push({ t: 0.15, x: e.x, z: e.z, s: { dmg: e.s.boom, radius: 2, hits: 'gau', tower: 0.6 }, team: e.team, boom: 1 }); }
       if (e.s.split) for (let i = 0; i < e.s.split; i++) { const c = this.spawn(e.team, 'imps', stats('imps'), e.x + Math.cos(i * 2.1) * 0.6, e.z + Math.sin(i * 2.1) * 0.6, 0.3); c.child = true; }
@@ -158,7 +211,7 @@
     }
 
     // ---- Takt ----
-    speed() { return this.overtime ? 3 : this.t >= C.MATCH - 60 ? 2 : 1; }
+    speed() { return this.t >= C.MATCH - 60 ? 3 : 1; }
     step(dt) {
       if (this.over) return;
       this.t += dt;
@@ -168,6 +221,8 @@
         for (const T of this.teams) if (T.alive) { if (T.offer) this.choose(T.i, 0); T.offer = this.makeOffer(T); if (T.bot) this.choose(T.i, Math.floor(this.rnd() * 3)); }
         this.ev('chaos', {});
       }
+      if (!this.omen && this.t >= this.nextEvent - C.WARN) { this.omen = this.pick(['bless', 'doom', 'swap']); this.ev('omen', { type: this.omen }); }
+      if (this.t >= this.nextEvent) { this.nextEvent += C.EVENT; this.centerEvent(); }
       for (const T of this.teams) if (T.bot && T.alive && (T.think -= dt) <= 0) { T.think = T.bot.pace * (0.6 + this.rnd() * 0.8); this.botThink(T); }
       for (const e of this.ents) { e.px = e.x; e.pz = e.z; }
       for (const e of this.ents) if (e.hp > 0) e.tower ? this.towerTick(e, dt) : this.unitTick(e, dt);
@@ -183,10 +238,19 @@
       this.ents = this.ents.filter(e => { if (e.dead) this.byId.delete(e.id); return !e.dead; });
       this.checkEnd();
     }
+    power(e) {
+      let k = e.buff > 0 ? 1.4 : 1; if (e.tower) return 1; e.n = (e.n || 0) + 1;
+      if (e.s.crit && e.n % e.s.crit === 0) { k *= 3; this.ev('crit', { id: e.id }); } k *= 1 + 0.15 * e.grown;
+      for (const o of this.ents) if (o.s.leader && o !== e && o.team === e.team && !o.tower && o.hp > 0 && D(o, e) < 3.4) { k *= o.s.leader; break; }
+      return k;
+    }
     shoot(e, target) {
-      const s = e.s; this.ev('attack', { id: e.id, x: target.x, z: target.z });
-      if (s.proj) this.shots.push({ id: this.nid++, src: e, team: e.team, target, x: e.x, z: e.z, sx: e.x, sz: e.z, from: e.tower ? (e.tower === 'king' ? 3.6 : 3.3) : this.layerOf(e) === 'a' ? 2.4 : 0.9, kind: s.proj, d: s.dmg, v: s.proj === 'harpoon' ? 15 : 11, tx: target.x, tz: target.z, q: 0 });
-      else this.land(e, e.team, target, target.x, target.z, s.dmg);
+      const s = e.s, k = this.power(e); this.ev('attack', { id: e.id, x: target.x, z: target.z });
+      if (s.proj) {
+        const go = target => this.shots.push({ id: this.nid++, src: e, team: e.team, target, x: e.x, z: e.z, sx: e.x, sz: e.z, from: e.tower ? (e.tower === 'king' ? 3.6 : 3.3) : this.layerOf(e) === 'a' ? 2.4 : 0.9, kind: s.proj, d: s.dmg * k, v: s.proj === 'harpoon' ? 15 : 11, tx: target.x, tz: target.z, q: 0 }); go(target);
+        if (s.double) { let b = null, bd = s.range + 0.8; for (const o of this.ents) if (o !== target && this.hostile(e.team, o) && !(o.wait > 0) && this.canHit(s.hits, o)) { const d = D(e, o) - o.s.r - s.r; if (d < bd) { bd = d; b = o; } } if (b) go(b); }
+      }
+      else this.land(e, e.team, target, target.x, target.z, s.dmg * k);
     }
     shotTick(p, dt) {
       if (p.target.hp > 0) { p.tx = p.target.x; p.tz = p.target.z; p.tl = this.layerOf(p.target); }
@@ -198,7 +262,9 @@
       let best = null, bd = max;
       for (const o of this.ents) {
         if (!this.hostile(e.team, o) || o.wait > 0 || (unitsOnly && o.tower) || !this.canHit(e.s.hits, o)) continue;
-        const d = D(e, o) - o.s.r - e.s.r; if (d < bd) { bd = d; best = o; }
+        const d = D(e, o) - o.s.r - e.s.r; if (d >= bd) continue;
+        // über den Fluss hinweg nur angreifen, was schon in Reichweite ist
+        if (!e.tower && e.layer !== 'a' && d > e.s.range && !clear(e.x, e.z, o.x, o.z)) continue; bd = d; best = o;
       }
       return best;
     }
@@ -209,13 +275,16 @@
       e.tid = t && t.id; if (t) { e.cd = e.s.rate; this.shoot(e, t); }
     }
     unitTick(e, dt) {
-      if (e.wait > 0) { e.wait -= dt; return; }
-      const s = e.s, f = e.slow > 0 ? 0.55 : 1; e.slow -= dt; e.cd -= dt * f; e.surf -= dt; e.moving = false;
+      if (e.psn > 0) { e.psn -= dt; this.hurt(e, e.pd * dt, e.pby); if (e.hp <= 0) return; }
+      if (e.wait > 0) { e.wait -= dt; e.moving = false; if (e.wait <= 0 && e.s.impact && !e.landed && !e.child) { e.landed = true; this.area(e.team, e.x, e.z, 2.2, e.s.impact, 'gu', null); this.ev('wave', { x: e.x, z: e.z, r: 2.2 }); } return; }
+      if (e.s.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * e.s.regen * dt);
+      if (e.s.burn && (e.bt = (e.bt || 0) - dt) <= 0) { e.bt = 0.5; for (const o of this.ents) if (!o.tower && this.hostile(e.team, o) && this.layerOf(o) === this.layerOf(e) && D(o, e) < 1.5 + o.s.r) this.hurt(o, e.s.burn * 0.5, e); }
+      const s = e.s, f = (e.slow > 0 ? 0.55 : 1) * (e.buff > 0 ? 1.35 : 1) * (e.s.fury && e.hp < e.max * 0.5 ? e.s.fury : 1); e.slow -= dt; e.buff -= dt; e.cd -= dt * f; e.surf -= dt; e.moving = false;
       let t = this.byId.get(e.tid);
       const inR = o => D(e, o) - o.s.r - s.r <= s.range;
       if (!t || t.hp <= 0 || !this.canHit(s.hits, t) || t.tower || !inR(t)) {
         t = s.bOnly ? null : this.nearest(e, Math.max(4.2, s.range + 0.6), true);
-        if (!t) { let bd = 1e9; for (const w of this.teams[RIVAL[e.team]].towers) if (w.hp > 0 && D(e, w) < bd) { bd = D(e, w); t = w; } }
+        if (!t) { let bd = 1e9; for (const w of this.teams[RIVAL[e.team]].towers) if (w.hp > 0) { let d = D(e, w); if (e.layer !== 'a') { const f = field(w.nav), k = near(f, e.x, e.z); if (k >= 0) d = f[k]; } if (d < bd) { bd = d; t = w; } } }
       }
       e.tid = t && t.id;
       let gx = 0, gz = 0;
@@ -223,20 +292,9 @@
         e.face = Math.atan2(t.x - e.x, t.z - e.z);
         if (inR(t)) { if (e.layer === 'u') { if (e.surf <= 0) { this.ev('surface', { id: e.id, x: e.x, z: e.z }); e.cd = Math.max(e.cd, 0.45); } e.surf = 1.2; } if (e.cd <= 0) { e.cd = s.rate; this.shoot(e, t); } return; }
         gx = t.x; gz = t.z;
-      } else if (Math.hypot(e.x, e.z) < 2.2) return; // Duell gewonnen: die Mitte halten
+      } else if (e.layer === 'a' ? Math.hypot(e.x, e.z) < 3 : Math.max(Math.abs(e.x), Math.abs(e.z)) < C.RING - 0.8) return; // Duell gewonnen: die Mitte halten
+      if (e.layer !== 'a' && (!t || t.tower)) { const w = steer(t ? t.nav : -1, e.x, e.z); if (w) [gx, gz] = w; }
       let dx = gx - e.x, dz = gz - e.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      if (e.layer !== 'a') {
-        // Um Ecken der Kreuzform laufen, wenn das Ziel in einem anderen Arm liegt
-        const h = C.ARM - 0.6; if (Math.abs(e.x) > C.HALF && Math.abs(gx) < C.HALF && Math.abs(gz) > C.HALF || Math.abs(e.z) > C.HALF && Math.abs(gz) < C.HALF && Math.abs(gx) > C.HALF) { const cx = clamp(e.x, -h, h) * 0.8, cz = clamp(e.z, -h, h) * 0.8, k = Math.hypot(cx - e.x, cz - e.z); if (k > 0.3) { dx = (cx - e.x) / k; dz = (cz - e.z) / k; } }
-        if (e.layer === 'g') for (const o of this.ents) {
-          if (!o.tower || o.hp <= 0 || o === t) continue;
-          const nx = e.x - o.x, nz = e.z - o.z, d = Math.hypot(nx, nz) || 1;
-          if (d < o.s.r + s.r + 0.25) { const dot = (dx * nx + dz * nz) / d; if (dot < 0) { const side = (-nz * dx + nx * dz) / d; let sg = Math.abs(side) > 0.05 ? Math.sign(side) : (e.id & 1 ? 1 : -1);
-            // Seitentürme immer innen umlaufen, außen ist der Spalt zu schmal
-            if (o.tower === 'side') { const v = o.team < 2 ? -nz * -Math.sign(o.x) : nx * -Math.sign(o.z); if (Math.abs(v) > 0.05) sg = Math.sign(v); }
-             dx = -nz / d * sg + nx / d * 0.15; dz = nx / d * sg + nz / d * 0.15; } }
-        }
-      }
       const v = s.speed * f * dt; e.x += dx * v; e.z += dz * v; e.face = Math.atan2(dx, dz); e.moving = true; this.confine(e);
     }
     separate() {
@@ -301,5 +359,5 @@
     need(c => c.spell); need(c => !c.spell && c.hits.includes('a')); need(c => !c.spell && c.hits.includes('u') && c.layer === 'g'); need(c => c.layer === 'u'); need(c => c.layer === 'a'); need(c => c.bOnly); need(c => c.cost <= 3 && !c.spell); need(c => !c.spell && c.hits.includes('a'));
     while (deck.size < 8) need(c => !c.spell); return [...deck];
   }
-  Object.assign(root.KF, { Game, stats, toWorld, toLocal, LEVELS, botDeck });
+  Object.assign(root.KF, { Game, walk, stats, toWorld, toLocal, LEVELS, botDeck });
 })(typeof window !== 'undefined' ? window : globalThis);

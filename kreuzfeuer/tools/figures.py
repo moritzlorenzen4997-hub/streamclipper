@@ -16,7 +16,7 @@ def glb(p):
     return _g[p]
 MED = ['a/rig-medium-' + x for x in ('general', 'movement-basic', 'movement-advanced', 'combat-melee', 'combat-ranged', 'tools', 'simulation', 'special')]
 LAR = ['a/rig-large-' + x for x in ('general', 'movement-basic', 'combat-melee', 'simulation')]
-METAL, STEEL, GOLD = (0.38, 0.85, 0.2, 0), (0.3, 0.92, 0.15, 0), (0.28, 1, 0.1, 0)
+METAL, STEEL, GOLD = (0.38, 0.8, 0.2, 0), (0.3, 0.85, 0.15, 0), (0.3, 0.3, 0.1, 0.16)
 CLOTH, SKIN, LEATHER, BONE, GLOW, EYE = (0.72, 0, 0.35, 0), (0.5, 0, 0.12, 0), (0.55, 0, 0.5, 0), (0.5, 0, 0.35, 0), (0.3, 0, 0, 2.6), (0.12, 0, 0, 0)
 
 # Regeln: (Teilname, Material, H, S, V) -> (Teamfarbe?, Material, Farbe oder None)
@@ -60,6 +60,14 @@ def r_bat(n, m, h, s, v):
     if 'Wing' in m or 'Dark' in m or 'Light' in m or 'Secondary' in m: return 1, (0.55, 0, 0.4, 0), None
     return 0, (0.6, 0, 0.5, 0), (112, 82, 168)
 
+def r_king(n, m, h, s, v):
+    if 'Goggles' in n: return 0, GOLD, (255, 184, 36)
+    if 0.015 < h < 0.075 and s > 0.72 and v > 0.45: return 0, (0.8, 0, 0.7, 0), (250, 246, 238)
+    if h < 0.1 and s > 0.3 and v < 0.75: return 1, CLOTH, None
+    return (1, CLOTH, None) if 0.07 < h < 0.16 and s > 0.3 else base(n, m, h, s, v)
+def r_guard(n, m, h, s, v):
+    if h < 0.06 and 0.45 < s and v < 0.72 and v > 0.3: return 0, (0.45, 0, 0.6, 0), (250, 196, 92)
+    return (1, CLOTH, None) if 0.25 < h < 0.52 and s > 0.35 else base(n, m, h, s, v)
 ID = np.eye(4)
 def T(x, y, z): m = np.eye(4); m[:3, 3] = (x, y, z); return m
 def R(ax, a):
@@ -68,19 +76,27 @@ def Sc(k): return np.diag([k, k, k, 1.0])
 
 # clips: Name -> (Animation, Anfang, Ende); Ende None = ganze Länge
 FIG = {
-    'knight': dict(src='k/knight', lib=MED, rule=r_knight, h=1.75, tris=(17000, 6000), arms=[('w/sword-1handed', 'handslot.r', ID), ('w/shield-badge-color', 'handslot.l', ID)], clips=dict(idle=('Idle_A', 0, None), run=('Running_A', 0, None), atk=('Melee_1H_Attack_Slice_Diagonal', 0.15, None))),
-    'archers': dict(src='k/rogue-hooded', lib=MED, rule=r_hood, h=1.5, tris=(12000, 5000), arms=[('w/bow-with-string', 'handslot.l', ID)], clips=dict(idle=('Ranged_Bow_Idle', 0, None), run=('Running_HoldingBow', 0, None), atk=('Ranged_Bow_Release', 0, None))),
-    'imps': dict(src='k/skeleton-minion', lib=MED, rule=r_skel, h=1.2, tris=(8000, 3800), arms=[('w/skeleton-blade', 'handslot.r', ID)], clips=dict(idle=('Idle_B', 0, None), run=('Running_B', 0, None), atk=('Melee_1H_Attack_Chop', 0.15, None))),
-    'witch': dict(src='k/mage', lib=MED, rule=r_mage, h=1.95, tris=(17000, 6000), arms=[('w/staff', 'handslot.r', R('x', 1.7))], clips=dict(idle=('Idle_A', 0, None), run=('Running_A', 0, None), atk=('Ranged_Magic_Shoot', 0, None))),
+    'knight': dict(src='k/knight', lib=MED, rule=r_knight, h=1.75, tris=(15000, 6000), extra=X.g_knight, arms=[('w/sword-1handed', 'handslot.r', Sc(1.35)), ('w/shield-badge-color', 'handslot.l', Sc(1.25))], clips=dict(idle=('Idle_A', 0, None), run=('Running_A', 0, None), atk=('Melee_1H_Attack_Slice_Diagonal', 0.15, None))),
+    'archers': dict(src='k/rogue-hooded', lib=MED, rule=r_hood, h=1.5, tris=(12000, 5000), extra=X.g_archer, arms=[('w/bow-with-string', 'handslot.l', Sc(1.2))], clips=dict(idle=('Ranged_Bow_Idle', 0, None), run=('Running_HoldingBow', 0, None), atk=('Ranged_Bow_Release', 0, None))),
+    'imps': dict(src='k/skeleton-minion', lib=MED, rule=r_skel, h=1.2, tris=(8000, 3800), extra=X.g_imp, arms=[('w/skeleton-axe', 'handslot.r', Sc(1.25))], clips=dict(idle=('Idle_B', 0, None), run=('Running_B', 0, None), atk=('Melee_1H_Attack_Chop', 0.15, None))),
+    'witch': dict(src='k/mage', lib=MED, rule=r_mage, h=1.95, tris=(15000, 6000), extra=X.g_witch, arms=[('w/staff', 'handslot.r', R('x', 1.7))], clips=dict(idle=('Idle_A', 0, None), run=('Running_A', 0, None), atk=('Ranged_Magic_Shoot', 0, None))),
     'golem': dict(src='k/skeleton-golem', lib=LAR, rule=r_golem, h=2.6, tris=(18000, 6000), arms=[], clips=dict(idle=('Idle_A', 0, None), run=('Walking_A', 0, None), atk=('Melee_Unarmed_Smash', 'schlag', None))),
     'stomper': dict(src='k/barbarian-large', lib=LAR, rule=r_barb, h=2.15, tris=(20000, 9000), arms=[('w/hammer-d', 'handslot.r', Sc(1.6))], clips=dict(idle=('Melee_2H_Idle', 0, None), run=('Running_A', 0, None), atk=('Melee_2H_Slam', 'schlag', None))),
-    'harpoon': dict(src='k/ranger', lib=MED, rule=r_ranger, h=1.65, tris=(17000, 7000), arms=[('w/crossbow-2handed', 'handslot.r', ID)], clips=dict(idle=('Ranged_2H_Aiming', 0, None), run=('Running_HoldingRifle', 0, None), atk=('Ranged_2H_Shoot', 0, None))),
-    'mole': dict(src='k/engineer', lib=MED, rule=r_eng, h=1.55, tris=(17000, 6500), extra=X.pickaxe, clips=dict(idle=('Idle_B', 0, None), run=('Running_A', 0, None), atk=('Pickaxe', 'schlag', None))),
-    'drake': dict(src='q/dragon', lib=['q/dragon'], rule=r_dragon, h=1.75, tris=(17000, 7000), drop=('Middle', 'Pinky', 'Index', 'Thumb'), clips=dict(idle=('Flying_Idle', 0, None), run=('Fast_Flying', 0, None), atk=('Headbutt', 0.1, None))),
-    'bats': dict(src='q/bat', lib=['q/bat'], rule=r_bat, h=1.15, tris=(4600, 2000), clips=dict(idle=('Bat_Flying', 0, None), run=('Bat_Flying', 0, None), atk=('Bat_Attack', 0.1, None))),
+    'harpoon': dict(src='k/ranger', lib=MED, rule=r_ranger, h=1.65, tris=(15000, 6000), extra=X.g_ranger, arms=[('w/crossbow-2handed', 'handslot.r', Sc(1.25))], clips=dict(idle=('Ranged_2H_Aiming', 0, None), run=('Running_HoldingRifle', 0, None), atk=('Ranged_2H_Shoot', 0, None))),
+    'mole': dict(src='k/engineer', lib=MED, rule=r_eng, h=1.55, tris=(17000, 6500), extra=X.g_mole, clips=dict(idle=('Idle_B', 0, None), run=('Running_A', 0, None), atk=('Pickaxe', 'schlag', None))),
+    'drake': dict(src='q/dragon', lib=['q/dragon'], rule=r_dragon, h=2.0, tris=(17000, 7000), drop=('Middle', 'Pinky', 'Index', 'Thumb'), clips=dict(idle=('Flying_Idle', 0, None), run=('Fast_Flying', 0, None), atk=('Headbutt', 0.1, None), die=('Death', 0, None))),
+    'bats': dict(src='q/bat', lib=['q/bat'], rule=r_bat, h=1.15, tris=(4600, 2000), clips=dict(idle=('Bat_Flying', 0, None), run=('Bat_Flying', 0, None), atk=('Bat_Attack', 0.1, None), die=('Bat_Death', 0, 0.9))),
     'balloon': dict(src='k/skeleton-minion', lib=MED, rule=r_skel, h=1.0, tris=(6000, 3000), place=T(0, 0.12, 0), extra=X.balloon, clips=dict(idle=('Waving', 0, None), run=('Waving', 0, None), atk=('Throw', 0, None))),
     'worm': dict(extra=X.worm), 'driller': dict(extra=X.driller),
+    'king': dict(src='k/engineer', lib=MED, rule=r_king, h=1.6, tris=(15000, 6000), extra=X.g_king, arms=[], clips=dict(idle=('Idle_A', 0, None), atk=('Interact', 0.1, 1.0), win=('Cheering', 0, None), die=('Death_A', 0, None))),
+    'guard': dict(src='k/rogue', lib=MED, rule=r_guard, h=1.4, tris=(12000, 5000), extra=X.g_guard, arms=[('w/bow-with-string', 'handslot.l', Sc(1.25))], clips=dict(idle=('Ranged_Bow_Idle', 0, None), atk=('Ranged_Bow_Release', 0, None), win=('Cheering', 0, None), die=('Death_A', 0, None))),
+    'tside': dict(extra=X.tower_side), 'tking': dict(extra=X.tower_king), 'ruin': dict(extra=X.ruin), 'cannon': dict(extra=X.cannon), 'bridge': dict(extra=X.bridge),
 }
+
+for _k, _f in FIG.items():
+    if _f.get('lib') is MED: _f['clips'].setdefault('die', ('Skeletons_Death', 0, 1.5) if _k in ('imps',) else ('Death_A', 0, None))
+    if _f.get('lib') is LAR: _f['clips'].setdefault('die', ('Death_A', 0, 1.3))
+ONCE = ('atk', 'die')
 
 def refine(V, F, uv, mats, W, target, sub):
     """Netz in Blender verschweißen, Kanten runden (Catmull-Clark mit Falten) und auf die Zielgröße bringen."""
@@ -156,7 +172,7 @@ def shade(chunks):
     """Verschattung und bemaltes Kantenlicht aus der Geometrie."""
     vs = []; fs = []; o = 0
     for c in chunks: vs += c['P'].tolist(); fs += (c['L'] + o).tolist(); o += len(c['P'])
-    t = BVHTree.FromPolygons(vs, fs); size = np.ptp(np.array(vs), axis=0)[1]; rng = np.random.default_rng(3); d = rng.normal(size=(26, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
+    t = BVHTree.FromPolygons(vs, fs); size = np.ptp(np.array(vs), axis=0)[1]; y0 = min(v[1] for v in vs); rng = np.random.default_rng(3); d = rng.normal(size=(26, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
     for c in chunks:
         n = np.zeros_like(c['P']); np.add.at(n, c['L'].ravel(), c['N'].reshape(-1, 3)); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; R0 = size * 0.22; ao = np.ones(len(n))
         for i, (p, q) in enumerate(zip(c['P'], n)):
@@ -169,12 +185,12 @@ def shade(chunks):
         for a, b in ((0, 1), (1, 2), (2, 0)):
             i, j = c['L'][:, a], c['L'][:, b]; e = c['P'][j] - c['P'][i]; l = np.linalg.norm(e, axis=1) + 1e-9
             for x, y, sg in ((i, j, 1), (j, i, -1)): np.add.at(cu, x, -(n[x] * e).sum(1) * sg / l); np.add.at(ct, x, 1)
-        c['ao'] = ao; c['cu'] = np.clip(cu / np.maximum(ct, 1), -0.5, 0.5)
+        c['ao'] = ao; c['gr'] = np.interp(c['P'][:, 1], (y0, y0 + size * 0.55, y0 + size), (0.70, 0.98, 1.10)); c['cu'] = np.clip(cu / np.maximum(ct, 1), -0.5, 0.5)
 
 def pack(chunks, B, scale):
     K = []; 
     for c in chunks:
-        L = c['L'].ravel(); C = c['C'].reshape(-1, 3) * (1 + np.clip(c['cu'][L], -0.25, 0.4) * 0.75)[:, None]; W = c['W'][L]; W = np.pad(W, ((0, 0), (0, B - W.shape[1]))) if W.shape[1] < B else W
+        L = c['L'].ravel(); C = c['C'].reshape(-1, 3) * ((1 + np.clip(c['cu'][L], -0.3, 0.4) * 1.05) * c['gr'][L])[:, None]; W = c['W'][L]; W = np.pad(W, ((0, 0), (0, B - W.shape[1]))) if W.shape[1] < B else W
         J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w /= w.sum(1, keepdims=True) + 1e-9; w = np.round(w * 255); w[:, 0] += 255 - w.sum(1); J[w == 0] = 0
         rm = c['rm'].reshape(-1, 4); K.append(np.concatenate([np.round(c['P'][L] * scale * 6000), np.round(c['N'].reshape(-1, 3) * 60) * 2, np.round(np.clip(C, 0, 255) / 3) * 3, c['tm'].reshape(-1, 1) * 255, np.round(np.clip(rm * [1, 1, 0.5, 0.25], 0, 1) * 255), np.round(c['ao'][L] * 255)[:, None], J, w], 1).astype(np.int32))
     A = np.concatenate(K); u, idx = np.unique(A, axis=0, return_inverse=True); idx = idx.ravel(); seen = {}; order = []; ni = np.zeros(len(idx), np.int64)
@@ -215,9 +231,9 @@ def bake(id, f):
                         ts = np.arange(0, lib.dur(nm), 0.05); hw = np.array([[(g.world(g.name[h], g.sample(lib, nm, t)))[1, 3] for h in ('hand.r', 'hand.l')] for t in ts]); vy = np.diff(hw, axis=0).min(1); tp = ts[int(vy.argmin())]; a = max(0, tp - 0.5); b = min(lib.dur(nm), tp + 0.45)
                     d = b - a
                 else: d = v; a = 0
-                n = max(2, round(d * FPS) + (c == 'atk')); clips[c] = [len(fr), n, round(d, 3)]
+                n = max(2, round(d * FPS) + (c in ONCE)); clips[c] = [len(fr), n, round(d, 3)]
                 for i in range(n):
-                    t = d * i / (n - 1 if c == 'atk' else n); m = np.zeros((B, 3, 4)); m[:, :3, :3] = np.eye(3)
+                    t = d * i / (n - 1 if c in ONCE else n); m = np.zeros((B, 3, 4)); m[:, :3, :3] = np.eye(3)
                     if 'src' in f:
                         p = pose(nm, a + t); p[:, :3, 3] = p[:, :3, 3] * S + off; p[:, :3, :3] *= S / bind; p = G @ p; m[:n0] = p[:, :3]
                         ex and ex.get('scale') and None
@@ -233,5 +249,21 @@ def bake(id, f):
     print(id, 'Knochen', B, 'Bilder', len(fr), [(l['k'] // 3, l['n']) for l in meta['lod']], round(len(buf) / 1e6, 2), 'MB', {k: v[2] for k, v in clips.items()}, flush=True); return meta
 
 if __name__ == '__main__':
-    out = os.environ.get('OUT', os.path.join(HERE, '..', 'js', 'figures.js')); M = {k: bake(k, f) for k, f in FIG.items() if not ONLY or k in ONLY}
-    open(out, 'w').write('// Erzeugt von tools/figures.py, nicht von Hand ändern. Quellen: CREDITS.md\nKF.FIG=' + json.dumps(M, separators=(',', ':')) + ';\nKF.FIG64="' + base64.b64encode(bytes(buf)).decode() + '";\n'); print('gesamt', round(len(buf) / 1e6, 2), 'MB')
+    import pickle, subprocess, time
+    parts = os.path.join(HERE, '.teile'); os.makedirs(parts, exist_ok=True)
+    if ONLY[:1] == ['--teil']:
+        m = bake(ONLY[1], FIG[ONLY[1]]); pickle.dump((m, bytes(buf)), open(os.path.join(parts, ONLY[1]), 'wb')); sys.exit()
+    # je Figur ein Prozess; mit Namen werden nur diese neu gebaut
+    todo = [k for k in FIG if not ONLY or k in ONLY]; run = []; bad = 0
+    while todo or run:
+        while todo and len(run) < 4: run.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), SRC, '--teil', todo.pop(0)]))
+        for q in run[:]:
+            if q.poll() is not None: bad += q.returncode != 0; run.remove(q)
+        time.sleep(0.05)
+    if bad: sys.exit(f'{bad} Figuren fehlgeschlagen')
+    out = os.path.join(HERE, '..', 'js', 'figures.js'); M = {}; data = bytearray()
+    for id in FIG:
+        m, b = pickle.load(open(os.path.join(parts, id), 'rb')); o = len(data); data.extend(b); m['anim'] += o; M[id] = m
+        for l in m['lod']:
+            for k in 'pocrajwi': l[k] += o
+    open(out, 'w').write('// Erzeugt von tools/figures.py, nicht von Hand ändern. Quellen: CREDITS.md\nKF.FIG=' + json.dumps(M, separators=(',', ':'), default=float) + ';\nKF.FIG64="' + base64.b64encode(bytes(data)).decode() + '";\n'); print('gesamt', round(len(data) / 1e6, 2), 'MB')

@@ -21,12 +21,12 @@
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vRM.x+(dH-.5)*.35,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vRM.y;')
         .replace('#include <normal_fragment_maps>', '{vec2 g1=d1.ba-.502,g2=d2.ba-.502;normal=normalize(normal-normalMatrix*vec3(g1.x,g1.y+g2.y*.5,g2.x*.5)*vRM.z*.55);}')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vRM.w+vec3(.9,.75,.65)*HIT;')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=vAO*vAO;reflectedLight.indirectSpecular*=vAO*vAO;reflectedLight.directDiffuse*=mix(.55,1.,vAO);reflectedLight.directSpecular*=vAO;')
-        .replace('#include <output_fragment>', '{float f=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.5);outgoingLight+=diffuseColor.rgb*f*vec3(.35,.5,.7)*vAO*(1.-vRM.y);}\n#include <output_fragment>').replace(/HIT/g, fig ? 'hit' : m.userData.hit || '0.');
+        .replace('#include <aomap_fragment>', 'float hemi=.5+.5*dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz));reflectedLight.indirectDiffuse*=vAO*vAO*mix(vec3(.62,.50,.60),vec3(1.06,1.08,1.12),hemi);reflectedLight.indirectSpecular*=vAO*vAO;reflectedLight.directDiffuse*=mix(.42,1.08,vAO);reflectedLight.directSpecular*=vAO;')
+        .replace('#include <output_fragment>', '{float f=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.4);vec3 up=normalize((viewMatrix*vec4(.35,.55,-.75,0.)).xyz);outgoingLight+=(diffuseColor.rgb*1.5+.12)*f*smoothstep(-.1,.75,dot(normal,up))*vec3(1.05,.95,.8)*vAO;float l0=dot(outgoingLight,vec3(.3,.59,.11));outgoingLight=max(vec3(0.),mix(vec3(l0),outgoingLight,1.16));}\n#include <output_fragment>').replace(/HIT/g, fig ? 'hit' : m.userData.hit || '0.');
     };
     m.customProgramCacheKey = () => 'kf' + (fig ? 'fig' : m.userData.hit || ''); return m;
   }
-  const mk = (o, hit) => { const m = new T.MeshStandardMaterial(Object.assign({ vertexColors: true, envMapIntensity: 0.85 }, o)); m.userData.hit = hit; return patch(m); };
+  const mk = (o, hit) => { const m = new T.MeshStandardMaterial(Object.assign({ vertexColors: true, envMapIntensity: 0.62 }, o)); m.userData.hit = hit; return patch(m); };
   const mat = mk({}), hit = mk({}, '1.'), ghost = mk({ transparent: true, opacity: 0.55 });
 
   const cache = {};
@@ -44,26 +44,26 @@
   function figGeo(id, team, lod) {
     const k = id + team + lod; if (fc[k]) return fc[k]; const d = KF.FIG[id].lod[lod], n = d.n, g = new T.BufferGeometry(), bk = id + '_' + lod;
     const b = fc[bk] || (fc[bk] = (() => { const f = new Float32Array(new Int16Array(FR, d.p, n * 3)); for (let i = 0; i < f.length; i++) f[i] /= 6000; return { p: new T.BufferAttribute(f, 3), n: new T.BufferAttribute(new Int8Array(FR, d.o, n * 4), 4, true), r: new T.BufferAttribute(new Uint8Array(FR, d.r, n * 4), 4, true), a: new T.BufferAttribute(new Uint8Array(FR, d.a, n), 1, true), j: new T.BufferAttribute(new Uint8Array(FR, d.j, n * 4), 4), w: new T.BufferAttribute(new Uint8Array(FR, d.w, n * 4), 4, true), i: new T.BufferAttribute(n < 65536 ? new Uint16Array(FR, d.i, d.k) : new Uint32Array(FR, d.i, d.k), 1) }; })());
-    const c = new Uint8Array(FR, d.c, n * 4), col = new Uint16Array(n * 3), tm = lin((KF.TEAMS[team] || KF.TEAMS[0]).main); for (let i = 0; i < n; i++) { const t = c[i * 4 + 3] > 127, q = [tm.r, tm.g, tm.b]; for (let a = 0; a < 3; a++) col[i * 3 + a] = 65535 * Math.min(1, t ? q[a] * s2l[c[i * 4 + a]] * 1.55 : s2l[c[i * 4 + a]]); }
+    const c = new Uint8Array(FR, d.c, n * 4), col = new Uint16Array(n * 3), tm = lin((KF.TEAMS[team] || KF.TEAMS[0]).main); for (let i = 0; i < n; i++) { const t = c[i * 4 + 3] > 127, q = [tm.r, tm.g, tm.b]; for (let a = 0; a < 3; a++) col[i * 3 + a] = 65535 * Math.min(1, t ? q[a] * s2l[c[i * 4 + a]] * 1.38 : s2l[c[i * 4 + a]]); }
     g.setAttribute('position', b.p); g.setAttribute('normal', b.n); g.setAttribute('color', new T.BufferAttribute(col, 3, true)); g.setAttribute('rm', b.r); g.setAttribute('ao', b.a); g.setAttribute('jt', b.j); g.setAttribute('wt', b.w); g.setIndex(b.i); return fc[k] = g;
   }
   class Fig {
     constructor(id, team, opt) {
       const d = this.d = KF.FIG[id]; this.id = id; this.team = team; this.A = d.A || (d.A = new Int16Array(FR, d.anim)); this.bM = { value: new Float32Array(NB * 12) }; this.pM = new Float32Array(NB * 12); this.hit = { value: 0 }; this.c = 'idle'; this.t = Math.random() * d.clips.idle[2]; this.o = null; this.f = 1; this.atk = 0; this.lod = -1;
-      this.mesh = new T.Mesh(undefined, patch(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, envMapIntensity: 0.85 }, opt)), this)); this.dep = this.mesh.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); this.dep.onBeforeCompile = s => { s.uniforms.bM = this.bM; s.vertexShader = bones + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=bP(position);'); }; this.dep.customProgramCacheKey = () => 'kffig';
+      this.mesh = new T.Mesh(undefined, patch(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, envMapIntensity: 0.62 }, opt)), this)); this.dep = this.mesh.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); this.dep.onBeforeCompile = s => { s.uniforms.bM = this.bM; s.vertexShader = bones + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=bP(position);'); }; this.dep.customProgramCacheKey = () => 'kffig';
       this.mesh.fig = this; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = !opt; this.detail(KF.lod || 0); this.write(); this.pM.set(this.bM.value);
     }
-    detail(l) { if (l !== this.lod) { this.lod = l; this.mesh.geometry = figGeo(this.id, this.team, l); } }
-    set(c, t = 0) { if (c === this.c && c !== 'atk') return; this.o = [this.c, this.t]; this.f = 0; this.c = c; this.t = t; }
+    detail(l) { if (this.far) l = 1; if (l !== this.lod) { this.lod = l; this.mesh.geometry = figGeo(this.id, this.team, l); } }
+    set(c, t = 0) { if (!this.d.clips[c]) c = 'idle'; if (c === this.c && c !== 'atk') return; this.o = [this.c, this.t]; this.f = 0; this.c = c; this.t = t; }
     attack(rate) { const d = this.d.clips.atk[2]; this.sp = Math.max(1, d / Math.max(0.25, rate * 0.92)); this.atk = d / this.sp; this.set('atk'); }
     update(dt, moving, speed) {
-      this.atk -= dt; if (this.atk <= 0) this.set(moving ? 'run' : 'idle'); const k = this.c === 'atk' ? this.sp : this.c === 'run' ? speed : 1; this.t += dt * k; if (this.o) { this.o[1] += dt; this.f += dt / 0.13; if (this.f >= 1) this.o = null; } this.write();
+      this.atk -= dt; if (this.hold) this.set(this.hold); else if (this.atk <= 0) this.set(moving ? 'run' : 'idle'); const k = this.c === 'atk' ? this.sp : this.c === 'run' ? speed : 1; this.t += dt * k; if (this.o) { this.o[1] += dt; this.f += dt / 0.13; if (this.f >= 1) this.o = null; } this.write();
     }
-    add(c, t, w, first) { const [s, n, d] = this.d.clips[c], one = c === 'atk', x = one ? Math.min(t / d, 1) * (n - 1) : (t / d % 1) * n, i = Math.min(n - 1, Math.floor(x)), j = one ? Math.min(n - 1, i + 1) : (i + 1) % n, f = x - i, L = this.d.bones * 12, a = (s + i) * L, b = (s + j) * L, M = this.bM.value, A = this.A, p = w * (1 - f) / 4096, q = w * f / 4096; for (let k = 0; k < L; k++) M[k] = (first ? 0 : M[k]) + A[a + k] * p + A[b + k] * q; }
+    add(c, t, w, first) { const [s, n, d] = this.d.clips[c], one = c === 'atk' || c === 'die', x = one ? Math.min(t / d, 1) * (n - 1) : (t / d % 1) * n, i = Math.min(n - 1, Math.floor(x)), j = one ? Math.min(n - 1, i + 1) : (i + 1) % n, f = x - i, L = this.d.bones * 12, a = (s + i) * L, b = (s + j) * L, M = this.bM.value, A = this.A, p = w * (1 - f) / 4096, q = w * f / 4096; for (let k = 0; k < L; k++) M[k] = (first ? 0 : M[k]) + A[a + k] * p + A[b + k] * q; }
     write() { if (this.o) { const f = this.f * this.f * (3 - 2 * this.f); this.add(this.o[0], this.o[1], 1 - f, true); this.add(this.c, this.t, f); } else this.add(this.c, this.t, 1, true); }
     box(b) { const g = this.mesh.geometry.attributes, M = this.bM.value, P = g.position.array, J = g.jt.array, W = g.wt.array, v = new T.Vector3(); b.makeEmpty(); for (let i = 0; i < g.position.count; i += 3) { const r = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = W[i * 4 + k] / 255; if (w) for (let a = 0; a < 3; a++) { const o = J[i * 4 + k] * 12 + a * 4; r[a] += w * (M[o] * P[i * 3] + M[o + 1] * P[i * 3 + 1] + M[o + 2] * P[i * 3 + 2] + M[o + 3]); } } b.expandByPoint(v.set(...r)); } return b; }
     dispose() { this.mesh.material.dispose(); this.dep.dispose(); }
   }
   function unit(id, team, opt) { if (!KF.FIG[id]) return build('u_' + id, team, opt && ghost); const g = new T.Group(); g.p = {}; g.fig = new Fig(id, team, opt); g.add(g.fig.mesh); return g; }
-  Object.assign(KF, { bones, lin, mat, white: hit, ghost: { transparent: true, opacity: 0.55 }, geo, patch, unit, tower: (k, t) => build('t_' + k, t), wingsMod: () => build('wm', 0), deco: k => geo('d_' + k, 'body', 0), decoMesh: (k, t) => new T.Mesh(geo('d_' + k, 'body', t || 0), mat), shot: (k, t) => new T.Mesh(geo('p_' + k, 'body', t), mat) });
+  Object.assign(KF, { bones, lin, mat, white: hit, ghost: { transparent: true, opacity: 0.55 }, geo, patch, unit, tower: (k, t) => build('t_' + k, t), wingsMod: () => build('wm', 0), deco: k => geo('d_' + k, 'body', 0), decoMesh: (k, t) => new T.Mesh(geo('d_' + k, 'body', t || 0), mat), fig: (id, t, opt) => { const g = new T.Group(); g.p = {}; g.fig = new Fig(id, t, opt); g.add(g.fig.mesh); return g; }, shot: (k, t) => new T.Mesh(geo('p_' + k, 'body', t), mat) });
 })();

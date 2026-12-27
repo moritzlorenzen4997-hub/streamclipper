@@ -34,20 +34,44 @@
     dig: { name: 'Abtauchen', text: 'läuft jetzt unter der Erde', ok: c => c.layer === 'g', apply: s => { s.layer = 'u'; } },
     eye: { name: 'Allseher', text: 'trifft Boden, Luft und Untergrund', ok: c => !c.bOnly && c.hits.length < 3, apply: s => { s.hits = 'gau'; } },
     turbo: { name: 'Turbo', text: 'bewegt sich 60 % schneller', apply: s => { s.speed *= 1.6; } },
-    cheap: { name: 'Sonderangebot', text: 'kostet 1 Energie weniger', ok: c => c.cost > 2, apply: s => { s.cost -= 1; } },
+    cheap: { name: 'Sonderangebot', text: 'kostet 1 Elixier weniger', ok: c => c.cost > 2, apply: s => { s.cost -= 1; } },
     shield: { name: 'Schutzblase', text: 'startet mit einem Schild (+40 %)', apply: s => { s.shield = 0.4; } },
     knock: { name: 'Wuchtschlag', text: 'schleudert Gegner zurück', ok: c => !c.bOnly && c.count < 4, apply: s => { s.knock = 1.1; } },
     rebirth: { name: 'Zweites Leben', text: 'steht einmal mit halbem Leben auf', apply: s => { s.rebirth = true; } },
-    thorns: { name: 'Stachelhaut', text: 'wirft 35 % Nahkampfschaden zurück', ok: c => c.hp > 500, apply: s => { s.thorns = 0.35; } }
+    thorns: { name: 'Stachelhaut', text: 'wirft 35 % Nahkampfschaden zurück', ok: c => c.hp > 500, apply: s => { s.thorns = 0.35; } },
+    regen: { name: 'Selbstheilung', text: 'heilt 4 % Leben pro Sekunde', ok: c => c.hp > 250, apply: s => { s.regen = 0.04; } },
+    sniper: { name: 'Adlerauge', text: 'schießt deutlich weiter', ok: c => c.proj, apply: s => { s.range += 1.6; } },
+    crit: { name: 'Volltreffer', text: 'jeder 4. Angriff macht 3-fachen Schaden', apply: s => { s.crit = 4; } },
+    stun: { name: 'Donnerschlag', text: 'jeder 3. Treffer betäubt kurz', ok: c => !c.bOnly, apply: s => { s.stun = 3; } },
+    poison: { name: 'Giftklinge', text: 'vergiftet: +60 % Schaden über 3 Sekunden', ok: c => !c.bOnly, apply: s => { s.poison = 0.6; } },
+    execute: { name: 'Henker', text: 'doppelter Schaden an fast besiegten Gegnern', ok: c => !c.bOnly, apply: s => { s.execute = 2; } },
+    siege: { name: 'Turmbrecher', text: '+60 % Schaden an Türmen', apply: s => { s.siege = 1.6; } },
+    armor: { name: 'Panzerung', text: 'erleidet 25 % weniger Schaden', apply: s => { s.armor = 0.75; } },
+    fury: { name: 'Wutanfall', text: 'unter halbem Leben viel schneller', ok: c => c.hp > 250, apply: s => { s.fury = 1.6; } },
+    impact: { name: 'Bruchlandung', text: 'landet mit einer Schockwelle', ok: c => c.count < 3, apply: s => { s.impact = 220; } },
+    leader: { name: 'Anführer', text: 'Truppen in der Nähe machen 30 % mehr Schaden', ok: c => c.count === 1, apply: s => { s.leader = 1.3; } },
+    thief: { name: 'Elixierdieb', text: 'jeder Sieg bringt 1 Elixier', ok: c => !c.bOnly, apply: s => { s.thief = 1; } },
+    glutton: { name: 'Fressgier', text: 'wächst mit jedem besiegten Gegner', ok: c => !c.bOnly, apply: s => { s.glutton = 0.2; } },
+    double: { name: 'Doppelschuss', text: 'schießt auf zwei Ziele zugleich', ok: c => c.proj, apply: s => { s.double = 1; } },
+    copy: { name: 'Spiegelbild', text: 'teilt sich bei halbem Leben', ok: c => c.count < 3 && c.cost < 7, apply: s => { s.copy = 1; } },
+    nova: { name: 'Frostgrab', text: 'friert beim Tod alles ringsum ein', apply: s => { s.nova = 1; } },
+    charm: { name: 'Verführer', text: 'Treffer bekehren manchmal den Gegner', ok: c => !c.bOnly && c.count < 4, apply: s => { s.charm = 0.12; } },
+    phoenix: { name: 'Feuerspur', text: 'verbrennt Gegner in nächster Nähe', ok: c => c.hp > 500, apply: s => { s.burn = 45; } }
   };
   for (const k in MODS) MODS[k].id = k;
 
   const CONST = {
-    HALF: 7.2, ARM: 6.2, END: 21.2, SIDE_Z: 14.2, KING_Z: 18.8, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
+    HALF: 7.2, ARM: 6.2, RING: 5.6, POOL: 2.5, LANE: 4, BR: 1.35, EVENT: 90, WARN: 6, END: 21.2, SIDE_Z: 14.2, KING_Z: 18.8, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
     TOWERS: {
       side: { hp: 1500, dmg: 62, rate: 0.85, range: 4.9, r: 1.15, hits: 'ga', proj: 'bolt' },
       king: { hp: 2600, dmg: 85, rate: 1.0, range: 4.9, r: 1.6, hits: 'ga', proj: 'ball' }
     }
+  };
+  // Alle 90 Sekunden trifft eines davon jede Truppe in der Mitte
+  const EVENTS = {
+    bless: { name: 'Segen', warn: 'Truppen in der Mitte werden gestärkt', done: 'Mitte gestärkt: mehr Leben, Schaden und Tempo', color: '#ffd23d' },
+    doom: { name: 'Vernichtung', warn: 'Alles in der Mitte wird zerstört', done: 'Die Mitte wurde ausgelöscht', color: '#ff5a3c' },
+    swap: { name: 'Seitenwechsel', warn: 'Truppen in der Mitte laufen zum Gegner über', done: 'Truppen haben die Seite gewechselt', color: '#c07bff' }
   };
   const TEAMS = [
     { name: 'Du', main: '#2f86ff', dark: '#1553bd', lite: '#8cc4ff' },
@@ -56,5 +80,5 @@
     { name: 'Rechts', main: '#ffae1a', dark: '#c26a00', lite: '#ffe08a' }
   ];
   const DECK = ['knight', 'archers', 'golem', 'harpoon', 'drake', 'bats', 'mole', 'meteor'];
-  root.KF = Object.assign(root.KF || {}, { CARDS, MODS, CONST, TEAMS, DECK });
+  root.KF = Object.assign(root.KF || {}, { CARDS, MODS, CONST, EVENTS, TEAMS, DECK });
 })(typeof window !== 'undefined' ? window : globalThis);
