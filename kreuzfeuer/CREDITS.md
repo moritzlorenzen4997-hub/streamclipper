@@ -4,13 +4,12 @@ Alle übernommenen Modelle sind gemeinfrei (CC0 1.0, <https://creativecommons.or
 
 | Figur im Spiel | Ausgangsmodell |
 |---|---|
-| Blechritter, Pfeilzwillinge, Funkenhexe, Harpunier, Grabemeister, Stampfer | KayKit Adventurers 2.0, Kay Lousberg, www.kaylousberg.com |
-| König und Turmwächterin | KayKit Adventurers 2.0 (Engineer, Rogue), Kay Lousberg; Kronen und Pelz selbst gebaut |
-| Knochenbande, Knochenkoloss, Ballonpilot | KayKit Skeletons 1.1, Kay Lousberg |
-| Waffen | KayKit Adventurers, Skeletons und Fantasy Weapons Bits, Kay Lousberg |
-| Bewegungen dieser Figuren | KayKit Character Animations 1.1, Kay Lousberg |
-| Glutdrache, Flatterschwarm | Quaternius, quaternius.com |
-| Schlundwurm, Bohrbot, Bombenballon, Spitzhacke, Helme, Hüte, Türme, Kanone, Brücken, Umgebung | eigene Modelle (`tools/forms.py`, `tools/shapes.js`) |
+| Körper, Gesichter, Haut und Haare aller Menschen (Bastionswächter, Obsidianschützen, Sturmheroldin, Dombrecher, Himmelslanzer, Kesselgräber, Wurzelkoloss, König, Turmwache) | MakeHuman (www.makehumancommunity.org, CC0), Daten aus dem npm-Paket `ara3d-data` 1.4.0 |
+| Rüstungen, Kleidung und Waffen dieser Figuren | eigene Modelle (`tools/human.py`, `tools/cast.py`) |
+| Knochenbande | eigenes Modell (`tools/cast.py`) |
+| Bewegungen dieser Figuren | KayKit Character Animations 1.1, Kay Lousberg, www.kaylousberg.com |
+| Aschewyvern, Nachtschwärmer, Kriegsballon, Sandschlund, Bohrpanzer | eigene Modelle und Bewegungen (`tools/beasts.py`, `tools/forms.py`) |
+| Türme, Kanone, Brücken, Umgebung | eigene Modelle (`tools/forms.py`, `tools/shapes.js`) |
 
 Bezogen über die npm-Pakete `@nice2dev/assets-3d-games` (KayKit) und `@netforge/asset-library-files` (Quaternius). `tools/figures.py` verfeinert, färbt und verschattet die Modelle mit Blender (`bpy`).
 
@@ -33,6 +32,6 @@ Alles Weitere ist CC0:
 
 ## Neu erzeugen
 
-1. Beide Pakete entpacken und die Dateien mit `@gltf-transform` ohne Kompression und mit eingebetteten Texturen speichern: `k/` Figuren, `w/` Waffen, `a/` Animationen (`rig-*`), `q/` `dragon` und `bat`.
+1. MakeHuman-Daten (`base.pack`, `targets.pack`, `proxies/`, `textures/`) nach `mh/` legen. Beide KayKit-/Quaternius-Pakete entpacken und die Dateien mit `@gltf-transform` ohne Kompression und mit eingebetteten Texturen speichern: `k/` Figuren, `w/` Waffen, `a/` Animationen (`rig-*`), `q/` `dragon` und `bat`.
 2. `pip install bpy numpy pillow`
 3. `python3 tools/figures.py ORDNER` erzeugt `js/figures.js` (etwa 30 Sekunden). Mit Namen dahinter (`… ORDNER knight tking`) werden nur diese Figuren neu gebaut.

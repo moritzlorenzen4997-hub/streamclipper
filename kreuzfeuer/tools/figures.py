@@ -107,7 +107,7 @@ for _k, _f in FIG.items():   # zweiter Angriff, zweiter Tod, Treffer, Fall, Land
     if _l is LAR: _c.update(hit=('Hit_A', 0, None), win=('Flexing', 0, None))
     if _k == 'drake': _c.update(hit=('HitReact', 0, None), win=('Yes', 0, None))
     if _k == 'bats': _c.update(hit=('Bat_Hit', 0, None))
-ONCE = ('atk', 'atk2', 'die', 'die2', 'hit', 'land')
+ONCE = ('atk', 'atk2', 'atk3', 'spawn', 'die', 'die2', 'hit', 'land')
 
 def refine(V, F, uv, mats, W, target, sub):
     """Netz in Blender verschweißen, Kanten runden (Catmull-Clark mit Falten) und auf die Zielgröße bringen."""
@@ -258,6 +258,14 @@ def bake(id, f):
         shade(ch); u, ni = pack(ch, B, 1); n = len(u); assert abs(u[:, :3]).max() < 32767, id
         meta['lod'].append(dict(n=n, k=len(ni), p=put(u[:, :3].astype('<i2')), o=put(np.c_[u[:, 3:6], np.zeros(n)].astype('i1')), c=put(u[:, 6:10].astype('u1')), r=put(u[:, 10:14].astype('u1')), a=put(u[:, 14].astype('u1')), j=put(u[:, 15:19].astype('u1')), w=put(u[:, 19:23].astype('u1')), i=put(ni.astype('<u2' if n < 65536 else '<u4'))))
     print(id, 'Knochen', B, 'Bilder', len(fr), [(l['k'] // 3, l['n']) for l in meta['lod']], round(len(buf) / 1e6, 2), 'MB', {k: v[2] for k, v in clips.items()}, flush=True); return meta
+
+# ---- Realistische Besetzung: ersetzt die Comicfiguren, Bewegungen bleiben dieselben ----
+import human, cast, beasts
+for _k in ('drake', 'bats', 'balloon', 'worm', 'driller'): FIG[_k] = dict(extra=getattr(beasts, _k))
+human.SRC = SRC; human.glb = glb; human.refine = refine
+MOVE = {'golem': ('k/barbarian-large', LAR), 'stomper': ('k/barbarian-large', LAR)}
+for _k, _h, _t in (('knight', 1.8, (16000, 6500)), ('archers', 1.66, (13000, 5000)), ('stomper', 2.25, (18000, 7500)), ('harpoon', 1.78, (16000, 6500))) + tuple(getattr(cast, 'MORE', ())):
+    _f = FIG[_k]; _f['clips'].update(cast.CLIPS.get(_k, {})); _rig, _lib = MOVE.get(_k, ('k/knight', MED)); FIG[_k] = dict(extra=human.make(getattr(cast, _k), _h, _rig, _lib, _f['clips'], _t))
 
 if __name__ == '__main__':
     import pickle, subprocess, time
