@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Kreuzfeuer Arena</title>
+<meta name="claude:search" content="A cartoon 3D real-time strategy card battler with a cross-shaped arena. Four bases fight in two duels, top against bottom and left against right, and all troops collide in the middle. Players drag troop cards for ground, air and underground units and pick a chaos ability every 30 seconds. Similar to tower rush and lane battle games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+@font-face{font-family:"Lilita One";src:url(fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:800;src:url(fonts/nunito-latin-800-normal.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--ink:#17203a;--blue:#2f86ff;--pink:#ff4fa3;--gold:#ffc933;--panel:#f3f6ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#27a9c4;color:var(--ink);font:800 16px/1.35 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+h1,h2,b,button,.num{font-family:"Lilita One",Nunito,sans-serif;font-weight:400}
+h1,h2,p{margin:0}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#fx{pointer-events:none}
+button{border:0;color:inherit;font-size:16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.out{color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+.big{background:var(--gold);border-radius:16px;box-shadow:inset 0 -6px #e08e00,inset 0 3px #ffe89a,0 0 0 3px var(--ink),0 6px 0 3px #17203a66;padding:12px 28px 16px;font-size:26px;min-height:56px}
+.big:active{transform:translateY(3px)}
+/* Kopfzeile */
+#top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:8px;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.duels{display:flex;flex-direction:column;gap:4px}
+.duel{display:flex;gap:4px;align-items:center;background:var(--ink);border-radius:10px;padding:3px 5px;font-size:17px;color:#fff}
+.duel i{font-style:normal;border-radius:7px;padding:1px 8px;min-width:62px;display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.duel.side{opacity:.92}.duel.side i{font-size:13px;min-width:58px}
+#clock{background:var(--ink);color:#fff;border-radius:12px;padding:4px 14px 5px;text-align:center;line-height:1.1}
+#clock b{font-size:25px;display:block}#clock span{font-size:13px;color:#ffb3d6;white-space:nowrap}
+#btns{display:flex;gap:6px}
+.sq{width:44px;height:44px;border-radius:12px;background:var(--panel);box-shadow:inset 0 -4px #b9c4e4,0 0 0 3px var(--ink);display:grid;place-items:center}.sq svg{width:24px;height:24px}
+/* Kartenhand */
+#hand{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(520px,100%);padding:8px 10px max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:50px repeat(4,1fr);gap:7px;align-items:end;background:var(--ink);border-radius:18px 18px 0 0}
+.card{position:relative;background:linear-gradient(#dcecff,#8fbcf5);border-radius:12px;box-shadow:inset 0 0 0 3px #fff,0 0 0 3px #0c1226;aspect-ratio:.82;padding:0;overflow:visible;touch-action:none;width:100%}
+.card.a{background:linear-gradient(#e6fbff,#7fd8ec)}.card.u{background:linear-gradient(#ffe4c4,#d79a62)}.card.z{background:linear-gradient(#ffd9ec,#f28bbd)}
+.card img{width:100%;height:100%;object-fit:contain;padding:2px 2px 12%;pointer-events:none;display:block}
+.card .cost{position:absolute;left:-5px;top:-6px;width:28px;height:28px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;font:18px/1 "Lilita One",sans-serif;box-shadow:inset 0 -3px #c21c70,0 0 0 2px #0c1226}
+.card .nm{position:absolute;left:3px;right:3px;bottom:3px;background:#17203ae6;color:#fff;border-radius:0 0 8px 8px;font:800 clamp(9.5px,2.6vw,12.5px)/1.5 Nunito,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:-.02em}
+.card .ly{position:absolute;right:4px;top:4px;width:20px;height:20px;color:var(--ink)}
+.card .md{position:absolute;left:4px;bottom:23%;display:flex;gap:2px;flex-wrap:wrap}.card .md svg{width:17px;height:17px;padding:2px;border-radius:5px;background:var(--pink);color:#fff}
+.card.no img{filter:grayscale(1) brightness(.75)}.card.no .fill{position:absolute;inset:3px;border-radius:9px;background:#0c122688;transform-origin:top;pointer-events:none}
+.card.sel{transform:translateY(-14px);box-shadow:inset 0 0 0 3px var(--gold),0 0 0 3px #0c1226,0 0 0 6px var(--gold)}
+#next{opacity:.9}#next .nm,#next .ly{display:none}#next::before{content:"Als Nächstes";position:absolute;bottom:100%;left:-6px;right:-6px;text-align:center;color:#c8d4f5;font:800 11px/1.1 Nunito;padding-bottom:9px}
+#en{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:#fff}
+#en b{font-size:23px;width:32px;height:32px;border-radius:50%;background:var(--pink);display:grid;place-items:center;box-shadow:inset 0 -3px #c21c70}
+#bar{flex:1;height:18px;border-radius:9px;background:#0c1226;position:relative;overflow:hidden}#bar u{position:absolute;inset:0;background:linear-gradient(#ff9bcb,#ff4fa3 45%,#d92b81);transform-origin:left}
+#bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 calc(10% - 2px),#0c1226 calc(10% - 2px) 10%)}
+.wide #hand{left:auto;right:0;top:0;bottom:0;transform:none;width:216px;border-radius:18px 0 0 18px;grid-template-columns:1fr 1fr;align-content:end;gap:9px;padding:12px}
+.wide #next{width:52px;grid-column:1/-1;justify-self:center;margin-top:18px}.wide #top{right:216px}.wide #clock{margin-right:auto}.wide .card .nm{font-size:11.5px}
+.wide .card{aspect-ratio:auto;height:clamp(80px,27vh,122px)}.wide #next{height:62px}
+#msg{position:fixed;left:0;right:0;top:30%;text-align:center;pointer-events:none;font-size:clamp(28px,7vw,52px);opacity:0}
+#msg.on{animation:pop 1.9s both}@keyframes pop{0%{opacity:0;transform:scale(.5)}12%{opacity:1;transform:scale(1.12)}20%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-20px)}}
+#feed{position:fixed;left:8px;top:92px;display:grid;gap:4px;pointer-events:none;justify-items:start}
+#feed div{background:#17203acc;color:#fff;border-radius:9px;padding:2px 9px 2px 3px;font-size:13px;display:flex;gap:5px;align-items:center;animation:out 4.5s both}#feed svg{width:20px;height:20px;padding:3px;border-radius:6px}@keyframes out{0%{opacity:0;transform:translateX(-30px)}8%,85%{opacity:1;transform:none}100%{opacity:0}}
+/* Chaos-Auswahl */
+.ov{position:fixed;inset:0;background:#4a0f3399;display:grid;place-content:center;justify-items:center;gap:14px;padding:14px}
+.ov h2{font-size:clamp(28px,7vw,44px);line-height:1.05;text-align:center}
+#opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(660px,calc(100vw - 24px))}
+.opt{background:var(--panel);border-radius:18px;box-shadow:inset 0 0 0 4px #fff,0 0 0 4px var(--ink),0 8px 0 4px #17203a88;padding:10px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.opt:hover,.opt:focus-visible{background:#fff0f7}.opt:active{transform:scale(.96)}
+.opt .pic{position:relative;width:100%;height:clamp(82px,22vh,150px);border-radius:11px;background:linear-gradient(#ffd3e8,#ff8fc4)}.opt .pic img{width:100%;height:100%;object-fit:contain}
+.opt .pic svg{position:absolute;right:4px;bottom:4px;width:38px;height:38px;padding:6px;border-radius:11px;background:var(--pink);color:#fff;box-shadow:0 0 0 3px #fff}
+.opt b{font-size:clamp(16px,4.4vw,23px);line-height:1.05;hyphens:auto;overflow-wrap:anywhere}.opt em{font:800 13px/1.2 Nunito;color:#b0145f}.opt span{font:800 13.5px/1.25 Nunito,sans-serif}
+#cd{width:min(400px,80vw);height:14px;background:var(--ink);border-radius:7px;padding:3px}#cd u{display:block;height:100%;border-radius:4px;background:var(--gold);transform-origin:left}
+/* Menü */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(#0f5f7400 30%,#0f5f7455)}
+#menu h1{font-size:clamp(48px,14vw,84px);line-height:1;margin-top:max(16px,3vh);-webkit-text-stroke-width:10px;text-align:center}
+#sheet{width:min(560px,100%);max-height:66%;overflow-y:auto;touch-action:pan-y;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 0 0 4px var(--ink);padding:14px 14px max(16px,env(safe-area-inset-bottom));display:grid;gap:12px;grid-auto-rows:max-content}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#lv{display:flex;background:#d5ddf3;border-radius:13px;padding:4px;flex:1}#lv button{flex:1;background:none;border-radius:10px;min-height:44px;padding:0 4px}#lv [aria-pressed=true]{background:var(--blue);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px 9px}
+#sheet h2{font-size:21px}#sheet .card.sel{transform:none}
+#info{background:#dfe7fb;border-radius:12px;padding:8px 12px;font-size:14px;min-height:60px}#info b{font-size:17px}
+.wide #menu{flex-direction:row;padding-left:4vw}.wide #sheet{height:100%;max-height:none;width:min(430px,54%);border-radius:22px 0 0 22px;align-content:start}.wide #menu h1{font-size:clamp(38px,7vw,84px)}
+#end .res{background:var(--panel);border-radius:18px;box-shadow:0 0 0 4px var(--ink);padding:14px 22px;display:grid;gap:8px;min-width:270px;font-size:17px}
+#end .res div{display:flex;justify-content:space-between;gap:24px}.ov .row{justify-content:center;flex-wrap:wrap}
+#load{position:fixed;inset:0;background:#27a9c4;display:grid;place-content:center;text-align:center;font-size:44px}
+@media(max-width:380px){.duel i{min-width:50px}#clock{padding:4px 9px}.opt{padding:7px 5px 11px}}
+@media(prefers-reduced-motion:reduce){#msg.on,#feed div{animation-timing-function:steps(1)}}
+</style></head><body>
+<canvas id="gl" aria-label="Spielfeld"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+<div id="top" hidden><div class="duels" id="duels"></div><div id="clock"><b id="time">3:00</b><span id="nx">Chaos in 30</span></div><div id="btns"><button class="sq" id="snd" aria-label="Ton an oder aus"></button><button class="sq" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button></div></div>
+<div id="feed"></div><div id="msg" class="num out" role="status"></div>
+<div id="hand" hidden><div id="en"><b id="ev">5</b><div id="bar"><u></u></div></div></div>
+<div id="menu" hidden><h1 class="out">Kreuzfeuer</h1><div id="sheet">
+<div class="row"><div id="lv" role="group" aria-label="Stärke der Gegner"></div><button class="big" id="go">Kampf</button></div>
+<div id="info"></div><h2>Dein Deck</h2><div class="grid" id="deck"></div><h2>Weitere Karten</h2><div class="grid" id="coll"></div></div></div>
+<div class="ov" id="chaos" hidden><h2 class="out">Wähle dein Chaos!</h2><div id="opts"></div><div id="cd"><u></u></div></div>
+<div class="ov" id="pz" hidden><h2 class="out">Pause</h2><div class="row"><button class="big" id="res">Weiter</button><button class="big" id="quit">Aufgeben</button></div></div>
+<div class="ov" id="end" hidden><h2 class="out" id="et"></h2><div class="res" id="er"></div><div class="row"><button class="big" id="again">Nochmal</button><button class="big" id="home">Menü</button></div></div>
+<div id="load" class="num out">Kreuzfeuer</div>
+<script src="js/three.min.js"></script><script src="js/data.js"></script><script src="js/sim.js"></script><script src="js/models.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
+</body></html>

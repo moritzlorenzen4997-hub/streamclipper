@@ -1,0 +1,60 @@
+// Spieldaten: Truppen, Zauber, Chaos-Fähigkeiten. Hier wird balanciert.
+// layer: g = Boden, a = Luft, u = unter der Erde.  hits: welche Ebenen getroffen werden.
+(function (root) {
+  const CARDS = {
+    knight: { name: 'Blechritter', cost: 3, layer: 'g', hits: 'g', hp: 1450, dmg: 165, rate: 1.1, range: 0.7, speed: 1.5, count: 1, r: 0.5, text: 'Zäher Nahkämpfer. Hält die Mitte.' },
+    archers: { name: 'Pfeilzwillinge', cost: 3, layer: 'g', hits: 'ga', hp: 310, dmg: 95, rate: 0.95, range: 5, speed: 1.5, count: 2, r: 0.4, proj: 'arrow', text: 'Zwei Schützinnen gegen Boden und Luft.' },
+    imps: { name: 'Wichtelbande', cost: 2, layer: 'g', hits: 'g', hp: 190, dmg: 78, rate: 0.9, range: 0.5, speed: 2.3, count: 4, r: 0.32, text: 'Vier schnelle Nervensägen.' },
+    witch: { name: 'Funkenhexe', cost: 5, layer: 'g', hits: 'ga', hp: 640, dmg: 210, rate: 1.4, range: 5, speed: 1.4, count: 1, r: 0.45, splash: 1.4, proj: 'spark', text: 'Flächenschaden an Boden und Luft.' },
+    golem: { name: 'Steinkoloss', cost: 7, layer: 'g', hits: '', bOnly: true, hp: 4300, dmg: 270, rate: 1.7, range: 0.7, speed: 0.95, count: 1, r: 0.85, text: 'Läuft stur auf Türme zu.' },
+    stomper: { name: 'Stampfer', cost: 4, layer: 'g', hits: 'gu', hp: 1250, dmg: 185, rate: 1.5, range: 0.9, speed: 1.3, count: 1, r: 0.6, splash: 1.7, wave: true, text: 'Schockwellen treffen Boden und Untergrund.' },
+    harpoon: { name: 'Harpunier', cost: 4, layer: 'g', hits: 'gau', hp: 720, dmg: 215, rate: 1.5, range: 6, speed: 1.35, count: 1, r: 0.45, proj: 'harpoon', text: 'Trifft als Einziger alle drei Ebenen.' },
+    drake: { name: 'Glutdrache', cost: 4, layer: 'a', hits: 'ga', hp: 950, dmg: 135, rate: 1.4, range: 3.6, speed: 1.6, count: 1, r: 0.55, splash: 1.2, proj: 'fire', text: 'Speit Feuer auf Boden und Luft.' },
+    bats: { name: 'Flatterschwarm', cost: 2, layer: 'a', hits: 'ga', hp: 85, dmg: 70, rate: 1.0, range: 0.7, speed: 2.5, count: 5, r: 0.28, text: 'Fünf bissige Fledermäuse.' },
+    balloon: { name: 'Bombenballon', cost: 5, layer: 'a', hits: '', bOnly: true, hp: 1500, dmg: 480, rate: 2.6, range: 0.5, speed: 1.15, count: 1, r: 0.7, splash: 1.5, text: 'Schwebt zum Turm und lässt es krachen.' },
+    mole: { name: 'Grabemeister', cost: 3, layer: 'u', hits: 'gu', hp: 980, dmg: 130, rate: 1.0, range: 0.7, speed: 1.7, count: 1, r: 0.45, text: 'Gräbt sich unter der Front hindurch.' },
+    worm: { name: 'Schlundwurm', cost: 6, layer: 'u', hits: 'gu', hp: 2100, dmg: 340, rate: 1.8, range: 1.1, speed: 1.2, count: 1, r: 0.7, splash: 1.5, text: 'Bricht hervor und beißt eine ganze Gruppe.' },
+    driller: { name: 'Bohrbot', cost: 4, layer: 'u', hits: '', bOnly: true, hp: 1150, dmg: 125, rate: 0.7, range: 0.6, speed: 1.4, count: 1, r: 0.5, text: 'Unterirdisch direkt zum Turm.' },
+    meteor: { name: 'Meteor', cost: 4, spell: true, hits: 'ga', dmg: 480, radius: 2.4, delay: 1.0, tower: 0.35, text: 'Schwerer Einschlag auf Boden und Luft.' },
+    quake: { name: 'Erdbeben', cost: 3, spell: true, hits: 'gu', dmg: 330, radius: 3, delay: 0.5, tower: 0.7, under: 2, text: 'Doppelter Schaden unter der Erde.' }
+  };
+  for (const k in CARDS) CARDS[k].id = k;
+
+  // ok(card): für welche Truppe die Fähigkeit angeboten wird. apply(s): verändert die Werte.
+  const MODS = {
+    rage: { name: 'Raserei', text: 'greift 55 % schneller an', apply: s => { s.rate /= 1.55; } },
+    giant: { name: 'Riesenwuchs', text: 'wächst: +60 % Leben, +15 % Schaden', apply: s => { s.hp *= 1.6; s.dmg *= 1.15; s.scale *= 1.35; } },
+    twin: { name: 'Verdopplung', text: 'kommt mit Verstärkung aufs Feld', ok: c => c.cost < 7, apply: s => { s.count += Math.max(1, Math.ceil(s.count / 2)); } },
+    split: { name: 'Wichtelfüllung', text: 'zerplatzt beim Tod in 3 Wichtel', ok: c => c.count < 3, apply: s => { s.split = 3; } },
+    boom: { name: 'Sprengladung', text: 'explodiert beim Tod', apply: s => { s.boom = s.count > 2 ? 130 : 330; } },
+    frost: { name: 'Frostschlag', text: 'Treffer verlangsamen den Gegner', ok: c => !c.bOnly, apply: s => { s.frost = 1.6; } },
+    vamp: { name: 'Blutdurst', text: 'heilt sich um 45 % des Schadens', apply: s => { s.vamp = 0.45; } },
+    chain: { name: 'Kettenblitz', text: 'Treffer springen auf 2 weitere Gegner', ok: c => !c.bOnly, apply: s => { s.chain = 2; } },
+    fly: { name: 'Abheben', text: 'kann jetzt fliegen', ok: c => c.layer !== 'a', apply: s => { s.layer = 'a'; } },
+    dig: { name: 'Abtauchen', text: 'läuft jetzt unter der Erde', ok: c => c.layer === 'g', apply: s => { s.layer = 'u'; } },
+    eye: { name: 'Allseher', text: 'trifft Boden, Luft und Untergrund', ok: c => !c.bOnly && c.hits.length < 3, apply: s => { s.hits = 'gau'; } },
+    turbo: { name: 'Turbo', text: 'bewegt sich 60 % schneller', apply: s => { s.speed *= 1.6; } },
+    cheap: { name: 'Sonderangebot', text: 'kostet 1 Energie weniger', ok: c => c.cost > 2, apply: s => { s.cost -= 1; } },
+    shield: { name: 'Schutzblase', text: 'startet mit einem Schild (+40 %)', apply: s => { s.shield = 0.4; } },
+    knock: { name: 'Wuchtschlag', text: 'schleudert Gegner zurück', ok: c => !c.bOnly && c.count < 4, apply: s => { s.knock = 1.1; } },
+    rebirth: { name: 'Zweites Leben', text: 'steht einmal mit halbem Leben auf', apply: s => { s.rebirth = true; } },
+    thorns: { name: 'Stachelhaut', text: 'wirft 35 % Nahkampfschaden zurück', ok: c => c.hp > 500, apply: s => { s.thorns = 0.35; } }
+  };
+  for (const k in MODS) MODS[k].id = k;
+
+  const CONST = {
+    HALF: 6, END: 15.4, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
+    TOWERS: {
+      side: { hp: 1500, dmg: 62, rate: 0.85, range: 5.6, r: 1.15, hits: 'ga', proj: 'bolt' },
+      king: { hp: 2600, dmg: 85, rate: 1.0, range: 5.4, r: 1.6, hits: 'ga', proj: 'ball' }
+    }
+  };
+  const TEAMS = [
+    { name: 'Du', main: '#2f86ff', dark: '#1553bd', lite: '#8cc4ff' },
+    { name: 'Oben', main: '#f2413d', dark: '#a81a25', lite: '#ff9a8c' },
+    { name: 'Links', main: '#27b85a', dark: '#0f7a3c', lite: '#8df0a4' },
+    { name: 'Rechts', main: '#ffae1a', dark: '#c26a00', lite: '#ffe08a' }
+  ];
+  const DECK = ['knight', 'archers', 'golem', 'harpoon', 'drake', 'bats', 'mole', 'meteor'];
+  root.KF = Object.assign(root.KF || {}, { CARDS, MODS, CONST, TEAMS, DECK });
+})(typeof window !== 'undefined' ? window : globalThis);
