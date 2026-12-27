@@ -12,5 +12,6 @@ Echtzeit-Strategie auf einer Kreuz-Arena: unten gegen oben, links gegen rechts, 
 | `js/sim.js` | Spiellogik und Bots, ohne Grafik (läuft auch in Node, Grundlage für einen Mehrspieler-Server) |
 | `js/gfx.js` | Shader: PBR-Gelände mit Erosionsrauschen, Wellen, Luftstreuung, volumetrische Wolken, Bewegungsunschärfe, Bloom, Farbkorrektur; Grafikstufen `TIERS` |
 | `js/view.js`, `js/models.js` | Kamera, Figuren, Partikel, Materialien |
-| `tools/shapes.js` | Aufbau der Figuren. Danach `node tools/bake.js` ausführen, das erzeugt `js/meshes.js` |
+| `tools/figures.py`, `tools/forms.py` | Bauen die animierten Figuren mit Blender, das erzeugt `js/figures.js`. Quellen und Ablauf: `CREDITS.md` |
+| `tools/shapes.js` | Aufbau von Türmen, Geschossen und Umgebung. Danach `node tools/bake.js` ausführen, das erzeugt `js/meshes.js` |
 | `js/main.js` | Eingabe, Menüs, Ton |

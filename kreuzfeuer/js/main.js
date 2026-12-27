@@ -27,7 +27,7 @@
   // ---- Karten ----
   let icons = {}, view = null, G = null, mode = 'load', paused = false, acc = 0, sel = -1, ptr = null, chaosT = 0, endT = 0;
   const kind = s => s.spell ? 'z' : s.layer;
-  function fill(el, id, s, mods) { const k = kind(s); el.className = 'card ' + k; el.dataset.id = id; el.setAttribute('aria-label', `${s.name}, ${s.cost} Energie, ${LAYER[k][0]}`); el.innerHTML = `<img alt="" src="${icons[id]}"><span class="ly">${LAYER[k][1]}</span><span class="md">${(mods || []).map(modIcon).join('')}</span><span class="nm">${s.name}</span><i class="fill" hidden></i><span class="cost">${s.cost}</span>`; }
+  function fill(el, id, s, mods) { const k = kind(s); el.className = 'card ' + k; el.dataset.id = id; el.setAttribute('aria-label', `${s.name}, ${s.cost} Energie, ${LAYER[k][0]}`); el.innerHTML = `<img alt="" src="${icons[id]}"><span class="ly">${LAYER[k][1]}</span><span class="md">${(mods || []).map(modIcon).join('')}</span><span class="nm"${s.name.length > 11 ? ' style="font-size:clamp(8px,2.2vw,11px)"' : ''}>${s.name}</span><i class="fill" hidden></i><span class="cost">${s.cost}</span>`; }
   const handEl = [0, 1, 2, 3].map(i => { const b = document.createElement('button'); b.id = 'c' + i; return b; }), nextEl = document.createElement('div'); nextEl.id = 'next'; $('hand').append(nextEl, ...handEl); let handKey = '';
   function hand() {
     const T = G.teams[0], key = T.hand.join() + T.queue[0] + Object.values(T.mods).flat().length; if (key !== handKey) { handKey = key; T.hand.forEach((id, i) => fill(handEl[i], id, T.st[id], T.mods[id])); fill(nextEl, T.queue[0], T.st[T.queue[0]]); }
@@ -46,13 +46,10 @@
     b.addEventListener('pointerdown', e => { if (!live()) return; e.preventDefault(); wake(); if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); ptr = { was: sel === i, x: e.clientX, y: e.clientY, drag: false }; sel = i; aim(e.clientX, e.clientY); });
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { sel = i; aim(0, 0); e.preventDefault(); } });
   });
-  let edge = 0, pan = null;
-  addEventListener('pointermove', e => { if (pan) { if (live()) { view.panBy(-(e.clientY - pan.y)); pan.y = e.clientY; } return; } if (!live() || sel < 0) return; edge = ptr && ptr.drag && G.teams[0].hand[sel] && G.teams[0].st[G.teams[0].hand[sel]].spell ? (e.clientY < 110 ? 1 : 0) : 0; if (ptr && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 12) ptr.drag = true; if (!ptr || ptr.drag) aim(e.clientX, e.clientY); });
-  addEventListener('pointerup', e => { pan = null; edge = 0; if (!ptr) return; const p = ptr; ptr = null; if (!live()) return; if (p.drag) { aim(e.clientX, e.clientY, true); } else if (p.was) { sel = -1; view.ghost(null); } });
-  addEventListener('pointercancel', () => { ptr = pan = null; edge = 0; if (view) view.ghost(null); sel = -1; });
-  $('gl').addEventListener('pointerdown', e => { if (!live() || ptr) return; if (sel < 0) { pan = { y: e.clientY }; return; } aim(e.clientX, e.clientY); ptr = { drag: true, x: e.clientX, y: e.clientY }; });
-  addEventListener('wheel', e => { if (live()) view.panBy(e.deltaY * 0.8); }, { passive: true });
-  $('eye').onclick = () => { if (live()) view.panT = view.panT > (view.zMin + view.zMax) / 2 ? view.zMin : view.zMax; };
+  addEventListener('pointermove', e => { if (!live() || sel < 0) return; if (ptr && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 12) ptr.drag = true; if (!ptr || ptr.drag) aim(e.clientX, e.clientY); });
+  addEventListener('pointerup', e => { if (!ptr) return; const p = ptr; ptr = null; if (!live()) return; if (p.drag) { aim(e.clientX, e.clientY, true); } else if (p.was) { sel = -1; view.ghost(null); } });
+  addEventListener('pointercancel', () => { ptr = null; if (view) view.ghost(null); sel = -1; });
+  $('gl').addEventListener('pointerdown', e => { if (!live() || ptr) return; if (sel < 0) return; aim(e.clientX, e.clientY); ptr = { drag: true, x: e.clientX, y: e.clientY }; });
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => { if (mode !== 'play') return; if (e.key === 'Escape') setPause(!paused); else if (+e.key >= 1 && +e.key <= 4) { if (!$('chaos').hidden) choose(+e.key - 1); else if (live()) { sel = +e.key - 1; const id = G.teams[0].hand[sel]; view.ghost(id, G.teams[0].st[id], undefined, 0, 0, G.teams[1].towers.some(w => w.hp <= 0)); } } });
 
@@ -68,7 +65,7 @@
   const rngDeck = () => botDeck(Math.random);
   function demo() { G = new Game({ seed: Math.random() * 1e9, decks: [0, 1, 2, 3].map(rngDeck), bots: [0, 1, 2, 3].map(() => LEVELS.hard) }); view.reset(); acc = 0; }
   function show(m) { mode = m; paused = false; ['top', 'hand'].forEach(i => $(i).hidden = m !== 'play'); $('menu').hidden = m !== 'menu'; $('pz').hidden = $('end').hidden = $('chaos').hidden = true; $('feed').textContent = ''; $('msg').classList.remove('on'); sel = -1; ptr = null; if (view) view.ghost(null); size(); }
-  function start() { wake(); G = new Game({ seed: Math.random() * 1e9, decks: [deck, rngDeck(), rngDeck(), rngDeck()], bots: [null, LEVELS[level], LEVELS[level], LEVELS[level]] }); view.reset(); acc = 0; handKey = ''; endT = 0; show('play'); view.panT = view.zHome; hand(); say('Kampf!'); snd('chaos'); }
+  function start() { wake(); G = new Game({ seed: Math.random() * 1e9, decks: [deck, rngDeck(), rngDeck(), rngDeck()], bots: [null, LEVELS[level], LEVELS[level], LEVELS[level]] }); view.reset(); acc = 0; handKey = ''; endT = 0; show('play'); hand(); size(); say('Kampf!'); snd('chaos'); }
   function menu() { demo(); show('menu'); drawDeck(); }
   function setPause(p) { if (mode !== 'play' || G.over || !$('chaos').hidden) return; paused = p; $('pz').hidden = !p; }
   $('go').onclick = $('again').onclick = start; $('home').onclick = $('quit').onclick = menu; $('pause').onclick = () => setPause(true); $('res').onclick = () => { wake(); setPause(false); };
@@ -106,7 +103,7 @@
     const w = G.over.winner; $('chaos').hidden = true; $('et').textContent = w === 0 ? 'Sieg!' : w === 1 ? 'Niederlage' : 'Unentschieden'; snd(w === 0 ? 'win' : 'lose');
     const line = (a, b, win) => `<div><b style="color:${TEAMS[a].dark}">${TEAMS[a].name}</b><b>${G.teams[a].crowns} : ${G.teams[b].crowns}</b><b style="color:${TEAMS[b].dark}">${TEAMS[b].name}</b></div>`; $('er').innerHTML = line(0, 1) + line(2, 3); $('end').hidden = false; sel = -1; view.ghost(null);
   }
-  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 60, b: $('hand').offsetHeight + 2, l: 2, r: 2 }; view.resize(w, h, ins); }
+  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { menu: 1, t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { menu: 1, t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 60, b: $('hand').offsetHeight + 2, l: 2, r: 2 }; view.resize(w, h, ins); }
   addEventListener('resize', size);
 
   // Grafikstufe: von Hand wählbar; bei „Auto“ schaltet das Spiel herunter, wenn es ruckelt.
@@ -121,7 +118,7 @@
   function frame(now) {
     requestAnimationFrame(frame); tune((now - last) / 1000); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     const pick = !$('chaos').hidden; if (pick) { chaosT += dt; $('cd').firstChild.style.transform = `scaleX(${Math.max(0, 1 - chaosT / 8)})`; if (chaosT >= 8) choose(Math.floor(Math.random() * 3)); }
-    const sp = paused ? 0 : pick ? 0.06 : 1; if (edge) view.panBy(-420 * dt * edge); if (mode === 'menu') view.panT = view.zMin + (view.zMax - view.zMin) * (0.5 + 0.35 * Math.sin(now / 9000)); view.dim = pick ? 0.55 : 0; view.scale = sp; acc += dt * sp;
+    const sp = paused ? 0 : pick ? 0.06 : 1; if (mode === 'menu') view.panT = view.zMin + (view.zMax - view.zMin) * (0.5 + 0.35 * Math.sin(now / 9000)); view.dim = pick ? 0.55 : 0; view.scale = sp; acc += dt * sp;
     while (acc >= 0.05) { acc -= 0.05; if (!G.over) { G.step(0.05); events(); if (G.over && mode === 'play') endT = 1.6; } if (mode === 'play' && G.teams[0].offer && $('chaos').hidden && !G.over) { openChaos(); break; } }
     if (G.over) { if (mode === 'menu') demo(); else if (endT > 0 && (endT -= dt) <= 0) finish(); }
     if (mode === 'play') { hud(); hand(); }
