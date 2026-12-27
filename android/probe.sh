@@ -5,7 +5,7 @@ mkdir -p probe "$HOME/avd"; export ANDROID_AVD_HOME="$HOME/avd"; export PATH="$A
 IMG="system-images;android-35;google_apis;x86_64"
 (yes || true) | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
 echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 > /dev/null
-emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 > probe/emulator.txt 2>&1 &
+emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${GPU:-swiftshader_indirect} -memory 6144 -cores 4 > probe/emulator.txt 2>&1 &
 sleep 15; cat probe/emulator.txt; timeout 200 adb wait-for-device; timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
 # Flugmodus: Das Spiel muss ohne Internet laufen

@@ -26,6 +26,8 @@ jobs:
     needs: bauen
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { gpu: [swiftshader_indirect, swangle_indirect] } }
+    env: { GPU: '${{ matrix.gpu }}' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -37,4 +39,4 @@ jobs:
       - run: bash android/probe.sh
       - if: always()
         uses: actions/upload-artifact@v7
-        with: { name: Probe, path: probe }
+        with: { name: 'Probe-${{ matrix.gpu }}', path: probe }
