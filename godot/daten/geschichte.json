@@ -1,0 +1,743 @@
+{
+ "rufe": {
+  "knight": [
+   "Haltet die Straße frei!",
+   "Bei der Eiche, ein ruhiger Tag.",
+   "Augen auf. Hier treiben sich Gauner herum.",
+   "Diese Klinge … woher habt Ihr die?"
+  ],
+  "farm": [
+   "Schönes Wetter für die Ernte.",
+   "Finger weg von meinen Hühnern!",
+   "Der Wind steht gut heute."
+  ],
+  "kid": [
+   "Zeig mal dein Schwert!",
+   "Fang mich doch!",
+   "Brennt das wirklich lila?",
+   "Wenn ich groß bin, werd ich Held!"
+  ],
+  "folk": [
+   "Guten Tag, Wanderer.",
+   "Mein Kuchen! Wer hat meinen Kuchen?",
+   "Hast du das Schild am Pass gelesen?",
+   "Früher war mehr Brücke in Eichenbrück."
+  ],
+  "flower": [
+   "Riecht nur, riecht!",
+   "Die Ranken wachsen über Nacht.",
+   "Nicht auf die Mohnblumen treten!"
+  ],
+  "storm": [
+   "Unter dem Mast bist du sicher. Meistens.",
+   "Heute nur drei Tornados. Milder Tag.",
+   "Wenn das Meer zurückweicht, lauf bergauf!"
+  ],
+  "good": [
+   "Da ist unser Held!",
+   "Ein Hoch auf den Wanderer!",
+   "Danke, für alles!"
+  ],
+  "evil": [
+   "Nicht hinsehen. Einfach nicht hinsehen.",
+   "Bitte … tu mir nichts.",
+   "Schließt die Fensterläden!"
+  ]
+ },
+ "auftrag": {
+  "E": {
+   "name": "Die Bande vom Eichenwald",
+   "giver": "alma",
+   "need": 5,
+   "spot": [
+    -112,
+    232
+   ],
+   "count": "Gauner besiegt",
+   "boss": [
+    "einauge",
+    "Stelle Einauge Rolf im Räuberlager"
+   ],
+   "ret": "Kehre zu Alma zurück",
+   "start": "Sprich mit Bürgermeisterin Alma in Eichenbrück"
+  },
+  "B": {
+   "name": "Was unter den Blüten wächst",
+   "giver": "liesel",
+   "need": 5,
+   "spot": null,
+   "count": "Mondblüten gesammelt",
+   "boss": [
+    "rankenmutter",
+    "Besiege die Rankenmutter am Riesenbaum"
+   ],
+   "ret": "Bring Liesel die Nachricht",
+   "start": "Sprich mit Imkerin Liesel in Honighag"
+  },
+  "D": {
+   "name": "Die letzte Glocke",
+   "giver": "anselm",
+   "need": 3,
+   "spot": null,
+   "count": "Seelenlaternen entzündet",
+   "boss": [
+    "gloeckner",
+    "Erlöse den Glöckner auf dem Friedhof"
+   ],
+   "ret": "Sprich mit Pater Anselm",
+   "start": "Finde den Geist von Pater Anselm in Grauenfurt"
+  },
+  "S": {
+   "name": "Das Herz des Sturms",
+   "giver": "runa",
+   "need": 3,
+   "spot": null,
+   "count": "Sturmsteine geweckt",
+   "boss": [
+    "koloss",
+    "Bezwinge den Glutkoloss am Fuß des Vulkans"
+   ],
+   "ret": "Kehre zu Runa zurück",
+   "start": "Sprich mit Sturmwächterin Runa in Sturmwacht"
+  }
+ },
+ "rede": {
+  "alma": {
+   "0": [
+    "Ein Kapuzenmann mit brennendem Säbel. Genau das hat mir heute noch gefehlt.",
+    "Aber gut. Du siehst aus, als könntest du Ärger machen. Ich brauche jemanden, der Ärger macht. Bei den Richtigen.",
+    "Die Bande vom Eichenwald plündert unsere Karren. Ihr Lager liegt südöstlich, hinter dem Palisadenzaun.",
+    [
+     "Fünf von ihnen weniger, und Einauge Rolf kommt aus seinem Zelt gekrochen. Hilfst du uns?",
+     [
+      "Ich kümmere mich darum.",
+      "accept"
+     ],
+     [
+      "Was springt dabei heraus?",
+      "accept2"
+     ],
+     [
+      "Nicht mein Problem.",
+      "no"
+     ]
+    ]
+   ],
+   "1": [
+    "Das Lager liegt südöstlich vom Dorf. Folge dem Weg und der Rauchsäule."
+   ],
+   "2": [
+    "Rolf ist noch da draußen. Er hat ein Auge verloren, aber nicht das Mundwerk."
+   ],
+   "3": [
+    "Ich habe es schon gehört. In Eichenbrück hat man die ganze Nacht getanzt.",
+    "Hier, dein Gold. Und das hier … meine Großmutter nannte es einen Herzsplitter. Es fing an zu leuchten, als deine Klinge durchs Tor kam.",
+    "Vier Täler, vier Splitter. Im Steinkreis in der Mitte gehören sie zusammen. Mehr weiß ich nicht, und ehrlich gesagt will ich es auch nicht wissen."
+   ],
+   "4": [
+    "Schön, dich zu sehen. Die Straßen sind sicher, und Bertram hat sogar gelächelt. Fast."
+   ]
+  },
+  "konrad": {
+   "0": [
+    "Halt! … Ach, du bist es.",
+    "Ich habe Klingen gesehen, die brannten. Immer waren es die Träger, die am Ende zu Asche wurden.",
+    "Ein Rat: Weiche aus, bevor sie zuschlagen, nicht danach. Und im Dunkeltal bleib bei den Laternen."
+   ],
+   "1": [
+    "Halt! … Ach, du bist es.",
+    "Ich habe Klingen gesehen, die brannten. Immer waren es die Träger, die am Ende zu Asche wurden.",
+    "Ein Rat: Weiche aus, bevor sie zuschlagen, nicht danach. Und im Dunkeltal bleib bei den Laternen."
+   ],
+   "2": [
+    "Halt! … Ach, du bist es.",
+    "Ich habe Klingen gesehen, die brannten. Immer waren es die Träger, die am Ende zu Asche wurden.",
+    "Ein Rat: Weiche aus, bevor sie zuschlagen, nicht danach. Und im Dunkeltal bleib bei den Laternen."
+   ],
+   "3": [
+    "Halt! … Ach, du bist es.",
+    "Ich habe Klingen gesehen, die brannten. Immer waren es die Träger, die am Ende zu Asche wurden.",
+    "Ein Rat: Weiche aus, bevor sie zuschlagen, nicht danach. Und im Dunkeltal bleib bei den Laternen."
+   ],
+   "4": [
+    "Halt! … Ach, du bist es.",
+    "Ich habe Klingen gesehen, die brannten. Immer waren es die Träger, die am Ende zu Asche wurden.",
+    "Ein Rat: Weiche aus, bevor sie zuschlagen, nicht danach. Und im Dunkeltal bleib bei den Laternen."
+   ]
+  },
+  "liesel": {
+   "0": [
+    "Psst! Leise. Die Blumen hören zu.",
+    "Nein, wirklich. Seit dem Vollmond wachsen Ranken zwischen den Beeten. Mit Zähnen. Drei Bienenkörbe haben sie gefressen, samt Bienen!",
+    [
+     "Sammle fünf Mondblüten, sie leuchten blau. Ihr Duft lockt die Mutter der Ranken hervor. Machst du das?",
+     [
+      "Für die Bienen.",
+      "accept"
+     ],
+     [
+      "Wächst mir das über den Kopf?",
+      "accept2"
+     ],
+     [
+      "Später vielleicht.",
+      "no"
+     ]
+    ]
+   ],
+   "1": [
+    "Mondblüten leuchten blau, du kannst sie kaum übersehen. Die Ranken leider auch nicht."
+   ],
+   "2": [
+    "Sie ist wach. Am Riesenbaum im Südosten. Spürst du, wie der Boden summt?"
+   ],
+   "3": [
+    "Es ist still. Richtig still. Nur Bienen!",
+    "Nimm Honig. Nimm Gold. Und nimm das, es lag im Wurzelwerk und summt genau wie dein Säbel."
+   ],
+   "4": [
+    "Die Bienen haben eine nach dir benannt. Sie sticht am liebsten."
+   ]
+  },
+  "anselm": {
+   "0": [
+    "Du … siehst mich? Dann ist auch über dir ein Schatten.",
+    "Grauenfurt war einmal ein Dorf voller Lieder. Dann kam der Nebel. Unser Glöckner Matthis sollte läuten, um alle zu wecken.",
+    "Doch er schlief. Und als er am Morgen aufwachte, war er der Einzige, der noch aufwachen konnte.",
+    [
+     "Seitdem läutet er jede Nacht und lässt niemanden gehen. Entzünde die drei Seelenlaternen, dann muss er sich zeigen. Tust du das für uns?",
+     [
+      "Ihr sollt Ruhe finden.",
+      "accept"
+     ],
+     [
+      "Was habe ich davon?",
+      "accept2"
+     ],
+     [
+      "Ich spreche nicht mit Toten.",
+      "no"
+     ]
+    ]
+   ],
+   "1": [
+    "Drei Laternen: im Osten, im Norden und beim Friedhof. Wenn sie brennen, erwachen die Gebeine. Sei bereit."
+   ],
+   "2": [
+    "Hörst du die Glocke? Matthis wartet auf dem Friedhof. Sei gnädig. Er war es zu sich selbst nie."
+   ],
+   "3": [
+    "Zum ersten Mal seit hundert Jahren ist es still.",
+    "Matthis ist gegangen, und wir werden ihm folgen. Bald. Ein wenig wollen wir noch das Laternenlicht ansehen.",
+    "Nimm den Splitter. Wir haben ihn mit unseren Tränen bezahlt, also gib gut auf ihn acht."
+   ],
+   "4": [
+    "Das Licht ist warm heute. Ich hatte vergessen, wie sich warm anfühlt."
+   ]
+  },
+  "mina": {
+   "0": [
+    "Hast du meine Puppe gesehen? Lotte hat ein rotes Kleid.",
+    "Ich hab sie am großen Steinbogen verloren, als der Nebel kam. Mama ruft bestimmt schon. Sie ruft seit … seit …",
+    "… seit wann ist es eigentlich dunkel?"
+   ],
+   "1": [
+    "Hast du meine Puppe gesehen? Lotte hat ein rotes Kleid.",
+    "Ich hab sie am großen Steinbogen verloren, als der Nebel kam. Mama ruft bestimmt schon. Sie ruft seit … seit …",
+    "… seit wann ist es eigentlich dunkel?"
+   ],
+   "2": [
+    "Hast du meine Puppe gesehen? Lotte hat ein rotes Kleid.",
+    "Ich hab sie am großen Steinbogen verloren, als der Nebel kam. Mama ruft bestimmt schon. Sie ruft seit … seit …",
+    "… seit wann ist es eigentlich dunkel?"
+   ],
+   "3": [
+    "Hast du meine Puppe gesehen? Lotte hat ein rotes Kleid.",
+    "Ich hab sie am großen Steinbogen verloren, als der Nebel kam. Mama ruft bestimmt schon. Sie ruft seit … seit …",
+    "… seit wann ist es eigentlich dunkel?"
+   ],
+   "4": [
+    "Hast du meine Puppe gesehen? Lotte hat ein rotes Kleid.",
+    "Ich hab sie am großen Steinbogen verloren, als der Nebel kam. Mama ruft bestimmt schon. Sie ruft seit … seit …",
+    "… seit wann ist es eigentlich dunkel?"
+   ]
+  },
+  "mina1": [
+   "Lotte! Du hast Lotte gefunden!",
+   "Mama hat gesagt, ich soll im Haus bleiben und nicht zum Steinbogen. Aber Lotte lag doch noch dort.",
+   "Jetzt muss ich nicht mehr suchen. Danke, Kapuzenmann. *Mina lächelt und wird ein wenig heller.*"
+  ],
+  "mina2": [
+   "Lotte sagt, du riechst nach Rauch. Aber nach gutem."
+  ],
+  "veit": {
+   "0": [
+    "Jede Nacht zünde ich sie an. Jede Nacht bläst der Wind sie aus.",
+    "Damals habe ich eine vergessen. Nur eine. Die am Haus meiner Tochter.",
+    "Bleib im Licht, Fremder. Im Licht verliert der Fluch seinen Griff."
+   ],
+   "1": [
+    "Jede Nacht zünde ich sie an. Jede Nacht bläst der Wind sie aus.",
+    "Damals habe ich eine vergessen. Nur eine. Die am Haus meiner Tochter.",
+    "Bleib im Licht, Fremder. Im Licht verliert der Fluch seinen Griff."
+   ],
+   "2": [
+    "Jede Nacht zünde ich sie an. Jede Nacht bläst der Wind sie aus.",
+    "Damals habe ich eine vergessen. Nur eine. Die am Haus meiner Tochter.",
+    "Bleib im Licht, Fremder. Im Licht verliert der Fluch seinen Griff."
+   ],
+   "3": [
+    "Jede Nacht zünde ich sie an. Jede Nacht bläst der Wind sie aus.",
+    "Damals habe ich eine vergessen. Nur eine. Die am Haus meiner Tochter.",
+    "Bleib im Licht, Fremder. Im Licht verliert der Fluch seinen Griff."
+   ],
+   "4": [
+    "Jede Nacht zünde ich sie an. Jede Nacht bläst der Wind sie aus.",
+    "Damals habe ich eine vergessen. Nur eine. Die am Haus meiner Tochter.",
+    "Bleib im Licht, Fremder. Im Licht verliert der Fluch seinen Griff."
+   ]
+  },
+  "braut": {
+   "0": [
+    "Ist er schon da? Er wollte vor dem Läuten zurück sein.",
+    "Er ging hinaus in den Nebel, um mir Blumen zu holen. Weiße. Aus dem Tal im Osten.",
+    "Die Glocke läutet und läutet. Aber eine Hochzeit hat doch nur ein einziges Läuten, oder?"
+   ],
+   "1": [
+    "Ist er schon da? Er wollte vor dem Läuten zurück sein.",
+    "Er ging hinaus in den Nebel, um mir Blumen zu holen. Weiße. Aus dem Tal im Osten.",
+    "Die Glocke läutet und läutet. Aber eine Hochzeit hat doch nur ein einziges Läuten, oder?"
+   ],
+   "2": [
+    "Ist er schon da? Er wollte vor dem Läuten zurück sein.",
+    "Er ging hinaus in den Nebel, um mir Blumen zu holen. Weiße. Aus dem Tal im Osten.",
+    "Die Glocke läutet und läutet. Aber eine Hochzeit hat doch nur ein einziges Läuten, oder?"
+   ],
+   "3": [
+    "Ist er schon da? Er wollte vor dem Läuten zurück sein.",
+    "Er ging hinaus in den Nebel, um mir Blumen zu holen. Weiße. Aus dem Tal im Osten.",
+    "Die Glocke läutet und läutet. Aber eine Hochzeit hat doch nur ein einziges Läuten, oder?"
+   ],
+   "4": [
+    "Ist er schon da? Er wollte vor dem Läuten zurück sein.",
+    "Er ging hinaus in den Nebel, um mir Blumen zu holen. Weiße. Aus dem Tal im Osten.",
+    "Die Glocke läutet und läutet. Aber eine Hochzeit hat doch nur ein einziges Läuten, oder?"
+   ]
+  },
+  "osk": {
+   "0": [
+    "Keiner verlässt seinen Posten! Das habe ich befohlen.",
+    "Sie haben gehorcht. Alle zwölf. Bis zuletzt.",
+    "Sie laufen noch immer Patrouille, nur ohne Fleisch auf den Knochen. Wenn du sie triffst … sag ihnen, der Dienst ist zu Ende."
+   ],
+   "1": [
+    "Keiner verlässt seinen Posten! Das habe ich befohlen.",
+    "Sie haben gehorcht. Alle zwölf. Bis zuletzt.",
+    "Sie laufen noch immer Patrouille, nur ohne Fleisch auf den Knochen. Wenn du sie triffst … sag ihnen, der Dienst ist zu Ende."
+   ],
+   "2": [
+    "Keiner verlässt seinen Posten! Das habe ich befohlen.",
+    "Sie haben gehorcht. Alle zwölf. Bis zuletzt.",
+    "Sie laufen noch immer Patrouille, nur ohne Fleisch auf den Knochen. Wenn du sie triffst … sag ihnen, der Dienst ist zu Ende."
+   ],
+   "3": [
+    "Keiner verlässt seinen Posten! Das habe ich befohlen.",
+    "Sie haben gehorcht. Alle zwölf. Bis zuletzt.",
+    "Sie laufen noch immer Patrouille, nur ohne Fleisch auf den Knochen. Wenn du sie triffst … sag ihnen, der Dienst ist zu Ende."
+   ],
+   "4": [
+    "Keiner verlässt seinen Posten! Das habe ich befohlen.",
+    "Sie haben gehorcht. Alle zwölf. Bis zuletzt.",
+    "Sie laufen noch immer Patrouille, nur ohne Fleisch auf den Knochen. Wenn du sie triffst … sag ihnen, der Dienst ist zu Ende."
+   ]
+  },
+  "runa": {
+   "0": [
+    "Duck dich! … Gut. Der war knapp.",
+    "Willkommen in Sturmwacht. Hier brennt der Himmel, das Meer klettert, und die Erde hat Schluckauf.",
+    [
+     "Früher hielten drei Sturmsteine das Tal im Gleichgewicht. Jetzt schlafen sie. Weck sie mit deiner Klinge. Traust du dir das zu?",
+     [
+      "Ich mag schlechtes Wetter.",
+      "accept"
+     ],
+     [
+      "Und wenn mich der Blitz trifft?",
+      "accept2"
+     ],
+     [
+      "Mir ist das zu stürmisch.",
+      "no"
+     ]
+    ]
+   ],
+   "1": [
+    "Drei Steine: einer im Osten, einer im Nordwesten, einer am Fuß des Vulkans. Rote Kreise am Boden heißen: weg da!"
+   ],
+   "2": [
+    "Die Steine sind wach, und etwas anderes auch. Der Glutkoloss steigt aus dem Vulkan. Warte, bis er zuschlägt, und dann triff ihn von hinten."
+   ],
+   "3": [
+    "Er ist wieder Stein. Gut. Als Stein war er mir immer sympathischer.",
+    "Hier: Gold, und der letzte warme Brocken aus seiner Brust. Er schlägt wie ein Herz."
+   ],
+   "4": [
+    "Nur zwei Beben seit dem Frühstück. Du hast Wunder gewirkt."
+   ]
+  },
+  "v1": {
+   "0": [
+    "Sieben Hühner hab ich. Hatte ich. Manche Leute treten danach, stell dir vor."
+   ],
+   "1": [
+    "Sieben Hühner hab ich. Hatte ich. Manche Leute treten danach, stell dir vor."
+   ],
+   "2": [
+    "Sieben Hühner hab ich. Hatte ich. Manche Leute treten danach, stell dir vor."
+   ],
+   "3": [
+    "Sieben Hühner hab ich. Hatte ich. Manche Leute treten danach, stell dir vor."
+   ],
+   "4": [
+    "Sieben Hühner hab ich. Hatte ich. Manche Leute treten danach, stell dir vor."
+   ]
+  },
+  "v2": {
+   "0": [
+    "Die Mühle mahlt, solange der Wind will. Und wenn er nicht will, mahl ich mit den Zähnen."
+   ],
+   "1": [
+    "Die Mühle mahlt, solange der Wind will. Und wenn er nicht will, mahl ich mit den Zähnen."
+   ],
+   "2": [
+    "Die Mühle mahlt, solange der Wind will. Und wenn er nicht will, mahl ich mit den Zähnen."
+   ],
+   "3": [
+    "Die Mühle mahlt, solange der Wind will. Und wenn er nicht will, mahl ich mit den Zähnen."
+   ],
+   "4": [
+    "Die Mühle mahlt, solange der Wind will. Und wenn er nicht will, mahl ich mit den Zähnen."
+   ]
+  },
+  "v5": {
+   "0": [
+    "Im See schwimmt ein Karpfen, der ist älter als das Dorf.",
+    "Ich hab ihn dreimal gefangen. Dreimal hat er mich so angeschaut, dass ich mich entschuldigt hab."
+   ],
+   "1": [
+    "Im See schwimmt ein Karpfen, der ist älter als das Dorf.",
+    "Ich hab ihn dreimal gefangen. Dreimal hat er mich so angeschaut, dass ich mich entschuldigt hab."
+   ],
+   "2": [
+    "Im See schwimmt ein Karpfen, der ist älter als das Dorf.",
+    "Ich hab ihn dreimal gefangen. Dreimal hat er mich so angeschaut, dass ich mich entschuldigt hab."
+   ],
+   "3": [
+    "Im See schwimmt ein Karpfen, der ist älter als das Dorf.",
+    "Ich hab ihn dreimal gefangen. Dreimal hat er mich so angeschaut, dass ich mich entschuldigt hab."
+   ],
+   "4": [
+    "Im See schwimmt ein Karpfen, der ist älter als das Dorf.",
+    "Ich hab ihn dreimal gefangen. Dreimal hat er mich so angeschaut, dass ich mich entschuldigt hab."
+   ]
+  },
+  "v6": {
+   "0": [
+    "Zeig mal her. Hm. Kerben, Risse, brennt von selbst.",
+    "Das Ding ist nicht geschmiedet worden. Das ist gewachsen."
+   ],
+   "1": [
+    "Zeig mal her. Hm. Kerben, Risse, brennt von selbst.",
+    "Das Ding ist nicht geschmiedet worden. Das ist gewachsen."
+   ],
+   "2": [
+    "Zeig mal her. Hm. Kerben, Risse, brennt von selbst.",
+    "Das Ding ist nicht geschmiedet worden. Das ist gewachsen."
+   ],
+   "3": [
+    "Zeig mal her. Hm. Kerben, Risse, brennt von selbst.",
+    "Das Ding ist nicht geschmiedet worden. Das ist gewachsen."
+   ],
+   "4": [
+    "Zeig mal her. Hm. Kerben, Risse, brennt von selbst.",
+    "Das Ding ist nicht geschmiedet worden. Das ist gewachsen."
+   ]
+  },
+  "v7": {
+   "0": [
+    "Du bist ja überall geflickt! Komm nach der Ernte vorbei, dann näh ich dir den Umhang ordentlich."
+   ],
+   "1": [
+    "Du bist ja überall geflickt! Komm nach der Ernte vorbei, dann näh ich dir den Umhang ordentlich."
+   ],
+   "2": [
+    "Du bist ja überall geflickt! Komm nach der Ernte vorbei, dann näh ich dir den Umhang ordentlich."
+   ],
+   "3": [
+    "Du bist ja überall geflickt! Komm nach der Ernte vorbei, dann näh ich dir den Umhang ordentlich."
+   ],
+   "4": [
+    "Du bist ja überall geflickt! Komm nach der Ernte vorbei, dann näh ich dir den Umhang ordentlich."
+   ]
+  },
+  "b1": {
+   "0": [
+    "Rot für Mut, Gelb für Freude, Violett für Leute wie dich."
+   ],
+   "1": [
+    "Rot für Mut, Gelb für Freude, Violett für Leute wie dich."
+   ],
+   "2": [
+    "Rot für Mut, Gelb für Freude, Violett für Leute wie dich."
+   ],
+   "3": [
+    "Rot für Mut, Gelb für Freude, Violett für Leute wie dich."
+   ],
+   "4": [
+    "Rot für Mut, Gelb für Freude, Violett für Leute wie dich."
+   ]
+  },
+  "b2": {
+   "0": [
+    "Steh still! … Das Licht auf deiner Kapuze. Perfekt.",
+    "Ich male das Tal, bevor die Ranken es verschlucken. Auf dem letzten Bild waren sie schon drauf. Ich habe sie nicht gemalt."
+   ],
+   "1": [
+    "Steh still! … Das Licht auf deiner Kapuze. Perfekt.",
+    "Ich male das Tal, bevor die Ranken es verschlucken. Auf dem letzten Bild waren sie schon drauf. Ich habe sie nicht gemalt."
+   ],
+   "2": [
+    "Steh still! … Das Licht auf deiner Kapuze. Perfekt.",
+    "Ich male das Tal, bevor die Ranken es verschlucken. Auf dem letzten Bild waren sie schon drauf. Ich habe sie nicht gemalt."
+   ],
+   "3": [
+    "Steh still! … Das Licht auf deiner Kapuze. Perfekt.",
+    "Ich male das Tal, bevor die Ranken es verschlucken. Auf dem letzten Bild waren sie schon drauf. Ich habe sie nicht gemalt."
+   ],
+   "4": [
+    "Steh still! … Das Licht auf deiner Kapuze. Perfekt.",
+    "Ich male das Tal, bevor die Ranken es verschlucken. Auf dem letzten Bild waren sie schon drauf. Ich habe sie nicht gemalt."
+   ]
+  },
+  "s1": {
+   "0": [
+    "Siehst du das Wrack am Strand? Die Welle hat es auf den Berg gesetzt und am nächsten Tag wieder abgeholt."
+   ],
+   "1": [
+    "Siehst du das Wrack am Strand? Die Welle hat es auf den Berg gesetzt und am nächsten Tag wieder abgeholt."
+   ],
+   "2": [
+    "Siehst du das Wrack am Strand? Die Welle hat es auf den Berg gesetzt und am nächsten Tag wieder abgeholt."
+   ],
+   "3": [
+    "Siehst du das Wrack am Strand? Die Welle hat es auf den Berg gesetzt und am nächsten Tag wieder abgeholt."
+   ],
+   "4": [
+    "Siehst du das Wrack am Strand? Die Welle hat es auf den Berg gesetzt und am nächsten Tag wieder abgeholt."
+   ]
+  },
+  "s2": {
+   "0": [
+    "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null."
+   ],
+   "1": [
+    "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null."
+   ],
+   "2": [
+    "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null."
+   ],
+   "3": [
+    "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null."
+   ],
+   "4": [
+    "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null."
+   ]
+  }
+ },
+ "vorspann": "Man nennt dich den Wanderer. Woher die Schattenklinge kommt, weißt du nicht mehr, nur, dass sie flüstert. Sie will in den Steinkreis zwischen den vier Tälern. Und sie will, dass du die Herzsplitter mitbringst.",
+ "neben": {
+  "funke": {
+   "n": "Funke ist weg",
+   "giver": "v3",
+   "tal": null,
+   "spot": [
+    -92,
+    128
+   ],
+   "t": "Such den Hund Funke im Wald östlich vom Dorf",
+   "r": "Bring Emil die Nachricht",
+   "ask": [
+    "He, du! Mit dem Feuerschwert! Hast du Funke gesehen? Das ist mein Hund.",
+    "Er ist einem Wolf nachgelaufen. Einem Wolf! Er ist doch nur mutig, nicht schlau.",
+    [
+     "Er bellt manchmal, im Wald im Osten. Aber ich darf nicht aus dem Dorf. Holst du ihn?",
+     [
+      "Klar. Kein Hund bleibt zurück.",
+      1
+     ],
+     [
+      "Ich mag Katzen lieber.",
+      0
+     ]
+    ]
+   ],
+   "wait": [
+    "Im Wald, östlich vom Dorf! Wenn du leise bist, hörst du ihn bellen."
+   ],
+   "end": [
+    "FUNKE! Du stinkst! Du stinkst so gut!",
+    "Er guckt dich ganz komisch an. So hat er mich nie angeguckt. Ich glaub … er will mit dir gehen.",
+    "Nimm ihn mit. Aber du musst ihm die Ohren kraulen. Jeden Tag. Und er findet Schätze, ehrlich! Meistens Knochen."
+   ]
+  },
+  "grau": {
+   "n": "Graumaul",
+   "giver": "konrad",
+   "tal": "zahn",
+   "spot": [
+    -60,
+    196
+   ],
+   "t": "Erlege den Leitwolf Graumaul in den Hügeln östlich des Lagers",
+   "r": "Berichte Ritter Konrad",
+   "ask": [
+    "Halt! … Ach, du bist es. Gut. Ich habe etwas für jemanden, der nicht viel fragt.",
+    "Drei meiner Männer sind verwundet. Ein Wolf, groß wie ein Pony. Die Hirten nennen ihn Graumaul.",
+    [
+     "Er ist zu klug für unsere Fallen. Vielleicht ist er nicht zu klug für dich. Übernimmst du die Jagd?",
+     [
+      "Zeig mir die Richtung.",
+      1
+     ],
+     [
+      "Heute nicht.",
+      0
+     ]
+    ]
+   ],
+   "wait": [
+    "Graumaul streift durch die Hügel südöstlich, jenseits des Räuberlagers. Er kommt nie allein."
+   ],
+   "end": [
+    "Du lebst. Und du riechst nach Wolf. Beides gute Zeichen.",
+    "Nimm den Zahn. Bei uns trägt ihn, wer den Winter nicht fürchtet."
+   ]
+  },
+  "strauss": {
+   "n": "Weiße Blumen",
+   "giver": "braut",
+   "tal": "ring",
+   "spot": [
+    112,
+    184
+   ],
+   "t": "Pflücke den weißen Brautstrauß im Blumenmeer",
+   "r": "Bring Elisabeth in Grauenfurt den Strauß",
+   "ask": [
+    "Ist er schon da? Er wollte vor dem Läuten zurück sein.",
+    "Er ging hinaus in den Nebel, um mir Blumen zu holen. Weiße. Aus dem Tal im Osten.",
+    [
+     "Das Kleid ist fertig, die Kerzen brennen. Nur die Blumen fehlen. Würdest du … nachsehen, wo er bleibt?",
+     [
+      "Ich bringe dir deine Blumen.",
+      1
+     ],
+     [
+      "Er kommt nicht mehr, Elisabeth.",
+      0
+     ]
+    ]
+   ],
+   "wait": [
+    "Weiße Blumen. Im Osten, wo die Wiesen bis zum Himmel reichen. Dort wollte er suchen."
+   ],
+   "end": [
+    "Weiß. Genau wie versprochen. Wo … lagen sie?",
+    "*Du erzählst ihr von dem Mantel, der daneben im Gras lag. Und davon, dass er die Hand noch um die Stiele geschlossen hatte.*",
+    "Dann hat er sie gefunden. Er war auf dem Weg zu mir. Das … das genügt mir. Nimm den Ring. Ich brauche ihn nicht mehr, um zu wissen, wer ich bin."
+   ]
+  },
+  "wache": {
+   "n": "Der Dienst ist zu Ende",
+   "giver": "osk",
+   "tal": "marke",
+   "need": 8,
+   "t": "Erlöse Skelette der Dorfwache",
+   "r": "Melde dich bei Hauptmann Oskar",
+   "ask": [
+    "Keiner verlässt seinen Posten! Das habe ich befohlen.",
+    "Sie haben gehorcht. Alle zwölf. Bis zuletzt.",
+    [
+     "Sie laufen noch immer Patrouille, nur ohne Fleisch auf den Knochen. Ich kann den Befehl nicht zurücknehmen, sie hören mich nicht mehr. Tust du es für mich?",
+     [
+      "Ich löse sie ab.",
+      1
+     ],
+     [
+      "Das ist dein Fehler, nicht meiner.",
+      0
+     ]
+    ]
+   ],
+   "wait": [
+    "Sie marschieren noch. Ich höre ihre Schritte. Acht fehlen mir im Glied … nein. Acht fehlen mir in Frieden."
+   ],
+   "end": [
+    "Wache … abtreten.",
+    "*Oskar nimmt zum ersten Mal den Helm ab. Darunter ist er noch sehr jung.*",
+    "Das ist meine Marke. Gib gut auf dich acht. Das ist kein Befehl. Nur eine Bitte."
+   ]
+  },
+  "blitz": {
+   "n": "Neun zu null",
+   "giver": "s2",
+   "tal": "glas",
+   "need": 4,
+   "t": "Weiche Blitzen im letzten Moment aus",
+   "r": "Erzähl Yrsa davon",
+   "ask": [
+    "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null.",
+    [
+     "Man muss ganz nah dran sein, wenn sie einschlagen, aber nicht darunter. Mein Knie macht das nicht mehr mit. Du siehst flink aus. Vier Stück?",
+     [
+      "Was soll schon passieren.",
+      1
+     ],
+     [
+      "Du bist verrückt.",
+      0
+     ]
+    ]
+   ],
+   "wait": [
+    "Wenn der blaue Kreis kommt: raus da, aber bleib in der Nähe! Näher als sechs Schritt, sonst zählt es nicht."
+   ],
+   "end": [
+    "Neun zu vier! Das ist ja fast ein Unentschieden!",
+    "Hier, das ist Blitzglas. Entsteht, wo der Himmel den Sand küsst. Bei dir ist es besser aufgehoben. Bei mir explodiert es immer."
+   ]
+  }
+ },
+ "talisman": {
+  "zahn": [
+   "Wolfszahn",
+   "Deine Hiebe treffen 12 % härter"
+  ],
+  "ring": [
+   "Ring der Braut",
+   "Flüche halten dich nur halb so lange"
+  ],
+  "marke": [
+   "Dienstmarke der Wache",
+   "Du steckst 10 % weniger Schaden ein"
+  ],
+  "glas": [
+   "Blitzglas",
+   "Schattenfeuer kostet ein Drittel weniger"
+  ],
+  "klee": [
+   "Vierblättriges Kleeblatt",
+   "Gegner lassen mehr Gold fallen"
+  ]
+ }
+}

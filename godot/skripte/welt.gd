@@ -1,0 +1,159 @@
+extends Node
+# Landschaftsdaten: Höhe, Masken, Hindernisse, Wegsuche
+const N := 1025
+const CELL := 1.5
+const HALF := 768.0
+var hoehe: PackedFloat32Array
+var maske: PackedByteArray
+var normal: PackedByteArray
+var info: Dictionary
+var gitter := {}            # Rasterzelle -> Hindernisse
+var kerker = null           # aktiver Dungeon mit eigener Höhe und Wänden
+var flut := 0.0
+var netze := {}
+
+func _init() -> void:
+	hoehe = _lies("hoehe.bin").to_float32_array()
+	maske = _lies("maske.bin")
+	normal = _lies("normal.bin")
+	info = JSON.parse_string(_lies("welt.json").get_string_from_utf8())
+	for k in info.koll: hindernis(k)
+	var st := _lies("stamm.bin").to_float32_array()
+	for i in range(0, st.size(), 3): hindernis([st[i], st[i + 1], st[i + 2], 0.0, 0.0, 12.0])
+
+func _lies(n: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes("res://assets/welt/" + n)
+
+func hindernis(k: Array) -> void:
+	# [x, z, halbe Breite, halbe Tiefe (0 = Kreis), Drehung, Höhe]
+	var r: float = k[2] if k[3] == 0 else Vector2(k[2], k[3]).length()
+	for a in range(int(floor((k[0] - r) / 8.0)), int(floor((k[0] + r) / 8.0)) + 1):
+		for b in range(int(floor((k[1] - r) / 8.0)), int(floor((k[1] + r) / 8.0)) + 1):
+			var q := Vector2i(a, b)
+			if not gitter.has(q): gitter[q] = []
+			gitter[q].append(k)
+
+func H(x: float, z: float) -> float:
+	if kerker: return kerker.boden(x, z)
+	return HL(x, z)
+
+func HL(x: float, z: float) -> float:
+	var a := clampf((x + HALF) / CELL, 0, N - 1.001)
+	var b := clampf((z + HALF) / CELL, 0, N - 1.001)
+	var i := int(a); var j := int(b); var u := a - i; var v := b - j; var k := j * N + i
+	return (hoehe[k] * (1 - u) + hoehe[k + 1] * u) * (1 - v) + (hoehe[k + N] * (1 - u) + hoehe[k + N + 1] * u) * v
+
+func _k(x: float, z: float) -> int:
+	return clampi(roundi((z + HALF) / CELL), 0, N - 1) * N + clampi(roundi((x + HALF) / CELL), 0, N - 1)
+
+func mask(x: float, z: float, c: int) -> float:
+	return maske[_k(x, z) * 4 + c] / 255.0
+
+func steil(x: float, z: float) -> float:
+	if kerker: return 1.0
+	var k := _k(x, z) * 4
+	var a := normal[k] / 127.5 - 1.0; var b := normal[k + 1] / 127.5 - 1.0
+	return sqrt(maxf(0.0, 1.0 - a * a - b * b))
+
+func nrm(x: float, z: float) -> Vector3:
+	if kerker: return Vector3.UP
+	var e := 0.8
+	return Vector3(HL(x - e, z) - HL(x + e, z), 2 * e, HL(x, z - e) - HL(x, z + e)).normalized()
+
+func wasser(_x: float, _z: float) -> float:
+	return -999.0 if kerker else flut * smoothstep(-380.0, -560.0, _z) * smoothstep(60.0, 150.0, _x)
+
+func zone(x: float, z: float) -> int:
+	return (0 if z > 0 else 2) + (1 if x > 0 else 0)
+
+func gewichte(x: float, z: float) -> Array:
+	var a := smoothstep(-60, 60, x); var b := smoothstep(-60, 60, z)
+	return [(1 - a) * b, a * b, (1 - a) * (1 - b), a * (1 - b)]
+
+# Aus Hindernissen herausschieben. Gibt true bei Berührung.
+func schieb(p: Vector3, r: float) -> Vector3:
+	if kerker: return kerker.schieb(p, r)
+	var l = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
+	if l == null: return p
+	for k in l:
+		var dx: float = p.x - k[0]; var dz: float = p.z - k[1]
+		if k[3] == 0:
+			var m: float = k[2] + r; var d := dx * dx + dz * dz
+			if d < m * m and d > 1e-6:
+				var q := m / sqrt(d); p.x = k[0] + dx * q; p.z = k[1] + dz * q
+		else:
+			var c := cos(k[4]); var s := sin(k[4])
+			var u := dx * c - dz * s; var v := dx * s + dz * c
+			var a: float = k[2] + r; var b: float = k[3] + r
+			if absf(u) < a and absf(v) < b:
+				if a - absf(u) < b - absf(v): u = a * (1.0 if u > 0 else -1.0)
+				else: v = b * (1.0 if v > 0 else -1.0)
+				p.x = k[0] + u * c + v * s; p.z = k[1] - u * s + v * c
+	return p
+
+func frei(x: float, z: float, r := 0.5) -> bool:
+	var p := Vector3(x, 0, z); return schieb(p, r).distance_squared_to(p) < 1e-5 and (kerker != null or HL(x, z) > 0.3)
+
+# Schritt mit Rutschen an Hindernissen und steilen Hängen
+func geh(p: Vector3, d: Vector3, r: float, tief := -1.1) -> Vector3:
+	var q := p + d
+	if not kerker:
+		q.x = clampf(q.x, -755, 755); q.z = clampf(q.z, -755, 755)
+		var y := HL(p.x, p.z)
+		if _wand(q, y, tief):
+			var a := Vector3(q.x, 0, p.z); var b := Vector3(p.x, 0, q.z)
+			if not _wand(a, y, tief): q = a
+			elif not _wand(b, y, tief): q = b
+			else: q = p
+	q = schieb(schieb(q, r), r); q.y = H(q.x, q.z); return q
+func _wand(q: Vector3, y: float, tief: float) -> bool:
+	var h := HL(q.x, q.z)
+	return (steil(q.x, q.z) < 0.70 and h > y + 0.005) or (h < tief and h < y)
+
+# Sichtlinie der Kamera: wie weit reicht der Strahl?
+func strahl(o: Vector3, d: Vector3, l: float) -> float:
+	var t := 0.4
+	while t < l:
+		var p := o + d * t
+		if p.y < H(p.x, p.z) + 0.25: return maxf(0.6, t - 0.3)
+		if kerker:
+			if kerker.wand(p): return maxf(0.6, t - 0.3)
+		else:
+			var g = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
+			if g != null:
+				for k in g:
+					if k[3] == 0 or p.y > HL(k[0], k[1]) + k[5] * 0.85: continue
+					var dx: float = p.x - k[0]; var dz: float = p.z - k[1]; var c := cos(k[4]); var s := sin(k[4])
+					if absf(dx * c - dz * s) < k[2] + 0.15 and absf(dx * s + dz * c) < k[3] + 0.15: return maxf(0.6, t - 0.35)
+		t += 0.35
+	return l
+
+# Wegsuche im Umkreis der Dörfer
+func weg(a: Vector3, b: Vector3) -> PackedVector2Array:
+	if kerker: return PackedVector2Array([Vector2(b.x, b.z)])
+	for z in info.zonen + [{"id": "H", "v": [0, 0], "r": 40}]:
+		var c := Vector2(z.v[0], z.v[1]); var R := 104.0
+		if absf(a.x - c.x) < R and absf(a.z - c.y) < R and absf(b.x - c.x) < R and absf(b.z - c.y) < R:
+			if not netze.has(z.id):
+				var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, 140, 140); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2(105, 105); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
+				for j in 140: for i in 140:
+					var p := g.get_point_position(Vector2i(i, j))
+					if not frei(p.x, p.y, 0.35) or steil(p.x, p.y) < 0.75: g.set_point_solid(Vector2i(i, j))
+					elif mask(p.x, p.y, 0) < 0.3: g.set_point_weight_scale(Vector2i(i, j), 1.7)
+				netze[z.id] = g
+			var n: AStarGrid2D = netze[z.id]
+			var f := func(v: Vector3) -> Vector2i:
+				var q := Vector2i(((Vector2(v.x, v.z) - n.offset) / 1.5).round())
+				for r in 6: for j in range(-r, r + 1): for i in range(-r, r + 1):
+					var e := q + Vector2i(i, j)
+					if n.is_in_boundsv(e) and not n.is_point_solid(e): return e
+				return q.clampi(0, 139)
+			var w := n.get_point_path(f.call(a), f.call(b), true); w.append(Vector2(b.x, b.z)); return w
+	return PackedVector2Array([Vector2(b.x, b.z)])
+
+func ort(id: String) -> Dictionary:
+	for p in info.poi: if p.id == id: return p
+	return {}
+func dorf(id: String) -> Dictionary:
+	for p in info.zonen: if p.id == id: return p
+	return {}

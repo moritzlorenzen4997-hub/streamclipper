@@ -1,0 +1,162 @@
+class_name Kerker extends Node3D
+# Dungeon: Räume auf einem Raster, Schlüssel, Fallen, Geheimraum, Endgegner
+const Y := -300.0
+const C := 3.0
+const N := 46
+const THEMA := {
+	"hoehle": {"n": "Räuberhöhle", "wand": "fels", "boden": "erde", "rau": 0.42, "licht": Color(0.62, 0.57, 0.52), "g": ["gauner", "gauner", "brand"], "boss": "hagen", "deko": ["crate_a", "barrel_a", "sack_1", "crate_pile"], "text": "Über dem Eingang hat jemand »Privat« in den Fels geritzt. Darunter, kleiner: »Bitte«."},
+	"grab": {"n": "Wurzelgrab", "wand": "matsch", "boden": "wald", "rau": 0.38, "licht": Color(0.50, 0.58, 0.48), "g": ["ranke", "skelett", "ranke"], "boss": "wurzel", "deko": ["vase", "column_doric_fallen", "amphorae", "stone_pile"], "text": "Es riecht nach Erde und Honig. Die Wurzeln weichen ein wenig zurück, als wollten sie dich hereinbitten."},
+	"krypta": {"n": "Krypta von Grauenfurt", "wand": "pflaster", "boden": "pflaster", "rau": 0.0, "licht": Color(0.48, 0.53, 0.64), "g": ["skelett"], "boss": "graf", "deko": ["skeleton", "skeleton_propped", "vase", "column_doric_fallen_b"], "text": "Zwölf Namen stehen an der Wand. Elf sind durchgestrichen."},
+	"mine": {"n": "Aufgegebene Mine", "wand": "dunkel", "boden": "asche", "rau": 0.4, "licht": Color(0.62, 0.53, 0.48), "g": ["golem", "brand", "skelett"], "boss": "alter", "deko": ["stone_pile", "wood_pile", "handcart_1_broken", "plank_pile_big_01"], "text": "»Wir haben zu tief gegraben«, steht am Balken. Und darunter: »Aber die Pausen waren gut.«"}
+}
+var h: Haupt
+var id: String
+var th: Dictionary
+var licht: Color
+var fackeln := []
+var offen := PackedByteArray()
+var start: Vector3
+var raeume := []
+var fallen := []
+var tor := []
+var tor_n: Array[Node3D] = []
+var riss := Vector2i(-1, -1)
+var riss_n: MeshInstance3D
+var rausch := FastNoiseLite.new()
+var schluessel := false
+var boss_da = null
+
+func _init(haupt: Haupt, k: String) -> void:
+	h = haupt; id = k; th = THEMA[k]; licht = th.licht; offen.resize(N * N); rausch.frequency = 0.23; _bau()
+
+func _o(i: int, j: int) -> bool: return i >= 0 and j >= 0 and i < N and j < N and offen[j * N + i] == 1
+func _auf(i: int, j: int, w: int, t: int) -> void:
+	for b in range(j, j + t): for a in range(i, i + w): offen[b * N + a] = 1
+func welt(i: float, j: float) -> Vector3: return Vector3((i + 0.5) * C, Y, (j + 0.5) * C)
+func boden(_x: float, _z: float) -> float: return Y
+func wand(p: Vector3) -> bool: return p.y > Y + 4.0 or not _o(int(floor(p.x / C)), int(floor(p.z / C)))
+func schieb(p: Vector3, r: float) -> Vector3:
+	r += 0.12
+	var i := int(floor(p.x / C)); var j := int(floor(p.z / C))
+	for b in range(j - 1, j + 2):
+		for a in range(i - 1, i + 2):
+			if _o(a, b): continue
+			var qx := clampf(p.x, a * C, (a + 1) * C); var qz := clampf(p.z, b * C, (b + 1) * C); var d := Vector2(p.x - qx, p.z - qz); var l := d.length()
+			if l > 0.0001 and l < r: p.x = qx + d.x / l * r; p.z = qz + d.y / l * r
+	return p
+
+func _bau() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = hash(id) + 5; var belegt := {}; var pos := Vector2i(0, r.randi_range(1, 2)); var pfad := [pos]; belegt[pos] = true
+	while pfad.size() < 7:
+		var o := []
+		for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0)]: var q: Vector2i = pos + d; if q.x >= 0 and q.y >= 0 and q.x < 4 and q.y < 4 and not belegt.has(q): o.append(q)
+		if o.is_empty(): belegt = {}; pos = Vector2i(0, r.randi_range(1, 2)); pfad = [pos]; belegt[pos] = true; continue
+		pos = o[r.randi() % o.size()]; belegt[pos] = true; pfad.append(pos)
+	var kanten := []
+	for i in range(1, pfad.size()): kanten.append([pfad[i - 1], pfad[i]])
+	var seite := []
+	for q in pfad.slice(1, 6):
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var s: Vector2i = q + d
+			if seite.size() < 3 and s.x >= 0 and s.y >= 0 and s.x < 4 and s.y < 4 and not belegt.has(s): belegt[s] = true; seite.append(s); kanten.append([q, s])
+	var kasten := {}
+	for q in pfad + seite:
+		var gross: bool = q == pfad[6]; var w := 9 if gross else r.randi_range(5, 7); var t := 9 if gross else r.randi_range(5, 7); var a: int = 1 + q.x * 11 + (10 - w) / 2; var b: int = 1 + q.y * 11 + (10 - t) / 2; _auf(a, b, w, t); kasten[q] = [a, b, w, t]
+	var tuer := []
+	for k in kanten:
+		var a: Vector2i = k[0]; var b: Vector2i = k[1]; var ca := Vector2i(1 + a.x * 11 + 4, 1 + a.y * 11 + 4); var cb := Vector2i(1 + b.x * 11 + 4, 1 + b.y * 11 + 4); var lo := ca.min(cb); var hi := ca.max(cb)
+		var vor := offen.duplicate(); _auf(lo.x, lo.y, hi.x - lo.x + 2, hi.y - lo.y + 2); var neu := []
+		for j in range(lo.y, hi.y + 2): for i in range(lo.x, hi.x + 2): if vor[j * N + i] == 0: neu.append(Vector2i(i, j))
+		if k == kanten[5]: tuer = neu
+		elif k[1] in seite and k[1] == seite[-1] and seite.size() > 1:
+			riss = neu[0]
+			for q in neu: offen[q.y * N + q.x] = 0
+			var e := neu.duplicate(); riss_n = null; set_meta("rissw", e)
+		else: for q in neu: if r.randf() < 0.2: fallen.append({"c": q, "t": r.randf() * 3.0})
+	_netz()
+	# Tor zum Endgegner: erste Reihe des Gangs
+	var k5: Array = kanten[5]; var dx: bool = k5[0].x != k5[1].x; var mitte: Vector2i = tuer[tuer.size() / 2]
+	for q in tuer: if (q.x == mitte.x if dx else q.y == mitte.y): tor.append(q)
+	for q in tor:
+		offen[q.y * N + q.x] = 0; var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.35, 4.2, C) if dx else Vector3(C, 4.2, 0.35); b.material = _mat("holz"); m.mesh = b; m.position = welt(q.x, q.y) + Vector3(0, 2.1, 0); add_child(m); tor_n.append(m)
+		for i in 3: var g := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = b.size * Vector3(1.25, 0.06, 1.0) if dx else b.size * Vector3(1.0, 0.06, 1.25); var em := StandardMaterial3D.new(); em.albedo_color = Color(0.16, 0.15, 0.15); em.metallic = 0.7; em.roughness = 0.5; bb.material = em; g.mesh = bb; g.position.y = -1.4 + i * 1.4; m.add_child(g)
+	if riss.x >= 0:
+		var ew: Array = get_meta("rissw")
+		for q in ew:
+			var nb := 0
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if _o(q.x + d.x, q.y + d.y): nb += 1
+			if nb > 0:
+				var l: Node3D = h.u.leuchtpunkt(Color(0.5, 0.7, 1.0, 0.25), 1.6); l.position = welt(q.x, q.y) + Vector3(0, 1.4, 0); add_child(l); l.add_to_group("riss")
+	var e0: Array = kasten[pfad[0]]; start = welt(e0[0] + e0[2] * 0.5 - 0.5, e0[1] + e0[3] * 0.5 - 0.5)
+	h.ding({"p": start + Vector3(0, 0, 0), "art": "ausgang", "txt": "Zurück ans Tageslicht", "k": 1, "r": 2.2}); var al: Node3D = h.u.leuchtpunkt(Color(0.7, 0.85, 1.0, 0.8), 5.0); al.position = start + Vector3(0, 2.4, 0); add_child(al)
+	start += Vector3(1.6, 0, 0)
+	var schon: bool = id in S.d.kerker
+	for q in pfad + seite:
+		var k: Array = kasten[q]; raeume.append(k); var m := welt(k[0] + k[2] * 0.5 - 0.5, k[1] + k[3] * 0.5 - 0.5)
+		for s in [[0, 0], [1, 1]]: fackeln.append(Vector3((k[0] + (0.12 if s[0] == 0 else k[2] - 0.12)) * C, Y + 2.3, (k[1] + (0.12 if s[1] == 0 else k[3] - 0.12)) * C))
+		for i in 3: var w: Mesh = h.u.modell("dinge/" + th.deko[r.randi() % th.deko.size()]); var mi := MeshInstance3D.new(); mi.mesh = w; mi.rotation.y = r.randf() * TAU; mi.position = Vector3((k[0] + (0.35 if r.randf() < 0.5 else k[2] - 0.35)) * C, Y, (k[1] + 0.6 + r.randf() * (k[3] - 1.2)) * C); add_child(mi)
+		if q == pfad[6]:
+			if not schon: boss_da = h.setze(th.boss, m, true)
+			h.ding({"p": m + Vector3(0, 0, -9), "art": "truhe", "id": id + "_boss", "txt": "Große Truhe öffnen", "gross": 1, "k": 1})
+		elif q != pfad[0]:
+			for i in (r.randi_range(1, 3) if q in pfad else 1): h.setze(th.g[r.randi() % th.g.size()], m + Vector3(r.randf_range(-4, 4), 0, r.randf_range(-4, 4)), true)
+			if q in seite: h.ding({"p": m, "art": "truhe", "id": id + str(q), "txt": "Truhe öffnen", "key": 1 if q == seite[0] else 0, "geheim": 1 if riss.x >= 0 and q == seite[-1] else 0, "k": 1})
+	if seite.is_empty(): schluessel = true
+	if (id + str(seite[0])) in S.d.truhen: schluessel = true
+	for f in fackeln: var s: Node3D = h.u.leuchtpunkt(Color(1, 0.55, 0.2, 0.9), 0.9); s.position = f; add_child(s)
+	for f in fallen:
+		var m := MeshInstance3D.new(); var st := SurfaceTool.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.09; c.height = 1.1; c.radial_segments = 5; c.rings = 0
+		for a in 5: for b in 5: st.append_from(c, 0, Transform3D(Basis(), Vector3(-1.1 + a * 0.55, 0, -1.1 + b * 0.55)))
+		m.mesh = st.commit(); var em := StandardMaterial3D.new(); em.albedo_color = Color(0.35, 0.33, 0.32); em.metallic = 0.6; em.roughness = 0.45; m.material_override = em; m.position = welt(f.c.x, f.c.y) + Vector3(0, -0.62, 0); add_child(m); f["n"] = m; f["hit"] = false
+
+func _mat(t: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if t == "holz": m.albedo_color = Color(0.20, 0.13, 0.08); m.roughness = 0.9; return m
+	m.albedo_texture = load("res://assets/boden/" + t + ".webp"); m.normal_enabled = true; m.normal_texture = load("res://assets/boden/" + t + "_n.webp"); m.roughness = 0.88; m.albedo_color = Color(1, 0.97, 0.94); m.uv1_scale = Vector3(0.28, 0.28, 0.28); return m
+func _v(p: Vector3) -> Vector3:
+	var r: float = th.rau; if r == 0.0: return p
+	var hoch := clampf((p.y - Y) / 1.0, 0.0, 1.0); return p + Vector3(rausch.get_noise_3dv(p), rausch.get_noise_3d(p.z, p.x + 40, p.y) * 0.8, rausch.get_noise_3d(p.y + 90, p.z, p.x)) * r * 2.0 * hoch
+func _netz() -> void:
+	var g := SurfaceTool.new(); var w := SurfaceTool.new(); g.begin(Mesh.PRIMITIVE_TRIANGLES); w.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var qd := func(s: SurfaceTool, o: Vector3, a: Vector3, b: Vector3, n: int, m: int, art: int) -> void:
+		for i in n: for j in m:
+			var q := [o + a * i / n + b * j / m, o + a * (i + 1) / n + b * j / m, o + a * (i + 1) / n + b * (j + 1) / m, o + a * i / n + b * (j + 1) / m]
+			for k in [0, 1, 2, 0, 2, 3]: var p: Vector3 = q[k]; s.set_uv(Vector2(p.x, p.z) if art == 0 else Vector2(p.x + p.z, p.y)); s.add_vertex(_v(p))
+	var zu := {}; if riss.x >= 0: for q in get_meta("rissw"): zu[q] = true
+	var H := 4.2
+	for j in N: for i in N:
+		var ri: bool = zu.has(Vector2i(i, j))
+		if not _o(i, j) and not ri: continue
+		var o := Vector3(i * C, Y, j * C); qd.call(g, o, Vector3(C, 0, 0), Vector3(0, 0, C), 1, 1, 0); qd.call(w, o + Vector3(0, H, 0), Vector3(0, 0, C), Vector3(C, 0, 0), 2, 2, 0)
+		for d in [[1, 0, Vector3(C, 0, 0), Vector3(0, 0, C)], [-1, 0, Vector3(0, 0, C), Vector3(0, 0, -C)], [0, 1, Vector3(C, 0, C), Vector3(-C, 0, 0)], [0, -1, Vector3.ZERO, Vector3(C, 0, 0)]]:
+			var ni: int = i + d[0]; var nj: int = j + d[1]
+			if not _o(ni, nj) and not zu.has(Vector2i(ni, nj)): qd.call(w, o + d[2], d[3], Vector3(0, H, 0), 2, 3, 1)
+			elif zu.has(Vector2i(ni, nj)) and not ri:
+				var rs := SurfaceTool.new(); rs.begin(Mesh.PRIMITIVE_TRIANGLES); qd.call(rs, o + d[2], d[3], Vector3(0, H, 0), 2, 3, 1); rs.generate_normals(); rs.generate_tangents(); var rm := MeshInstance3D.new(); rm.mesh = rs.commit(); var mt := _mat(th.wand); mt.albedo_color = Color(0.62, 0.66, 0.78); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; rm.material_override = mt; add_child(rm); rm.add_to_group("riss")
+	for q in [[g, th.boden], [w, th.wand]]:
+		q[0].index(); q[0].generate_normals(); q[0].generate_tangents(); var m := MeshInstance3D.new(); m.mesh = q[0].commit(); var mt := _mat(q[1]); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; add_child(m)
+
+func hieb(p: Vector3) -> void:
+	if riss.x < 0: return
+	for q in get_meta("rissw"):
+		if p.distance_to(welt(q.x, q.y)) < 3.6:
+			for e in get_meta("rissw"): offen[e.y * N + e.x] = 1
+			riss = Vector2i(-1, -1); for n in get_tree().get_nodes_in_group("riss"): n.queue_free()
+			Ton.spiel("boom"); h.fx("staub", p); h.held.wackel = 0.8; S.sag("Ein verborgener Raum!", "gross"); return
+func oeffne() -> bool:
+	if not schluessel: return false
+	for q in tor: offen[q.y * N + q.x] = 1
+	for n in tor_n: n.queue_free()
+	tor = []; tor_n = []; Ton.spiel("tuer"); return true
+func schritt(dt: float) -> void:
+	var p: Vector3 = h.held.position
+	for q in tor:
+		if p.distance_to(welt(q.x, q.y)) < 3.2:
+			if oeffne(): S.sag("Der Schlüssel passt. Das Tor geht auf.")
+			elif not has_meta("sag"): set_meta("sag", 1); S.sag("Verschlossen. Irgendwo hier liegt ein Schlüssel.")
+			return
+	for f in fallen:
+		f.t = fmod(f.t + dt, 3.4); var a: float = smoothstep(1.9, 2.0, f.t) - smoothstep(2.9, 3.3, f.t); var klein := 0.10 if f.t > 1.3 and f.t < 1.9 else 0.0; f.n.position.y = Y - 0.62 + a * 1.1 + klein
+		if a > 0.7:
+			if not f.hit and p.distance_to(welt(f.c.x, f.c.y)) < 1.5: f.hit = true; h.held.schaden(14.0, p); Ton.spiel("klirr")
+		else: f.hit = false

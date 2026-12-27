@@ -1,0 +1,165 @@
+class_name Wesen extends Node3D
+# Gegner und Tiere
+const ART := {
+	"gauner": {"n": "Gauner", "m": ["menschen/m_gauner1", "menschen/m_gauner2", "menschen/m_gauner3", "menschen/m_gauner4"], "hp": 48, "d": 9, "v": 4.0, "r": 2.1, "au": 0.95, "xp": 15, "mensch": 1, "waffe": ["w_schwert", "w_axt", "w_keule", "w_dolch"], "schild": 0.4, "beute": {"leder": 0.3, "eisen": 0.35, "kohle": 0.2}},
+	"brand": {"n": "Brandwerfer", "m": ["menschen/m_gauner4", "menschen/m_gauner3"], "hp": 38, "d": 11, "v": 3.4, "r": 2.0, "au": 0.95, "xp": 17, "mensch": 1, "waffe": ["w_stab"], "wurf": 1, "beute": {"kohle": 0.7, "glut": 0.12}},
+	"skelett": {"n": "Skelett", "m": ["alt/skelett", "alt/skelett2", "alt/skelett3"], "hp": 42, "d": 10, "v": 3.0, "r": 2.2, "au": 0.9, "xp": 15, "fluch": 0.3, "beute": {"essenz": 0.3, "eisen": 0.25}},
+	"ranke": {"n": "Rankenmonster", "m": ["alt/ranke"], "hp": 55, "d": 11, "v": 0.0, "r": 3.2, "au": 1.0, "xp": 16, "wurf": 1, "h": 1.6, "gr": 1.25, "beute": {"ranke": 0.9, "blume": 0.4}},
+	"wolf": {"n": "Wolf", "m": ["tiere/wolf"], "hp": 36, "d": 8, "v": 5.6, "r": 1.9, "au": 0.75, "xp": 13, "h": 1.0, "beute": {"leder": 0.7, "fleisch": 0.5}},
+	"eber": {"n": "Wildschwein", "m": ["tiere/eber"], "hp": 46, "d": 10, "v": 5.0, "r": 1.8, "au": 0.8, "xp": 12, "h": 1.0, "friedlich": 1, "beute": {"leder": 0.5, "fleisch": 1.0}},
+	"baer": {"n": "Bär", "m": ["tiere/baer"], "hp": 130, "d": 18, "v": 5.0, "r": 2.5, "au": 1.1, "xp": 40, "h": 1.5, "rad": 0.7, "beute": {"leder": 1.0, "fleisch": 1.0}},
+	"golem": {"n": "Glutgolem", "m": ["alt/golem"], "hp": 100, "d": 18, "v": 2.4, "r": 2.8, "au": 1.3, "xp": 30, "gr": 1.35, "h": 2.6, "rad": 0.8, "stampf": 1, "beute": {"glut": 0.55, "eisen": 0.8, "kohle": 0.6}},
+	"graumaul": {"n": "Graumaul", "m": ["tiere/wolf"], "hp": 260, "d": 15, "v": 5.8, "r": 2.6, "au": 0.8, "xp": 90, "gr": 1.8, "h": 1.8, "rad": 0.8, "boss": 1, "beute": {"leder": 1.0}},
+	"einauge": {"n": "Einauge Rolf", "m": ["menschen/m_einauge"], "hp": 240, "d": 15, "v": 4.0, "r": 2.7, "au": 0.95, "xp": 90, "gr": 1.2, "h": 2.2, "mensch": 1, "waffe": ["w_doppelaxt"], "boss": 1, "beute": {"silber": 1.0}},
+	"rankenmutter": {"n": "Die Rankenmutter", "m": ["alt/rankenmutter"], "hp": 360, "d": 17, "v": 0.0, "r": 7.4, "au": 1.15, "xp": 120, "gr": 3.0, "h": 4.2, "rad": 2.0, "wurf": 3, "boss": 1, "beute": {"ranke": 1.0, "silber": 1.0}},
+	"gloeckner": {"n": "Matthis, der Glöckner", "m": ["alt/gloeckner"], "hp": 330, "d": 18, "v": 3.0, "r": 3.4, "au": 1.15, "xp": 120, "gr": 1.55, "h": 3.0, "rad": 0.7, "fluch": 0.35, "glocke": 1, "boss": 1, "beute": {"essenz": 1.0, "silber": 1.0}},
+	"koloss": {"n": "Der Glutkoloss", "m": ["alt/golem"], "hp": 460, "d": 24, "v": 2.6, "r": 4.6, "au": 1.5, "xp": 170, "gr": 2.7, "h": 5.0, "rad": 1.6, "stampf": 1, "boss": 1, "beute": {"glut": 1.0, "silber": 1.0}},
+	"alter": {"n": "Der Alte unter dem Berg", "m": ["alt/skelett3"], "hp": 520, "d": 22, "v": 3.4, "r": 3.4, "au": 1.0, "xp": 200, "gr": 1.7, "h": 3.2, "rad": 0.7, "fluch": 0.4, "glocke": 1, "boss": 1, "beute": {"silber": 1.0, "essenz": 1.0}},
+	"hagen": {"n": "Der Blutige Hagen", "m": ["menschen/m_gauner3"], "hp": 230, "d": 15, "v": 4.2, "r": 2.7, "au": 0.9, "xp": 80, "gr": 1.18, "h": 2.2, "mensch": 1, "waffe": ["w_zweihandaxt"], "boss": 1, "beute": {"silber": 1.0, "eisen": 1.0}},
+	"wurzel": {"n": "Die Wurzelbrut", "m": ["alt/rankenmutter"], "hp": 260, "d": 15, "v": 0.0, "r": 5.6, "au": 1.1, "xp": 90, "gr": 2.0, "h": 3.0, "rad": 1.4, "wurf": 3, "boss": 1, "beute": {"ranke": 1.0, "silber": 1.0}},
+	"graf": {"n": "Graf Ohnegrab", "m": ["alt/skelett2"], "hp": 270, "d": 17, "v": 3.4, "r": 3.0, "au": 0.95, "xp": 95, "gr": 1.5, "h": 2.8, "rad": 0.6, "fluch": 0.35, "glocke": 1, "boss": 1, "beute": {"essenz": 1.0, "silber": 1.0}},
+	"jaeger": {"n": "Kopfgeldjäger", "m": ["menschen/m_hauptmann", "menschen/m_gauner1"], "hp": 95, "d": 14, "v": 4.4, "r": 2.3, "au": 0.85, "xp": 35, "mensch": 1, "waffe": ["w_langschwert", "w_breitschwert"], "schild": 0.5, "beute": {"eisen": 1.0, "trank": 0.5}},
+	"reh": {"n": "Reh", "m": ["tiere/reh"], "hp": 22, "v": 6.6, "tier": 1, "scheu": 14.0, "h": 1.2, "beute": {"leder": 0.8, "fleisch": 1.0}},
+	"hase": {"n": "Hase", "m": ["tiere/hase"], "hp": 6, "v": 6.0, "tier": 1, "scheu": 8.0, "h": 0.4, "beute": {"fleisch": 1.0}},
+	"fuchs": {"n": "Fuchs", "m": ["tiere/fuchs"], "hp": 14, "v": 5.6, "tier": 1, "scheu": 10.0, "h": 0.6, "beute": {"leder": 1.0}},
+	"kuh": {"n": "Kuh", "m": ["tiere/kuh"], "hp": 50, "v": 3.0, "tier": 1, "zahm": 1, "h": 1.5, "beute": {"fleisch": 1.0, "leder": 1.0}, "laut": "moo"},
+	"schaf": {"n": "Schaf", "m": ["tiere/schaf"], "hp": 24, "v": 3.4, "tier": 1, "zahm": 1, "h": 1.0, "beute": {"fleisch": 1.0}, "laut": "baa"},
+	"ziege": {"n": "Ziege", "m": ["tiere/ziege"], "hp": 24, "v": 3.4, "tier": 1, "zahm": 1, "h": 1.0, "beute": {"fleisch": 1.0}, "laut": "baa"},
+	"schwein": {"n": "Schwein", "m": ["tiere/schwein"], "hp": 28, "v": 3.4, "tier": 1, "zahm": 1, "h": 0.9, "beute": {"fleisch": 1.0}},
+	"pferd": {"n": "Pferd", "m": ["tiere/pferd"], "hp": 70, "v": 7.0, "tier": 1, "zahm": 1, "h": 1.8, "beute": {"leder": 1.0}},
+	"huhn": {"n": "Huhn", "m": ["tiere/huhn"], "hp": 5, "v": 3.0, "tier": 1, "zahm": 1, "h": 0.4, "beute": {"fleisch": 0.6}, "laut": "chicken"}
+}
+var art: String
+var a: Dictionary
+var fig: Figur
+var hp := 1.0
+var mhp := 1.0
+var st := "ruhe"
+var t := 0.0
+var yaw := 0.0
+var tempo := 0.0
+var heim: Vector3
+var ziel: Vector3
+var cd := 1.0
+var stoss := Vector3.ZERO
+var h: Haupt
+var tot := false
+var zorn := 0.0
+var platz = null            # Eintrag der Spawnliste
+var phase := 0
+var warn := 0.0
+var rad := 0.4
+var hoch := 1.8
+var blitzt := 0.0
+var brennt := 0.0
+var knie := false
+var opfer = null            # anderes Ziel als der Held
+
+func _init(haupt: Haupt, k: String, p: Vector3) -> void:
+	h = haupt; art = k; a = ART[k]; var gr: float = a.get("gr", 1.0); fig = Figur.neu(a.m[randi() % a.m.size()], gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
+	mhp = float(a.hp) * (1.0 + 0.07 * (int(S.d.stufe) - 1)); hp = mhp; cd = randf_range(0.8, 2.0)
+	if a.has("waffe"): fig.gib(a.waffe[randi() % a.waffe.size()])
+	if randf() < a.get("schild", 0.0): fig.gib("schild_%d" % (randi() % 8), "shield")
+	for m in fig.netze:
+		if m.mesh:
+			for s in m.mesh.get_surface_count():
+				var q = m.mesh.surface_get_material(s)
+				if q is BaseMaterial3D and k in ["golem", "koloss", "skelett", "ranke", "rankenmutter", "gloeckner", "alter"]: q.vertex_color_use_as_albedo = true
+				if q is BaseMaterial3D and q.resource_name == "M_glut": q.emission_energy_multiplier = 2.4
+	fig.spiel(_steh())
+
+func _steh() -> String: return "kampf" if a.has("mensch") and st == "jagd" else "steh"
+func boss() -> bool: return a.has("boss")
+func lebt() -> bool: return not tot and not knie
+
+func treffer(n: float, von: Vector3, vom_held := true) -> void:
+	if tot or knie: return
+	if art == "koloss" and vom_held and (von - position).dot(Vector3(sin(yaw), 0, cos(yaw))) < 0: n *= 1.5
+	if vom_held and art in S.waffe().get("gut", []): n *= 1.35
+	hp -= n; blitzt = 0.09; fig.blitz(true); zorn = 12.0; Ton.bei("klirr" if art in ["skelett", "gloeckner", "alter", "golem", "koloss"] else "hit", position, 1.0); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(roundi(n)), Color(1, 0.92, 0.6) if vom_held else Color(0.7, 0.8, 1)); h.fx("funken" if art in ["skelett", "golem", "koloss", "gloeckner", "alter"] else "saft" if art in ["ranke", "rankenmutter"] else "blut", position + Vector3(0, hoch * 0.6, 0))
+	var r := (position - von); r.y = 0; r = r.normalized()
+	if not boss() and art != "golem": stoss = r * 5.5; if st != "angriff" or t < 0.3: st = "getroffen" if not a.has("tier") else "flucht"; t = 0.0; fig.in_zeit("treffer", 0.35)
+	if a.has("tier") or (a.has("friedlich") and st == "ruhe"): st = "flucht" if a.has("tier") else "jagd"; t = 0.0
+	if art == "einauge" and hp < mhp * 0.14: hp = 1.0; knie = true; fig.spiel("bet"); h.gnade(self); return
+	if hp <= 0.0: sterben(vom_held)
+	else: for q in h.wesen: if q != self and q.art == art and not q.a.has("tier") and q.st == "ruhe" and q.position.distance_to(position) < 16: q.st = "jagd"; q.zorn = 10
+
+func sterben(vom_held: bool) -> void:
+	tot = true; st = "tod"; t = 0.0; fig.spiel("tod2" if a.has("mensch") and randf() < 0.5 else "tod"); fig.blitz(false); h.wesen_tot(self, vom_held)
+
+func _geh(dt: float, nach: Vector3, v: float) -> float:
+	var r := nach - position; r.y = 0; var l := r.length(); if l < 0.05: return l
+	var w := atan2(r.x, r.z); var alt := position; yaw = lerp_angle(yaw, w, minf(1, dt * 7.0)); position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * minf(v * dt, l), rad)
+	if position.distance_to(alt) < v * dt * 0.3 and l > 1.0: yaw += (1.2 if int(heim.x) % 2 else -1.2) * dt * 9.0
+	tempo = v; return l
+
+func schritt(dt: float) -> void:
+	t += dt; cd -= dt; var p: Vector3 = h.held.position; var o = opfer if opfer != null and is_instance_valid(opfer) and opfer.lebt() else null; var zp: Vector3 = o.position if o else p; var d := position.distance_to(p); var dz := position.distance_to(zp)
+	if blitzt > 0.0: blitzt -= dt; if blitzt <= 0.0: fig.blitz(false)
+	if tot:
+		if t > 3.5: position.y -= dt * 0.35
+		fig.schritt(dt, d); return
+	if brennt > 0.0: brennt -= dt; hp -= dt * 9.0; if hp <= 0.0: sterben(true); return
+	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, rad); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9))
+	tempo = 0.0
+	if knie: fig.schritt(dt, d); return
+	if a.has("tier"): _tier(dt, d, p)
+	else: _feind(dt, d, dz, zp, o)
+	fig.rotation.y = yaw; if a.v > 0.0: position.y = W.H(position.x, position.z)
+	fig.schritt(dt, d)
+
+func _tier(dt: float, d: float, p: Vector3) -> void:
+	if st != "flucht" and a.has("scheu") and d < a.scheu * (0.5 if h.held.tempo < 2.5 else 1.0): st = "flucht"; t = 0.0
+	if st == "flucht":
+		var r := (position - p).normalized(); _geh(dt, position + r * 6.0, a.v); fig.spiel("lauf" if fig.hat("lauf") else "geh", 1.0 if fig.hat("lauf") else 2.2); if t > 4.0 and d > 14.0: st = "ruhe"; t = 0.0
+	elif st == "geh":
+		if _geh(dt, ziel, 1.0) < 0.5 or t > 9.0: st = "ruhe"; t = 0.0
+		fig.spiel("geh")
+	else:
+		if t > 0.1 and fig.akt not in ["steh", "steh2"]: fig.spiel("steh2" if fig.hat("steh2") and randf() < 0.6 else "steh")
+		if t > 3.0 and randf() < dt * 0.25: st = "geh"; t = 0.0; ziel = heim + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)); if a.has("laut") and randf() < 0.3 and d < 40: Ton.bei(a.laut, position, 0.6)
+
+func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
+	zorn = maxf(0.0, zorn - dt); var sicht := 17.0 if not boss() else 24.0; if a.has("friedlich"): sicht = 5.0
+	match st:
+		"ruhe":
+			if t > 4.0 and a.v > 0.0 and randf() < dt * 0.3: ziel = heim + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)); t = 0.0; st = "geh"
+			fig.spiel(_steh())
+			_wach(dz, sicht)
+		"geh":
+			fig.spiel("geh"); if _geh(dt, ziel, 1.4) < 0.6 or t > 8.0: st = "ruhe"; t = 0.0
+			_wach(dz, sicht)
+		"jagd":
+			if (dz > 34.0 and zorn <= 0.0) or position.distance_to(heim) > 60.0 or S.d.hp <= 0.0: st = "heim"; t = 0.0; opfer = null; return
+			var r: float = a.r + (0.0 if a.v > 0 else 0.0); var schau := atan2(zp.x - position.x, zp.z - position.z)
+			if a.has("wurf") and cd <= 0.0 and dz > (r + 0.6 if a.v == 0.0 else 5.0) and dz < 20.0: st = "wurf"; t = 0.0; phase = 0; yaw = schau; fig.in_zeit("magie" if fig.hat("magie") else "hieb2", 0.95); return
+			if dz < r and cd <= 0.0:
+				st = "angriff"; t = 0.0; phase = 0; yaw = schau; var n: String = "slam" if a.has("stampf") and randf() < 0.5 else ["hieb", "hieb2", "hieb3"][randi() % 3] if a.has("mensch") else "angriff" if fig.hat("angriff") else "hieb3" if fig.hat("hieb3") and randf() < 0.4 else "hieb"; fig.in_zeit(n, a.au); if boss() or art in ["golem", "baer"]: h.ring(position + Vector3(sin(yaw), 0, cos(yaw)) * a.r * 0.45, a.r * 0.75, a.au * 0.5)
+				if art in ["wolf", "graumaul", "baer"]: Ton.bei("growl", position, 0.6)
+				return
+			if a.v > 0.0 and dz > r * 0.75 and not (a.has("wurf") and dz < 9.0):
+				_geh(dt, zp, a.v * (1.0 if dz > 4 else 0.7)); fig.spiel("kampflauf" if a.has("mensch") else "lauf", 1.0)
+			else: yaw = lerp_angle(yaw, schau, minf(1, dt * 6)); fig.spiel(_steh())
+			if a.has("glocke") and cd <= -3.0 and randf() < dt * 0.5: Ton.bei("bell", position, 1.2); h.beschwoer(self); cd = 3.0
+		"angriff":
+			if phase == 0 and t > a.au * 0.5:
+				phase = 1; var v := Vector3(sin(yaw), 0, cos(yaw)); var r2 := zp - position; r2.y = 0
+				if a.has("stampf"): Ton.bei("boom", position, 0.7); h.fx("staub", position + v * a.r * 0.5); h.held.wackel = maxf(h.held.wackel, clampf(1.0 - d / 14.0, 0, 0.7))
+				if r2.length() < a.r + 0.5 and (r2.normalized().dot(v) > 0.35 or r2.length() < 1.0):
+					if o: o.treffer(a.d * 1.4, position, false)
+					else: h.held.schaden(a.d * (1.0 + 0.05 * (int(S.d.stufe) - 1)), position, "fluch" if randf() < a.get("fluch", 0.0) else "")
+			if t > a.au: st = "jagd"; t = 0.0; cd = randf_range(0.7, 1.7) * (0.75 if boss() else 1.0)
+		"wurf":
+			if phase == 0 and t > 0.5:
+				phase = 1; var n: int = int(a.wurf); Ton.bei("cast", position, 0.6)
+				for i in n: h.geschoss(position + Vector3(sin(yaw) * rad, hoch * 0.7, cos(yaw) * rad), yaw + (i - (n - 1) / 2.0) * 0.28, null, a.d * 0.9, false, "gift" if art in ["ranke", "rankenmutter"] else "feuer", zp)
+			if t > 1.0: st = "jagd"; t = 0.0; cd = randf_range(1.8, 3.2)
+		"getroffen":
+			if t > 0.36: st = "jagd"; t = 0.0
+		"heim":
+			fig.spiel("geh", 1.6); hp = minf(mhp, hp + dt * mhp * 0.1); if _geh(dt, heim, 2.4) < 1.5 or t > 25.0: st = "ruhe"; t = 0.0
+			if zorn > 0.0 or dz < 6.0: st = "jagd"
+
+func _wach(dz: float, sicht: float) -> void:
+	if S.d.hp > 0.0 and h.zustand == "spiel" and dz < sicht and not (h.gast and not boss()): st = "jagd"; t = 0.0; zorn = 5.0; cd = maxf(cd, 0.4); if art == "wolf" and randf() < 0.3: Ton.bei("howl", position, 0.7)
+	elif zorn > 0.0: st = "jagd"

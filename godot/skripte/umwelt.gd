@@ -1,0 +1,326 @@
+extends Node3D
+# Landschaft, Himmel, Licht, Wetter, Bewuchs und Gebäude
+const BODEN := ["gras", "wiese", "tot", "asche", "wald", "fels", "erde", "pflaster", "matsch", "dunkel"]
+var kam: Camera3D
+var stunde := 9.0
+var tempo := 24.0 / 1080.0     # ein Tag dauert 18 Minuten
+var sonne: DirectionalLight3D
+var umg: Environment
+var himmel: ShaderMaterial
+var kuppel: SubViewport
+var m_wolk: ShaderMaterial
+var _wt := 0.0
+var m_boden: ShaderMaterial
+var m_wasser: ShaderMaterial
+var boden: MeshInstance3D
+var wasser: MeshInstance3D
+var rausch: ImageTexture
+var bew: PackedByteArray
+var typen := {}
+var zellen := {}
+var netz := {}                 # Modellname -> Mesh
+var warte := []
+var letzte := Vector2i(999, 999)
+var lampen: Array[Vector3] = []
+var lichter: Array[OmniLight3D] = []
+var laub_mat := {}
+var regen := 0.0
+var blitz := 0.0
+var nebelplus := 0.0
+var qual := 1                  # 0 niedrig, 1 mittel, 2 hoch
+var ausgeblendet := false
+var regenp: GPUParticles3D
+var partikel := {}
+var objekte := []
+
+func modell(n: String) -> Mesh:
+	if not netz.has(n):
+		var s: Node = load("res://assets/" + n + ".gltf").instantiate(); var m: Mesh = null
+		for c in s.find_children("*", "MeshInstance3D", true, false): m = c.mesh; break
+		netz[n] = m; s.free()
+	return netz[n]
+
+func aufbau(q: int) -> void:
+	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _halme, _bewuchs, _gebaeude, _lampen, _wetter]:
+		var t := Time.get_ticks_msec(); f.call(); if OS.has_feature("editor"): print(f.get_method(), " ", Time.get_ticks_msec() - t)
+	setz_qual(q)
+
+func setz_qual(q: int) -> void:
+	qual = q; var v := get_viewport()
+	v.scaling_3d_scale = [0.62, 0.8, 1.0][q]; v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.shadow_enabled = q > 0; sonne.directional_shadow_max_distance = [0, 42, 80][q]
+	umg.glow_enabled = q > 0; _halme_qual(q)
+	m_wolk.set_shader_parameter("schritte", [14, 20, 28][q])
+	for t in typen.values(): t.mat_weit(float([0.62, 0.85, 1.15][q]))
+	for c in zellen.keys(): for n in zellen[c].values(): n.queue_free()
+	zellen.clear(); warte.clear(); letzte = Vector2i(999, 999)
+
+func _rausch() -> void:
+	# kachelbares Rauschen in drei Kanälen
+	var im := Image.create(256, 256, false, Image.FORMAT_RGB8); var ch := []
+	for i in 3:
+		var n := FastNoiseLite.new(); n.seed = 5 + i; n.frequency = [0.012, 0.016, 0.02][i]; n.fractal_octaves = [5, 4, 4][i]
+		ch.append(n.get_seamless_image(256, 256))
+	for y in 256: for x in 256: im.set_pixel(x, y, Color(ch[0].get_pixel(x, y).r, ch[1].get_pixel(x, y).r, ch[2].get_pixel(x, y).r))
+	im.generate_mipmaps(); rausch = ImageTexture.create_from_image(im)
+
+func _himmel() -> void:
+	himmel = ShaderMaterial.new(); himmel.shader = load("res://shader/himmel.gdshader"); 
+	kuppel = SubViewport.new(); kuppel.size = Vector2i(512, 512); kuppel.use_hdr_2d = true; kuppel.transparent_bg = true; kuppel.disable_3d = true; kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(kuppel)
+	m_wolk = ShaderMaterial.new(); m_wolk.shader = load("res://shader/wolken.gdshader"); m_wolk.set_shader_parameter("rausch", rausch); var cr := ColorRect.new(); cr.size = Vector2(512, 512); cr.material = m_wolk; kuppel.add_child(cr); himmel.set_shader_parameter("wolkbild", kuppel.get_texture())
+	var s := Sky.new(); s.sky_material = himmel; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	umg = Environment.new(); umg.background_mode = Environment.BG_SKY; umg.sky = s
+	umg.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; umg.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	umg.tonemap_mode = Environment.TONE_MAPPER_AGX; umg.tonemap_exposure = 1.25; umg.tonemap_white = 6.0
+	umg.fog_enabled = true; umg.fog_mode = Environment.FOG_MODE_EXPONENTIAL; umg.fog_sky_affect = 0.0; umg.fog_aerial_perspective = 0.0; umg.fog_sun_scatter = 0.25
+	umg.glow_enabled = true; umg.glow_intensity = 0.55; umg.glow_bloom = 0.02; umg.glow_hdr_threshold = 1.1; umg.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	umg.adjustment_enabled = true
+	var we := WorldEnvironment.new(); we.environment = umg; add_child(we)
+	sonne = DirectionalLight3D.new(); sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.directional_shadow_split_1 = 0.22; sonne.shadow_bias = 0.06; sonne.shadow_normal_bias = 1.6; sonne.shadow_blur = 1.2; sonne.shadow_opacity = 0.94; sonne.light_angular_distance = 0.0; add_child(sonne)
+
+func _gelaende() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
+	var idx := 0
+	for k in 6:
+		var c := 1.5 * pow(2, k); var h := 32
+		for j in range(-h, h + 1): for i in range(-h, h + 1):
+			if k > 0 and absi(i) < h / 2 and absi(j) < h / 2: continue
+			var o := Vector2.ZERO
+			if absi(i) == h and j % 2 != 0: o = Vector2(0, c)
+			elif absi(j) == h and i % 2 != 0: o = Vector2(c, 0)
+			st.set_uv2(o); st.add_vertex(Vector3(i * c, 0, j * c)); ecken[Vector3i(k, i, j)] = idx; idx += 1
+		for j in range(-h, h): for i in range(-h, h):
+			if k > 0 and i >= -h / 2 and i < h / 2 and j >= -h / 2 and j < h / 2: continue
+			var a: int = ecken[Vector3i(k, i, j)]; var b: int = ecken[Vector3i(k, i + 1, j)]; var d: int = ecken[Vector3i(k, i, j + 1)]; var e: int = ecken[Vector3i(k, i + 1, j + 1)]
+			if (i + j) & 1: for q in [a, b, d, b, e, d]: st.add_index(q)
+			else: for q in [a, b, e, a, e, d]: st.add_index(q)
+	m_boden = ShaderMaterial.new(); m_boden.shader = load("res://shader/boden.gdshader")
+	var fa: Array[Image] = []; var na: Array[Image] = []
+	for n in BODEN:
+		for q in 2:
+			var im: Image = load("res://assets/boden/" + n + ["", "_n"][q] + ".webp").get_image(); if im.is_compressed() and not RenderingServer.has_os_feature("etc2"): im.decompress()
+			if not im.is_compressed(): im.convert(Image.FORMAT_RGBA8 if q == 0 else Image.FORMAT_RGB8)
+			if not im.has_mipmaps(): im.generate_mipmaps()
+			[fa, na][q].append(im)
+	var tf := Texture2DArray.new(); tf.create_from_images(fa); var tn := Texture2DArray.new(); tn.create_from_images(na)
+	var ht := ImageTexture.create_from_image(Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, W.hoehe.to_byte_array()))
+	var mi := Image.create_from_data(1025, 1025, false, Image.FORMAT_RGBA8, W.maske); mi.generate_mipmaps(); var ni := Image.create_from_data(1025, 1025, false, Image.FORMAT_RGBA8, W.normal); ni.generate_mipmaps()
+	for p in [["farbe", tf], ["norm", tn], ["hoehe", ht], ["maske", ImageTexture.create_from_image(mi)], ["normalen", ImageTexture.create_from_image(ni)], ["rausch", rausch]]: m_boden.set_shader_parameter(p[0], p[1])
+	boden = MeshInstance3D.new(); boden.mesh = st.commit(); boden.material_override = m_boden; boden.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 300, 6000)); boden.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(boden)
+
+var halme: MultiMeshInstance3D
+var m_halme: ShaderMaterial
+func _halme() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 4
+	for i in 9:
+		var a := i * 2.399; var p := Vector3(cos(a), 0, sin(a)) * (0.05 + 0.22 * sqrt(i / 9.0)); var q := Vector3(cos(a * 1.7), 0, sin(a * 1.7)) * 0.022; var h := r.randf_range(0.22, 0.46); var n := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.03, 0.16); var m := p + n * 0.35 + Vector3(0, h * 0.6, 0)
+		if i > 4: for v in [[p - q, 0.0], [p + q, 0.0], [p + n * 0.6 + Vector3(0, h * 0.8, 0), 0.85]]: st.set_uv(Vector2(0, v[1])); st.add_vertex(v[0])
+		else: for v in [[p - q, 0.0], [p + q, 0.0], [m + q * 0.7, 0.6], [p - q, 0.0], [m + q * 0.7, 0.6], [m - q * 0.7, 0.6], [m - q * 0.7, 0.6], [m + q * 0.7, 0.6], [p + n + Vector3(0, h, 0), 1.0]]: st.set_uv(Vector2(0, v[1])); st.add_vertex(v[0])
+	m_halme = ShaderMaterial.new(); m_halme.shader = load("res://shader/halme.gdshader")
+	for k in ["hoehe", "maske", "normalen", "rausch"]: m_halme.set_shader_parameter(k, m_boden.get_shader_parameter(k))
+	halme = MultiMeshInstance3D.new(); halme.material_override = m_halme; halme.cast_shadow = 0; halme.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 300, 6000)); halme.multimesh = MultiMesh.new(); halme.multimesh.transform_format = MultiMesh.TRANSFORM_3D; halme.multimesh.mesh = st.commit(); add_child(halme)
+func _halme_qual(q: int) -> void:
+	var n: int = [38, 60, 92][q]; var ab: float = [0.66, 0.56, 0.48][q]; var mm := halme.multimesh; mm.instance_count = n * n; var r := RandomNumberGenerator.new(); r.seed = 7
+	for i in n * n: mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i % n + r.randf() * 0.9) * ab, 0, (i / n + r.randf() * 0.9) * ab)))
+	m_halme.set_shader_parameter("feld", n * ab)
+
+func _wasser() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 56
+	for j in n + 1: for i in n + 1:
+		var u := i * 2.0 / n - 1.0; var v := j * 2.0 / n - 1.0
+		st.add_vertex(Vector3(signf(u) * pow(absf(u), 2.4) * 2200, 0, signf(v) * pow(absf(v), 2.4) * 2200))
+	for j in n: for i in n:
+		var a := j * (n + 1) + i
+		for q in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: st.add_index(q)
+	m_wasser = ShaderMaterial.new(); m_wasser.shader = load("res://shader/wasser.gdshader"); m_wasser.set_shader_parameter("rausch", rausch); m_wasser.set_shader_parameter("hoehe", m_boden.get_shader_parameter("hoehe"))
+	wasser = MeshInstance3D.new(); wasser.mesh = st.commit(); wasser.material_override = m_wasser; wasser.custom_aabb = AABB(Vector3(-3000, -20, -3000), Vector3(6000, 60, 6000)); wasser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(wasser)
+
+const TON := {"gras": Color(0.50, 0.60, 0.38), "gras2": Color(0.5, 0.6, 0.4), "gras6": Color(0.62, 0.72, 0.52), "gras7": Color(0.50, 0.60, 0.38), "gras8": Color(0.62, 0.72, 0.52), "gras3": Color(0.6, 0.68, 0.45), "gras4": Color(0.40, 0.38, 0.31), "gras5": Color(0.42, 0.42, 0.36), "schilf": Color(0.6, 0.7, 0.5), "schilf2": Color(0.7, 0.75, 0.6)}
+class Typ:
+	var name: String; var mesh: Mesh; var off: int; var z := {}; var weit: float; var schatten: bool; var gras: bool; var mats: Array[ShaderMaterial] = []; var basis: float
+	func mat_weit(f: float) -> void:
+		weit = basis * f if gras else basis
+		for m in mats: m.set_shader_parameter("weit", weit)
+
+func laub(tex: Texture2D, blatt: bool, weit: float, wind := 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shader/laub.gdshader"); m.set_shader_parameter("bild", tex); m.set_shader_parameter("laub", 1.0 if blatt else 0.0); m.set_shader_parameter("weit", weit); m.set_shader_parameter("wind", wind); return m
+
+func _bewuchs() -> void:
+	bew = W._lies("bewuchs.bin"); var fern: Dictionary = JSON.parse_string(W._lies("fernbild.json").get_string_from_utf8())
+	var ft := load("res://assets/welt/fernbild.png"); var qm := QuadMesh.new(); qm.size = Vector2(2, 1); qm.center_offset = Vector3(0, 0.5, 0)
+	var fm := ShaderMaterial.new(); fm.shader = load("res://shader/fernbaum.gdshader"); fm.set_shader_parameter("bild", ft); qm.material = fm
+	var fz := {}
+	for g in ["baum", "klein"]:
+		for n in W.info.bewuchs[g]:
+			var d: Dictionary = W.info.bewuchs[g][n]; var t := Typ.new(); t.name = n; t.mesh = modell("baeume/" + n); t.off = int(d.off); var fels: bool = n.begins_with("fels")
+			t.gras = n.begins_with("gras") or n in ["weizen", "mohn_0", "lavendel_0", "schilf", "schilf2", "seerose"]; t.schatten = g == "baum" or fels
+			t.basis = 96.0 if g == "baum" else 130.0 if fels else 62.0 if n in ["mohn_0", "lavendel_0", "weizen", "schilf", "schilf2"] else 44.0 if t.gras else 70.0; t.weit = t.basis
+			for c in d.z: t.z[int(c[0])] = [int(c[1]), int(c[2])]
+			t.mesh = t.mesh.duplicate()
+			for s in t.mesh.get_surface_count():
+				var a: BaseMaterial3D = t.mesh.surface_get_material(s); var m: ShaderMaterial
+				if t.gras: m = ShaderMaterial.new(); m.shader = load("res://shader/gras.gdshader"); m.set_shader_parameter("bild", a.albedo_texture); m.set_shader_parameter("weit", t.weit); m.set_shader_parameter("ton", TON.get(n, Color.WHITE))
+				else: m = laub(a.albedo_texture, a.transparency != 0, t.weit, 0.0 if fels else 1.0)
+				t.mats.append(m); t.mesh.surface_set_material(s, m)
+			typen[n] = t
+			if g == "baum" and fern.has(n):
+				var f: Array = fern[n]
+				for c in t.z:
+					var gz := int(c / 24 / 4) * 6 + int(c % 24 / 4)
+					if not fz.has(gz): fz[gz] = []
+					fz[gz].append([t, c, f])
+	# Fernbäume: je Großzelle ein Aufruf
+	for gz in fz:
+		var ges := 0
+		for e in fz[gz]: ges += e[0].z[e[1]][1]
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = qm; mm.instance_count = ges; var bf := PackedFloat32Array(); bf.resize(ges * 16); var o := 0
+		for e in fz[gz]:
+			var a: Array = e[0].z[e[1]]; var s := bew.slice(e[0].off + a[0] * 48, e[0].off + (a[0] + a[1]) * 48).to_float32_array()
+			for i in a[1]:
+				for q in 12: bf[o + q] = s[i * 12 + q]
+				bf[o + 12] = e[2][0]; bf[o + 13] = e[2][1]; bf[o + 14] = e[2][2]; bf[o + 15] = e[2][3]; o += 16
+		mm.buffer = bf; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 14.0; add_child(mi)
+	typen_sort = typen.values()
+var typen_sort: Array
+
+func _streu(p: Vector3) -> void:
+	var c := Vector2i(int(floor((p.x + 768) / 16.0)), int(floor((p.z + 768) / 16.0)))
+	if c != letzte:
+		letzte = c; warte.clear(); var soll := {}; var a := int(floor((p.x + 768) / 64.0)); var b := int(floor((p.z + 768) / 64.0))
+		for j in range(maxi(0, b - 3), mini(23, b + 3) + 1): for i in range(maxi(0, a - 3), mini(23, a + 3) + 1):
+			var dx := maxf(0.0, absf(p.x - (i * 64.0 - 736.0)) - 32.0); var dz := maxf(0.0, absf(p.z - (j * 64.0 - 736.0)) - 32.0); var d := sqrt(dx * dx + dz * dz); if d > 140: continue
+			var k := j * 24 + i; soll[k] = d
+			if not zellen.has(k): zellen[k] = {}
+			var hier: Dictionary = zellen[k]
+			for t in typen_sort:
+				if not t.z.has(k): continue
+				if d < t.weit + 12.0:
+					if not hier.has(t.name): warte.append([d, t, k])
+					elif t.schatten: hier[t.name].cast_shadow = 1 if d < 24.0 else 0
+				elif d > t.weit + 26.0 and hier.has(t.name): hier[t.name].queue_free(); hier.erase(t.name)
+		for k in zellen.keys():
+			if not soll.has(k):
+				for n in zellen[k].values(): n.queue_free()
+				zellen.erase(k)
+		warte.sort_custom(func(x, y): return x[0] > y[0])
+func _lade(n: int) -> void:
+	while n > 0 and warte.size() > 0:
+		var e: Array = warte.pop_back(); var t: Typ = e[1]; var k: int = e[2]
+		if not zellen.has(k) or zellen[k].has(t.name): continue
+		var a: Array = t.z[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = t.mesh; mm.instance_count = a[1]
+		mm.buffer = bew.slice(t.off + a[0] * 48, t.off + (a[0] + a[1]) * 48).to_float32_array()
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = 1 if t.schatten and e[0] < 24.0 else 0; add_child(mi); zellen[k][t.name] = mi; n -= 1
+
+func _gebaeude() -> void:
+	for o in W.info.obj:
+		var m := modell(o[0]); if m == null: continue
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = Vector3(o[1], o[2], o[3]); mi.rotation.y = o[4]; mi.scale = Vector3.ONE * o[5]
+		var g := m.get_aabb().size.length() * float(o[5]); mi.visibility_range_end = clampf(g * 26.0, 55.0, 700.0); mi.visibility_range_end_margin = 4.0; mi.lod_bias = 0.8
+		if g < 1.6: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi); objekte.append(mi)
+
+func stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; mi.visibility_range_end = 160.0; add_child(mi); return mi
+
+func leuchtpunkt(farbe: Color, gr: float) -> MeshInstance3D:
+	var q := QuadMesh.new(); q.size = Vector2(gr, gr); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.albedo_color = farbe; m.albedo_texture = _punkt(); m.disable_fog = true; m.no_depth_test = false; q.material = m
+	var mi := MeshInstance3D.new(); mi.mesh = q; mi.cast_shadow = 0; return mi
+var _pt: GradientTexture2D
+func _punkt() -> Texture2D:
+	if _pt == null:
+		var g := Gradient.new(); g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.28), Color(1, 1, 1, 0)]); g.offsets = PackedFloat32Array([0, 0.3, 1]); _pt = GradientTexture2D.new(); _pt.gradient = g; _pt.fill = GradientTexture2D.FILL_RADIAL; _pt.fill_from = Vector2(0.5, 0.5); _pt.fill_to = Vector2(0.5, 0.0); _pt.width = 64; _pt.height = 64
+	return _pt
+
+var glas: StandardMaterial3D
+var schein: Array[MeshInstance3D] = []
+func _lampen() -> void:
+	# Öllampen entlang der Wege: im Dunkeltal überall, sonst in den Dörfern
+	for w in W.info.wege:
+		var l := 0.0
+		for i in range(1, w.size()):
+			var a := Vector2(w[i - 1][0], w[i - 1][1]); var b := Vector2(w[i][0], w[i][1]); l += a.distance_to(b); var dunkel := b.x < -40 and b.y < -40; var nah := false
+			for z in W.info.zonen: if b.distance_to(Vector2(z.v[0], z.v[1])) < z.r: nah = true
+			if l > (27.0 if dunkel else 21.0) and (dunkel or nah or b.length() < 34):
+				var n := (b - a).normalized().orthogonal() * (2.9 if lampen.size() % 2 else -2.9); var p := b + n
+				if W.frei(p.x, p.y, 0.3): lampen.append(Vector3(p.x, W.HL(p.x, p.y), p.y)); l = 0.0
+	var it := SurfaceTool.new(); it.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var kasten := func(s: Vector3, p: Vector3, r := Vector3.ZERO) -> void:
+		var b := BoxMesh.new(); b.size = s; it.append_from(b, 0, Transform3D(Basis.from_euler(r), p))
+	kasten.call(Vector3(0.11, 2.7, 0.11), Vector3(0, 1.35, 0)); kasten.call(Vector3(0.75, 0.08, 0.08), Vector3(0.3, 2.62, 0)); kasten.call(Vector3(0.5, 0.06, 0.06), Vector3(0.17, 2.4, 0), Vector3(0, 0, 0.8))
+	for q in [[0.24, 2.44], [0.26, 2.02]]: kasten.call(Vector3(q[0], 0.04, q[0]), Vector3(0.6, q[1], 0))
+	for q in [Vector2(0.1, 0.1), Vector2(-0.1, 0.1), Vector2(0.1, -0.1), Vector2(-0.1, -0.1)]: kasten.call(Vector3(0.022, 0.4, 0.022), Vector3(0.6 + q.x, 2.23, q.y))
+	kasten.call(Vector3(0.14, 0.09, 0.14), Vector3(0.6, 2.5, 0), Vector3(0, 0.78, 0)); var pm := it.commit(); var hm := StandardMaterial3D.new(); hm.albedo_color = Color(0.13, 0.10, 0.08); hm.roughness = 0.9; pm.surface_set_material(0, hm)
+	glas = StandardMaterial3D.new(); glas.albedo_color = Color(0.4, 0.3, 0.15); glas.emission_enabled = true; glas.emission = Color(1.0, 0.55, 0.18); glas.emission_energy_multiplier = 0.0; var gm := BoxMesh.new(); gm.size = Vector3(0.15, 0.3, 0.15); gm.material = glas
+	for m in [[pm, Vector3.ZERO], [gm, Vector3(0.6, 2.22, 0)]]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m[0]; mm.instance_count = lampen.size()
+		for i in lampen.size(): var bs := Basis(Vector3.UP, i * 2.4); mm.set_instance_transform(i, Transform3D(bs, lampen[i] + bs * m[1]))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi); mi.cast_shadow = 0
+	for i in lampen.size(): lampen[i] += Basis(Vector3.UP, i * 2.4) * Vector3(0.6, 2.2, 0)
+	for i in 5:
+		var o := OmniLight3D.new(); o.omni_range = 13.0; o.light_color = Color(1.0, 0.6, 0.27); o.light_energy = 0; o.shadow_enabled = false; o.omni_attenuation = 1.2; add_child(o); lichter.append(o)
+	for i in 14: var s := leuchtpunkt(Color(1.0, 0.55, 0.2, 0.8), 2.6); add_child(s); s.visible = false; schein.append(s)
+
+func _wetter() -> void:
+	regenp = GPUParticles3D.new(); regenp.amount = 700; regenp.lifetime = 0.7; var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(14, 1, 14); pm.direction = Vector3(0.12, -1, 0.05); pm.spread = 1; pm.initial_velocity_min = 19; pm.initial_velocity_max = 23; pm.gravity = Vector3.ZERO; regenp.process_material = pm
+	var q := QuadMesh.new(); q.size = Vector2(0.014, 0.62); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.75, 0.82, 0.95, 0.28); m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = m; regenp.draw_pass_1 = q; regenp.emitting = false; regenp.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(regenp)
+
+func tag() -> float: return smoothstep(5.2, 7.2, stunde) * (1.0 - smoothstep(18.6, 20.6, stunde))
+func nacht() -> bool: return stunde > 20.2 or stunde < 5.6
+
+func mix4(g: Array, a: Array) -> Variant:
+	var s = a[0] * g[0]
+	for i in range(1, 4): s += a[i] * g[i]
+	return s
+
+func schritt(dt: float, p: Vector3) -> void:
+	stunde = fmod(stunde + dt * tempo, 24.0); var g := W.gewichte(p.x, p.z); var t := tag(); var kerk: bool = W.kerker != null
+	var w := (stunde - 6.0) / 13.6 * PI; var hoch := sin(w); var daem := (1.0 - smoothstep(0.02, 0.45, absf(hoch))) if t > 0.01 else 0.0
+	var dir := Vector3(cos(w) * 0.9, maxf(0.16, hoch), 0.42).normalized() if t > 0.03 else Vector3(-0.35, 0.72, -0.4).normalized()
+	sonne.look_at_from_position(Vector3.ZERO, -dir, Vector3.UP)
+	var sf := Color(1.0, 0.955, 0.87).lerp(Color(1.0, 0.56, 0.27), daem); var trueb: float = mix4(g, [0.0, 0.0, 0.62, 0.35]) + regen * 0.3
+	var mond := Color(0.42, 0.55, 0.95); sonne.light_color = mond.lerp(sf, smoothstep(0.03, 0.3, t)); sonne.light_energy = lerpf(1.5, 2.5, t) * (1.0 - trueb * 0.72 * t) if absf(t - 0.03) > 0.004 else 0.0
+	var ztag := Color(0.10, 0.26, 0.62); var htag: Color = mix4(g, [Color(0.52, 0.68, 0.86), Color(0.66, 0.68, 0.86), Color(0.25, 0.29, 0.33), Color(0.44, 0.44, 0.47)])
+	var hd := htag.lerp(Color(0.95, 0.55, 0.32), daem * 0.75 * (1.0 - trueb)); var hor := Color(0.050, 0.070, 0.125).lerp(hd, t); var zen := Color(0.012, 0.020, 0.052).lerp(ztag.lerp(Color(0.16, 0.18, 0.21), trueb * 0.9), t)
+	if blitz > 0.0: blitz = maxf(0.0, blitz - dt * 3.2); hor += Color(0.3, 0.34, 0.5) * blitz
+	himmel.set_shader_parameter("zenit", zen); himmel.set_shader_parameter("horizont", hor); himmel.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8) + Color(0.05, 0.07, 0.12) * (1.0 - t)); himmel.set_shader_parameter("sterne", (1.0 - t) * (1.0 - trueb)); himmel.set_shader_parameter("blitz", blitz)
+	_wt += dt
+	if _wt > 0.12:
+		_wt = 0.0; kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
+	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
+	umg.ambient_light_color = Color(0.26, 0.34, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.9, 1.0, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
+	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_density = mix4(g, [0.0011, 0.0010, lerpf(0.0060, 0.0085, t), 0.0026]) + regen * 0.002 + nebelplus
+	umg.adjustment_saturation = mix4(g, [1.22, 1.34, 0.72, 1.0]); umg.adjustment_contrast = mix4(g, [1.16, 1.13, 1.24, 1.22]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.75, 1.25, t)
+	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.7; umg.background_mode = Environment.BG_COLOR; umg.background_color = Color(0.008, 0.008, 0.012)
+	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
+	if kerk != ausgeblendet:
+		ausgeblendet = kerk
+		for c in get_children(): if c is GeometryInstance3D and not (c is MeshInstance3D and c in schein): c.visible = not kerk
+	var wg := p; if kam: wg = kam.global_position
+	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
+	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p)
+	if not kerk: _streu(wg); _lade(3)
+	_licht(p, 1.0 - t, g[2], kerk)
+	regenp.emitting = regen > 0.15 and not kerk; regenp.global_position = wg + Vector3(0, 8, 0)
+
+var _lt := 0.0
+var traglicht: OmniLight3D
+var _nah := []
+func _licht(p: Vector3, nachtf: float, dunkel: float, kerk: bool) -> void:
+	var an := maxf(smoothstep(0.35, 0.8, nachtf), dunkel); var z := Time.get_ticks_msec() * 0.001; glas.emission_energy_multiplier = 5.0 * an
+	if z - _lt > 0.5:
+		_lt = z; _nah = []; var l: Array = W.kerker.fackeln if kerk else lampen
+		for q in l:
+			var d := p.distance_squared_to(q)
+			if d < 9000.0: _nah.append([d, q])
+		_nah.sort_custom(func(a, b): return a[0] < b[0])
+	for i in lichter.size():
+		if i < _nah.size() and (an > 0.02 or kerk):
+			var q: Vector3 = _nah[i][1]; lichter[i].visible = true; lichter[i].position = q; var f := 0.82 + 0.13 * sin(z * 9.0 + q.x * 3.0) + 0.1 * sin(z * 23.0 + q.z)
+			if dunkel > 0.5 and sin(z * 0.7 + q.x) > 0.93: f *= 0.25 + 0.5 * absf(sin(z * 31.0))
+			lichter[i].light_energy = (8.5 if kerk else 5.2) * f * (1.0 if kerk else an) * smoothstep(90.0, 45.0, p.distance_to(q))
+		else: lichter[i].visible = false
+	if traglicht == null: traglicht = OmniLight3D.new(); traglicht.omni_range = 9.0; traglicht.omni_attenuation = 1.1; traglicht.light_color = Color(0.86, 0.72, 1.0); traglicht.shadow_enabled = false; add_child(traglicht)
+	traglicht.visible = kerk or nachtf > 0.4; traglicht.position = p + Vector3(0, 2.3, 0); traglicht.light_energy = (2.0 if kerk else 1.0 * nachtf) * (0.95 + 0.05 * sin(z * 7.0))
+	for i in schein.size():
+		schein[i].visible = i < _nah.size() and (an > 0.02 or kerk)
+		if schein[i].visible: schein[i].position = _nah[i][1]; schein[i].transparency = 1.0 - 0.55 * (1.0 if kerk else an) * (0.85 + 0.15 * sin(z * 11.0 + i))
