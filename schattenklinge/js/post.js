@@ -35,12 +35,17 @@ export class Post {
        float vg=smoothstep(.85,.2,length(q*vec2(mix(1.,asp,.4),1.)));c*=mix(1.,vg,vig+curse*.45);
        c=mix(c,vec3(.45,.02,.02)*(.5+l),hurt*smoothstep(.15,.75,length(q)));c=mix(c,c*vec3(.75,.55,1.05),curse*.7);
        float g=fract(sin(dot(gl_FragCoord.xy+fract(t)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;c+=g*.022;gl_FragColor=vec4(clamp(c,0.,1.)*(1.-fade),1.);}`);
-    this.fin.uniforms.exp_ = this.g.exp; this.scale = 1;
+    this.fin.uniforms.exp_ = this.g.exp; this.scale = 1; this.ms = this.testMs(pick(0, 2, 4));
+  }
+  // Manche Handy-Treiber liefern mit Kantenglättung und Tiefentextur nur Schwarz: kurz ausprobieren, sonst ohne
+  testMs(n) {
+    if (!n) return 0; const r = this.r, d = new T.DepthTexture(16, 16); d.type = T.UnsignedIntType; const t = new T.WebGLRenderTarget(16, 16, { type: T.HalfFloatType, depthTexture: d, samples: n }), m = new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false }), b = new Uint16Array(4);
+    try { this.pass(m, t); r.readRenderTargetPixels(t, 8, 8, 1, 1, b); } catch (e) {} r.setRenderTarget(null); t.dispose(); d.dispose(); m.dispose(); return b[0] > 14000 ? n : 0;
   }
   size(w, h) {
     for (const t of this.all || []) t.dispose(); if (this.rt) { this.rt.depthTexture.dispose(); }
     this.w = w; this.h = h; const o = { type: T.HalfFloatType, depthBuffer: false }, mk = (a, b) => new T.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), o);
-    const d = new T.DepthTexture(w, h); d.type = T.UnsignedIntType; this.rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, depthTexture: d, samples: pick(0, 2, 4) });
+    const d = new T.DepthTexture(w, h); d.type = T.UnsignedIntType; this.rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, depthTexture: d, samples: this.ms });
     this.a = mk(w, h); this.oA = pick(0, 0, 1) ? mk(w / 2, h / 2) : null; this.b = []; let x = w / 2, y = h / 2; for (let i = 0; i < pick(4, 5, 6); i++) { this.b.push(mk(x, y)); x /= 2; y /= 2; } this.rr = mk(w / 4, h / 4); this.all = [this.rt, this.a, this.rr, ...this.b]; if (this.oA) this.all.push(this.oA); this.first = true;
   }
   pass(m, rt) { this.q.material = m; this.r.setRenderTarget(rt); this.r.render(this.sc, this.cam); }
