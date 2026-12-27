@@ -42,9 +42,9 @@ func _ready() -> void:
 	if S.gibt(): S.laden()
 	var q := int(S.d.opt.qual); auto_qual = q < 0
 	if q < 0: q = 1
-	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	await _laden(c2); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); _lade.queue_free(); set_process(true); bereit = true; titel()
+	await _laden(c2); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -435,7 +435,7 @@ func _leere() -> void:
 func _suche_aktion() -> void:
 	aktion = null; if zustand != "spiel" or held.st == "tod": return
 	var p := held.position; var bd := 1e9
-	for d in dinge: if d.get("txt", "") != "" and _da(d): var l: float = d.p.distance_to(p); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
+	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
 	for b in leute.values(): if (b.lebt() or b.geist) and b.st in ["frei", "rede"]: var l: float = b.position.distance_to(p) - 0.4; if l < 2.6 and l < bd: bd = l; aktion = {"art": "mensch", "b": b, "txt": b.b.n}
 	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == 4 and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
 	if aktion and wesen.any(func(w): return w.lebt() and w.st == "jagd" and w.position.distance_to(p) < 6.0) and aktion.art != "ausgang": aktion = null
@@ -695,7 +695,9 @@ func _flieg(dt: float) -> void:
 func _klang(dt: float) -> void:
 	var nah := 0.0; for l in u._nah: nah = maxf(nah, 1.0 - l[0] / 90.0)
 	Ton.pegel({"hoehle": 0.5, "feuer": nah * 0.3} if kerker else {"wind": {"E": 0.22, "B": 0.18, "D": 0.5, "S": 0.7, "H": 0.3}[gebiet], "regen": u.regen * 0.7, "voegel": 0.45 * u.tag() if gebiet in ["E", "B", "H"] else 0.0, "grillen": 0.0 if u.tag() > 0.3 or gebiet in ["D", "S"] else 0.5, "feuer": 0.0}, dt); Ton.lied("kampf" if not ruhig else "musik2" if kerker else "musik%d" % maxi(0, "EBDS".find(gebiet)))
+var rand: ColorRect
 func _kamwisch(dt: float) -> void:
+	rand.material.set_shader_parameter("staerke", u.mix4(W.gewichte(held.position.x, held.position.z), [0.48, 0.45, 0.85, 0.70]))
 	var k := held.kam; var n := k.global_transform; if not S.d.opt.unschaerfe or u.qual == 0 or zustand != "spiel": unsch.visible = false; _alt = n; return
 	var d := _alt.basis.inverse() * n.basis; var e := d.get_euler(); var f := 0.55 * minf(1.0, 0.0167 / maxf(dt, 0.004)); var v := Vector2(e.y / 1.9, e.x / 1.1) * f * 1.5; var z := clampf((n.origin - _alt.origin).dot(-n.basis.z) * f * 0.55, 0.0, 0.10); if held.st == "rolle": z += 0.05
 	v = v.limit_length(0.06); unsch.visible = v.length() > 0.003 or z > 0.045; unsch.material.set_shader_parameter("dreh", v); unsch.material.set_shader_parameter("vor", z); _alt = n
@@ -705,6 +707,13 @@ func _leistung(dt: float) -> void:
 	_fpst += Engine.get_process_frames() * 0.0 + dt
 	if zeit < 8.0 or _fpst < 4.0: return
 	_fpst = 0.0; var f := Engine.get_frames_per_second(); var v := get_viewport()
-	if f < 27.0:
-		if u.qual > 0: u.setz_qual(u.qual - 1)
-		elif v.scaling_3d_scale > 0.45: v.scaling_3d_scale -= 0.08
+	# erst die Auflösung senken, dann eine Grafikstufe; bei viel Luft wieder schärfer stellen
+	var ziel: float = [560.0, 760.0, 1080.0][u.qual] / maxf(1.0, get_window().size.y); var s := v.scaling_3d_scale
+	if f < 28.0:
+		if s > ziel * 0.72: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
+		elif u.qual > 0: u.setz_qual(u.qual - 1)
+		_gut = 0
+	elif f > 55.0 and s < minf(1.0, ziel):
+		_gut += 1
+		if _gut > 3: _gut = 0; v.scaling_3d_scale = minf(minf(1.0, ziel), s + ziel * 0.10)
+var _gut := 0

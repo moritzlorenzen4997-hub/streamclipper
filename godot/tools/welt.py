@@ -203,7 +203,7 @@ BAUM = {n for n in V if info[n][0] == 'baeume' and info[n][1]['hi'][1] > 6 or n 
 for n, a in V.items():
     a = np.vstack(a); c = np.clip(((a[:, 11] + HALF) // C), 0, 23) * 24 + np.clip((a[:, 3] + HALF) // C, 0, 23); o = np.argsort(c, kind='stable'); a = a[o]; c = c[o].astype(int); u, i0, cnt = np.unique(c, return_index=True, return_counts=True); idx['baum' if n in BAUM else 'klein'][n] = dict(off=len(buf), n=len(a), z=[[int(p), int(q), int(r)] for p, q, r in zip(u, i0, cnt)]); buf += a.astype('<f4').tobytes()
     if n in BAUM: sc = a[:, 5]; w = .45 if n not in ('eiche2_0', 'eiche2_1', 'eiche2_2', 'toteiche_0', 'toteiche_1', 'toteiche_2', 'herbst_0') else .7; stamm.append(np.stack([a[:, 3], a[:, 11], sc * w], 1))
-    elif n in ('fels3', 'fels', 'fels6'): stamm.append(np.stack([a[:, 3], a[:, 11], a[:, 5] * {'fels3': 2.2, 'fels': .8, 'fels6': 1.}[n]], 1))
+    elif n in ('fels3', 'fels', 'fels5', 'fels6'): stamm.append(np.stack([a[:, 3], a[:, 11], a[:, 5] * {'fels3': 2.9, 'fels': 1., 'fels5': 1., 'fels6': 1.25}[n]], 1))
 open(O + '/bewuchs.bin', 'wb').write(buf); np.vstack(stamm).astype('<f4').tofile(O + '/stamm.bin')
 for o in obj: o[6] = round((float(sample(h, o[1], o[2])) if o[6] is None else o[6]) + o[5], 2)
 json.dump(dict(zonen=[{**z, 'y': round(z['y'], 2)} for z in ZONEN], poi=[{**p, 'y': round(float(sample(h, p['x'], p['z'])), 2)} for p in POI], obj=[[o[0], round(o[1], 2), o[6], round(o[2], 2), round(o[3], 3), o[4]] for o in obj], koll=koll, felder=[[round(q, 2) for q in f_] for f_ in felder], wege=[np.round(c[::6], 1).tolist() for c in wege], bewuchs=idx, vulkan=VUL, seen=SEEN), open(O + '/welt.json', 'w'), separators=(',', ':'))

@@ -1,0 +1,64 @@
+name: Schattenklinge 2 (Godot) APK
+on:
+  push:
+    branches: ['claude/**', main]
+    paths: ['godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'godot-${{ github.ref }}', cancel-in-progress: true }
+env: { GODOT: 4.6-stable }
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      # Gleicher Debug-Schlüssel bei jedem Bau, damit neue Fassungen über alte installiert werden können
+      - uses: actions/cache@v6
+        with: { path: ~/.android/debug.keystore, key: debug-schluessel-1 }
+      - uses: actions/cache@v6
+        id: vorlagen
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT }}-1' }
+      - if: steps.vorlagen.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          B=https://github.com/godotengine/godot/releases/download/$GODOT/Godot_v$GODOT
+          curl -fsSLO --retry 3 ${B}_linux.x86_64.zip && unzip -q *.zip && rm *.zip && mv Godot_v* godot
+          curl -fsSL --retry 3 -o t.zip ${B}_export_templates.tpz && unzip -q t.zip templates/android_debug.apk templates/android_release.apk templates/version.txt && rm t.zip
+      - run: |
+          V=~/.local/share/godot/export_templates/$(cat ~/godot/templates/version.txt); mkdir -p $V ~/.config/godot ~/.android; cp ~/godot/templates/* $V/
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          ls $ANDROID_HOME/build-tools
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.6.tres
+          sed -i 's/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name=.*/version\/name="2.${{ github.run_number }}"/' godot/export_presets.cfg
+      - run: mkdir -p godot/build && ~/godot/godot --headless --path godot --import 2>&1 | tail -20
+      - run: |
+          cd godot
+          ~/godot/godot --headless --path . --export-debug Handy build/Schattenklinge2.apk 2>&1 | tail -30
+          ~/godot/godot --headless --path . --export-debug Probe build/probe.apk 2>&1 | tail -5
+          ls -l build; test -s build/Schattenklinge2.apk; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs build/Schattenklinge2.apk
+      - uses: actions/upload-artifact@v7
+        with: { path: godot/build/Schattenklinge2.apk, archive: false, retention-days: 90 }
+      - uses: actions/upload-artifact@v7
+        with: { path: godot/build/probe.apk, archive: false, retention-days: 3 }
+  probe:
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Der Emulator zeichnet ohne Grafikkarte; sein Ausfall sagt nichts über die APK
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: godot/tools }
+      - uses: actions/download-artifact@v8
+        with: { name: probe.apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: which convert || sudo apt-get install -yq imagemagick > /dev/null
+      - run: bash godot/tools/probe.sh
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: Probe, path: probe }

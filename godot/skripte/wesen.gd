@@ -57,7 +57,7 @@ var opfer = null            # anderes Ziel als der Held
 
 func _init(haupt: Haupt, k: String, p: Vector3) -> void:
 	h = haupt; art = k; a = ART[k]; var gr: float = a.get("gr", 1.0); fig = Figur.neu(a.m[randi() % a.m.size()], gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
-	mhp = float(a.hp) * (1.0 + 0.07 * (int(S.d.stufe) - 1)); hp = mhp; cd = randf_range(0.8, 2.0)
+	mhp = float(a.hp) * (1.7 if boss() else 1.0) * (1.0 + 0.07 * (int(S.d.stufe) - 1)); hp = mhp; cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): fig.gib(a.waffe[randi() % a.waffe.size()])
 	if randf() < a.get("schild", 0.0): fig.gib("schild_%d" % (randi() % 8), "shield")
 	for m in fig.netze:

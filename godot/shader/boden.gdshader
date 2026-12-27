@@ -40,7 +40,7 @@ void fragment() {
 	c.rgb *= mix(vec3(0.62, 0.78, 0.58), vec3(0.82, 0.94, 0.74), r.r) * (0.78 + 0.36 * gross); c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.33))) * vec3(0.72, 0.70, 0.66), zw.z * 0.65); c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.33))) * vec3(1.02, 0.94, 0.84), zw.w * 0.6);
 	if (acker > 0.01) { misch(c, n, 6.0, uv, acker, 2.0); c.rgb *= 1.0 - 0.35 * acker * smoothstep(-0.2, 0.9, sin(wp.x * 5.0)); }
 	misch(c, n, 6.0, uv, m.r * 0.97 + (r.g - 0.5) * 0.4 * step(0.02, m.r), 2.6);
-	misch(c, n, 7.0, uv * 1.15, m.g, 3.0); c.rgb *= 1.0 - 0.30 * m.g;
+	misch(c, n, 7.0, uv * 1.15, m.g, 3.0); c.rgb = mix(c.rgb, c.rgb * mix(vec3(0.50, 0.46, 0.41), vec3(0.72, 0.67, 0.60), r.b * gross * 1.6), m.g);
 	float nahw = smoothstep(1.3, 0.35, hh + (r.b - 0.5) * 0.9); misch(c, n, 8.0, uv, nahw, 2.0);
 	float fe = smoothstep(0.17, 0.30, st + (r.g - 0.5) * 0.10);
 	if (fe > 0.01) {
