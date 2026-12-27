@@ -47,8 +47,8 @@
   // ---- Karten ----
   let icons = {}, view = null, G = null, mode = 'load', paused = false, acc = 0, sel = -1, ptr = null, chaosT = 0, endT = 0;
   const kind = s => s.spell ? 'z' : s.layer;
-  function fill(el, id, s, mods) { const k = kind(s); el.className = 'card ' + k; el.dataset.id = id; el.setAttribute('aria-label', `${s.name}, ${s.cost} Elixier, ${LAYER[k][0]}`); el.innerHTML = `<img alt="" src="${icons[id]}"><span class="ly">${LAYER[k][1]}</span><span class="md">${(mods || []).map(modIcon).join('')}</span><span class="nm"${s.name.length > 11 ? ' style="font-size:clamp(8px,2.2vw,11px)"' : ''}>${s.name}</span><i class="fill" hidden></i><span class="cost">${s.cost}</span>`; }
-  const handEl = [0, 1, 2, 3].map(i => { const b = document.createElement('button'); b.id = 'c' + i; return b; }), nextEl = document.createElement('div'); nextEl.id = 'next'; $('hand').append(nextEl, ...handEl); let handKey = '';
+  function fill(el, id, s, mods) { const k = kind(s); el.className = 'card ' + k; el.dataset.id = id; el.setAttribute('aria-label', `${s.name}, ${s.cost} Elixier, ${LAYER[k][0]}`); el.innerHTML = `<img alt="" src="${icons[id]}"><span class="ly">${LAYER[k][1]}</span><span class="md">${(mods || []).map(modIcon).join('')}</span><span class="nm"${s.name.length > 11 ? ' style="font-size:clamp(8px,2.2vw,11px)"' : ''}>${s.name}</span><i class="fill" hidden></i><span class="cost"><s>${s.cost}</s></span>`; }
+  const handEl = [0, 1, 2, 3].map(i => { const b = document.createElement('button'); b.id = 'c' + i; return b; }), nextEl = document.createElement('div'); nextEl.id = 'next'; $('hand').prepend(nextEl, ...handEl); let handKey = '';
   function hand() {
     const T = G.teams[0], key = T.hand.join() + T.queue[0] + Object.values(T.mods).flat().length; if (key !== handKey) { handKey = key; T.hand.forEach((id, i) => fill(handEl[i], id, T.st[id], T.mods[id])); fill(nextEl, T.queue[0], T.st[T.queue[0]]); }
     T.hand.forEach((id, i) => { const c = T.st[id].cost, no = T.energy < c, e = handEl[i]; e.classList.toggle('no', no); e.classList.toggle('sel', sel === i); const f = e.querySelector('.fill'); f.hidden = !no; if (no) f.style.transform = `scaleY(${1 - T.energy / c})`; });
@@ -133,7 +133,7 @@
     const w = G.over.winner; $('chaos').hidden = $('omen').hidden = true; $('et').textContent = w === 0 ? 'Sieg!' : w === 1 ? 'Niederlage' : 'Unentschieden';  if (w === 0) snd('cheer', 0.5, { at: 0.4 });
     const line = (a, b, win) => `<div><b style="color:${TEAMS[a].dark}">${TEAMS[a].name}</b><b>${G.teams[a].crowns} : ${G.teams[b].crowns}</b><b style="color:${TEAMS[b].dark}">${TEAMS[b].name}</b></div>`; $('er').innerHTML = line(0, 1) + line(2, 3); $('end').hidden = false; sel = -1; view.ghost(null);
   }
-  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { menu: 1, t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { menu: 1, t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 8, b: $('hand').offsetHeight, l: 0, r: 0 }; view.resize(w, h, ins); }
+  function size() { const w = innerWidth, h = innerHeight, wide = w > h * 1.15; document.body.classList.toggle('wide', wide); if (!view) return; const ins = mode === 'menu' ? wide ? { menu: 1, t: 8, b: 8, l: 4, r: Math.min(430, w * 0.54) } : { menu: 1, t: 0, b: h * 0.6, l: 0, r: 0 } : wide ? { t: 6, b: 6, l: 6, r: 222 } : { t: 16, b: $('hand').offsetHeight + 8, l: 0, r: 0 }; view.resize(w, h, ins); }
   addEventListener('resize', size);
 
   // Grafikstufe: von Hand wählbar; bei „Auto“ schaltet das Spiel herunter, wenn es ruckelt.

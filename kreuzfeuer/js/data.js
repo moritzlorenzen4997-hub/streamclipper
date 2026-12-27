@@ -4,7 +4,7 @@
   const CARDS = {
     knight: { name: 'Blechritter', cost: 3, layer: 'g', hits: 'g', hp: 1450, dmg: 165, rate: 1.1, range: 0.7, speed: 2.03, count: 1, r: 0.5, text: 'Zäher Nahkämpfer. Hält die Mitte.' },
     archers: { name: 'Pfeilzwillinge', cost: 3, layer: 'g', hits: 'ga', hp: 310, dmg: 95, rate: 0.95, range: 3.5, speed: 2.03, count: 2, r: 0.4, proj: 'arrow', text: 'Zwei Schützinnen gegen Boden und Luft.' },
-    imps: { name: 'Knochenbande', cost: 2, layer: 'g', hits: 'g', hp: 190, dmg: 78, rate: 0.9, range: 0.5, speed: 3.10, count: 4, r: 0.32, text: 'Vier schnelle Klappergestelle.' },
+    imps: { name: 'Knochenbande', cost: 2, layer: 'g', hits: 'g', hp: 218, dmg: 86, rate: 0.9, range: 0.5, speed: 3.10, count: 5, r: 0.32, text: 'Fünf schnelle Klappergestelle.' },
     witch: { name: 'Funkenhexe', cost: 5, layer: 'g', hits: 'ga', hp: 640, dmg: 210, rate: 1.4, range: 3.5, speed: 1.89, count: 1, r: 0.45, splash: 1.4, proj: 'spark', text: 'Flächenschaden an Boden und Luft.' },
     golem: { name: 'Knochenkoloss', cost: 7, layer: 'g', hits: '', bOnly: true, hp: 4300, dmg: 270, rate: 1.7, range: 0.7, speed: 1.28, count: 1, r: 0.85, text: 'Läuft stur auf Türme zu.' },
     stomper: { name: 'Stampfer', cost: 4, layer: 'g', hits: 'gu', hp: 1250, dmg: 185, rate: 1.5, range: 0.9, speed: 1.76, count: 1, r: 0.6, splash: 1.7, wave: true, text: 'Schockwellen treffen Boden und Untergrund.' },
@@ -61,10 +61,10 @@
   for (const k in MODS) MODS[k].id = k;
 
   const CONST = {
-    HALF: 7.2, ARM: 6.2, RING: 5.6, POOL: 2.5, LANE: 4, BR: 1.35, EVENT: 90, WARN: 6, END: 16.3, SIDE_Z: 12.5, KING_Z: 14.6, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
+    HALF: 6.4, ARM: 6.2, RING: 5.2, POOL: 2.2, LANE: 4, BR: 1.35, EVENT: 90, WARN: 6, END: 14.2, SIDE_Z: 10.3, KING_Z: 12.3, MATCH: 180, OVERTIME: 60, CHAOS: 30, START: 5, MAX: 10, REGEN: 1 / 2,
     TOWERS: {
-      side: { hp: 1500, dmg: 62, rate: 0.85, range: 3.5, r: 1.15, hits: 'ga', proj: 'bolt' },
-      king: { hp: 2600, dmg: 85, rate: 1.0, range: 4.6, r: 1.6, hits: 'ga', proj: 'ball' }
+      side: { hp: 1500, dmg: 62, rate: 0.85, range: 3.3, r: 0.95, hits: 'ga', proj: 'bolt' },
+      king: { hp: 2600, dmg: 85, rate: 1.0, range: 4.2, r: 1.3, hits: 'ga', proj: 'ball' }
     }
   };
   // Alle 90 Sekunden trifft eines davon jede Truppe in der Mitte

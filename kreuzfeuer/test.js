@@ -18,7 +18,7 @@ for (let g = OFF; g < OFF + N; g++) {
     }
     assert(G.t < 260);
   }
-  assert.equal(evs, Math.floor(G.t / 90 + 1e-6)); assert.equal(chaos, Math.floor(G.t / 30 + 1e-6)); len += G.t; if (G.overtime) ot++;
+  assert.equal(evs, Math.floor(G.t / 90)); assert.equal(chaos, Math.floor(G.t / 30)); len += G.t; if (G.overtime) ot++;
   win[G.over.winner < 0 ? 4 : G.over.winner]++; crowns += G.teams[0].crowns + G.teams[1].crowns; if (!G.teams[0].alive || !G.teams[1].alive) ko++;
   [[0, G.over.winner], [1, G.over.winner], [2, G.over.side], [3, G.over.side]].forEach(([t, w]) => decks[t].forEach(c => { use[c] = (use[c] || 0) + 1; if (w === t) won[c] = (won[c] || 0) + 1; }));
 }

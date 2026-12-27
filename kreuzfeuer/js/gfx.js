@@ -58,22 +58,27 @@
         vec3 lava=mix(vec3(.15,.052,.036),vec3(.42,.155,.085),a.r*.8+b.r*.3);vec3 moss=mix(vec3(.025,.16,.095),vec3(.12,.36,.19),a.r*.8+b.g*.3);vec3 sand=mix(vec3(.50,.32,.13),vec3(.84,.62,.31),a.r*.75+b.g*.35);
         vec3 al=vert?(q.y>0.?grass:lava):(q.x>0.?sand:moss);float ro=vert?(q.y>0.?.86:.72):.9,bu=1.;
         // ausgetretene Wege vor den Türmen
-        float lx=vert?aq.x:aq.y,lz=vert?aq.y:aq.x;float path=smoothstep(1.62,1.34,abs(lx-4.)+w*.3)*smoothstep(${(H - 1).toFixed(1)},${H.toFixed(1)},lz)*(1.-smoothstep(13.,14.,lz));vec3 dirt=mix(vec3(.30,.19,.095),vec3(.62,.44,.25),a.r+b.g*.3);if(vert&&q.y<0.)dirt=dirt*vec3(1.12,.86,.74)+.05;float edge=path*(1.-path)*4.;al=mix(al,dirt,path*.94)*(1.-edge*.45);
+        float lx=vert?aq.x:aq.y,lz=vert?aq.y:aq.x;float path=smoothstep(1.62,1.34,abs(lx-4.)+w*.3)*smoothstep(${(H - 1).toFixed(1)},${H.toFixed(1)},lz)*(1.-smoothstep(${(C.SIDE_Z - 0.3).toFixed(1)},${(C.SIDE_Z + 0.5).toFixed(1)},lz));vec3 dirt=mix(vec3(.30,.19,.095),vec3(.62,.44,.25),a.r+b.g*.3);if(vert&&q.y<0.)dirt=dirt*vec3(1.12,.86,.74)+.05;
+        // Spielfeld: helle Steinplatten, je Seite leicht getönt, die beiden Bahnen als Plattenweg
+        float pm=smoothstep(.10,-.10,max(lx-5.85,lz-${(E - 0.35).toFixed(2)})+w*.10)*step(${(H - 0.6).toFixed(1)},lz);vec2 tq=vec2(lx*sign(vert?q.x:q.y),lz)+.5,ti=floor(tq),tf=fract(tq);float ln=step(abs(lx-4.),.5);if(ln>.5){tq=vec2(0.,lz*.5+hs(ti.xx)*.7);ti=vec2(ti.x,floor(tq.y)+40.);tf=vec2(tf.x,fract(tq.y));}
+        float ty=(ln>.5?2.:1.),ex0=min(tf.x,1.-tf.x),ey0=min(tf.y,1.-tf.y)*ty,te=min(ex0,ey0)+(b.g-.5)*.035,tg=smoothstep(.012,.055,te),id0=hs(ti+(vert?0.:31.)+step(0.,vert?q.y:q.x)*17.),up=step(.90,id0)*(1.-ln);
+        vec3 tb=vert?(q.y>0.?vec3(.66,.49,.30):vec3(.62,.40,.28)):(q.x>0.?vec3(.68,.52,.28):vec3(.44,.48,.34));vec3 tc=tb*(.90+.14*id0+.07*mod(ti.x+ti.y,2.)*(1.-ln))*(.93+.14*b.r);tc=mix(tc,tb*1.24,ln*.75+up*.45);tc*=mix(.60,1.,tg);tc*=1.+.16*(up+ln*.5)*(smoothstep(.2,.05,tf.y*ty)-smoothstep(.2,.05,(1.-tf.y)*ty));
+        float ms=smoothstep(.60,.78,a.g+c.g*.35)*(1.-ln*.6);if(vert&&q.y>0.||!vert&&q.x<0.)tc=mix(tc,vec3(.30,.36,.10),ms*.55);al=mix(al,tc,pm);ro=mix(ro,.82,pm);bu=mix(bu,.22,pm);path=pm;
         if(vert&&q.y<-${H.toFixed(1)}&&vW.y>-.2){float cr=smoothstep(.024,.0,abs(c.g+a.g*.35-.68));gE+=vec3(3.2,.75,.12)*cr*cr*(.6+.4*sin(time*1.4+q.x))*(1.-path);al*=1.-cr*.6;}
         // Felsen am Hang, nasser Sand am Ufer
         vec3 rk=mix(vec3(.16,.135,.12),vec3(.47,.41,.35),b.r*.8+a.r*.25);rk=mix(rk,rk*vec3(1.2,.82,.62),smoothstep(.35,.65,texture2D(nTex,vec2(q.x*.02,vW.y*.35)).g)*.7);float rf=smoothstep(.10,.30,slope+w*.05);al=mix(al,rk,rf);ro=mix(ro,.9,rf);bu=mix(bu,2.2,rf);
         vec3 peak=vec3(.72,.70,.66);al=mix(al,peak,smoothstep(3.1,4.2,vW.y+w*.4)*.8);
         float sh=smoothstep(-.35,-.85,vW.y+w*.12);al=mix(al,vec3(.55,.43,.26),sh*.75);float wet=smoothstep(-.8,-1.05,vW.y);al*=1.-wet*.5;ro=mix(ro,.25,wet);
         // Mitte: ringförmiges Pflaster mit glühenden Adern
-        float ce=1.-smoothstep(-.35,.25,max(aq.x,aq.y)-${(C.RING - 0.1).toFixed(2)}+w*.2);gN=vec3(0.);
+        bu=mix(bu,.22,pm*(1.-rf));float ce=1.-smoothstep(-.35,.25,max(aq.x,aq.y)-${(C.RING - 0.1).toFixed(2)}+w*.2);gN=vec3(0.);
         if(ce>0.&&vW.y>-.3){float r=length(q),R=1.18,ri=floor(r/R),fr=fract(r/R),n=max(3.,floor(6.2832*(ri+.5)*R/1.55)),an=atan(q.y,q.x)/6.2832*n+hs(vec2(ri,3.)),fa=fract(an),id=hs(vec2(mod(floor(an),n),ri));
-          float ex=min(fa,1.-fa)/n*6.2832*r,ey=min(fr,1.-fr)*R,e1=min(ex,ey)+(b.g-.5)*.10,gap=smoothstep(.03,.12,e1);vec3 stn=mix(vec3(.20,.21,.27),vec3(.42,.41,.46),id*.65+a.r*.4)*(.72+.5*b.r);stn=mix(stn,vec3(.16,.24,.08),smoothstep(.52,.7,a.g+c.g*.4-.12)*.55);stn=mix(vec3(.075,.07,.085),stn,gap);
+          float ex=min(fa,1.-fa)/n*6.2832*r,ey=min(fr,1.-fr)*R,e1=min(ex,ey)+(b.g-.5)*.10,gap=smoothstep(.03,.12,e1);vec3 stn=mix(vec3(.46,.38,.29),vec3(.62,.52,.39),id*.75+a.r*.2)*(.9+.2*b.r);stn=mix(stn,vec3(.16,.24,.08),smoothstep(.58,.76,a.g+c.g*.4-.12)*.4);stn=mix(stn*.5,stn,gap);
           float ring=smoothstep(.09,.0,abs(r-2.98)-.13);float ang=fract(atan(q.x,-q.y)/6.2832+.5);float on=step(1.-ang,dial);stn=mix(stn,vec3(.10,.07,.11),ring*.8);gE+=ce*ring*on*vec3(3.4,.32,1.35)*(.75+.25*sin(time*3.));
-          float vein=smoothstep(.055,.0,abs(texture2D(nTex,q*.085+.55).g+(b.r-.5)*.12-.5))*exp(-r*r*.055);gE+=ce*vein*vec3(2.6,.22,1.)*(.65+.35*sin(time*2.-r*1.6));stn*=1.-vein*.6;
-          al=mix(al,stn,ce);ro=mix(ro,mix(.95,.5+.3*a.r,gap),ce);bu=mix(bu,.8,ce);vec2 dg=vec2(dFdx(gap),dFdy(gap));gN=vec3(dg*ce*1.6,0.);}
+          float vein=smoothstep(.055,.0,abs(texture2D(nTex,q*.085+.55).g+(b.r-.5)*.12-.5))*exp(-r*r*.055);vein*=.22;gE+=ce*vein*vec3(2.6,.22,1.)*(.65+.35*sin(time*2.-r*1.6));stn*=1.-vein*.6;
+          al=mix(al,stn,ce);ro=mix(ro,mix(.95,.5+.3*a.r,gap),ce);bu=mix(bu,.25,ce);vec2 dg=vec2(dFdx(gap),dFdy(gap));gN=vec3(dg*ce*1.6,0.);}
         // ziehende Wolkenschatten
         float cs=smoothstep(.46,.62,texture2D(nTex,q*.012+vec2(time*.0022,time*.0012)).g);al*=1.-.34*cs;
-        al*=.80+.36*a.r;gR=ro;diffuseColor.rgb=al;`)
+        al*=mix(.80+.36*a.r,1.,max(pm,ce));gR=ro;diffuseColor.rgb=al;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR+(b.r-.5)*.25,.08,1.);')
       .replace('#include <normal_fragment_maps>', 'vec2 nb=((a.ba-.502)*1.5+(b.ba-.502)*1.0+(texture2D(nTex,q*1.7).ba-.502)*.5)*bu;normal=normalize(normal-(viewMatrix*vec4(nb.x,0.,nb.y,0.)).xyz-vec3(gN.xy,0.));')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gE;');
@@ -104,7 +109,7 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(B, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(B.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(I);
     const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.8, envMapIntensity: 0.6 }); m.onBeforeCompile = s => { s.uniforms.time = U.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time;varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH=position.y*4.;vec3 ip=instanceMatrix[3].xyz;float wi=sin(time*1.7+ip.x*.7+ip.z*.5)*.5+sin(time*3.1+ip.x*1.9)*.25;transformed.xz+=vec2(.09,.05)*wi*vH*vH;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.42+.75*vH;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 geometryNormal=normal;float faceDirection=1.;'); };
     const me = new T.InstancedMesh(g, m, n), o = new T.Object3D(); let s = 99, k = 0; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
-    for (let t = 0; t < n * 30 && k < n; t++) { const x = (R() - 0.5) * (A * 2 + 2), z = H + 0.3 + R() * (E - H + 0.8), d = cross(x, z), lane = Math.abs(Math.abs(x) - 4); if (d > 0.3 || fbm2(x * 0.45, z * 0.45, 2) * 1.2 + R() * 0.45 < (d > -1.1 ? -0.1 : 0.3) || (lane < 1.5 && z < 13.5) || Math.hypot(Math.abs(x) - 4, z - C.SIDE_Z) < 1.3 || Math.hypot(x, z - C.KING_Z) < 2) continue; o.position.set(x, height(x, z) - 0.01, z); o.rotation.y = R() * 6; const q = (d > -1.1 ? 1.15 : 0.75) + R() * 0.6; o.scale.set(q, q, q); o.updateMatrix(); me.setMatrixAt(k, o.matrix); const y = R(); me.setColorAt(k, new T.Color(0.20 + y * 0.26, 0.46 + y * 0.14, 0.055)); k++; }
+    for (let t = 0; t < n * 30 && k < n; t++) { const x = (R() - 0.5) * (A * 2 + 2), z = H + 0.3 + R() * (E - H + 0.8), d = cross(x, z), lane = Math.abs(Math.abs(x) - 4); if (d > 0.3 || (Math.abs(x) < 5.95 && z < E - 0.3) || fbm2(x * 0.45, z * 0.45, 2) * 1.2 + R() * 0.45 < (d > -1.1 ? -0.1 : 0.3) || (lane < 1.5 && z < 13.5) || Math.hypot(Math.abs(x) - 4, z - C.SIDE_Z) < 1.3 || Math.hypot(x, z - C.KING_Z) < 2) continue; o.position.set(x, height(x, z) - 0.01, z); o.rotation.y = R() * 6; const q = (d > -1.1 ? 1.15 : 0.75) + R() * 0.6; o.scale.set(q, q, q); o.updateMatrix(); me.setMatrixAt(k, o.matrix); const y = R(); me.setColorAt(k, new T.Color(0.20 + y * 0.26, 0.46 + y * 0.14, 0.055)); k++; }
     me.count = k; me.receiveShadow = true; me.frustumCulled = false; return me;
   }
 

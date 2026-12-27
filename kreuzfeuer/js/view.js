@@ -1,7 +1,7 @@
 // Darstellung: Kamera, Figuren, Partikel und Lebensbalken. Shader und Nachbearbeitung stehen in gfx.js.
 (function () {
   if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); }; // ältere WebViews
-  const T = THREE, { lin, U, CONST: C } = KF, H = C.HALF, A = C.ARM, E = C.END;
+  const T = THREE, { lin, U, CONST: C } = KF, TS = 0.8, H = C.HALF, A = C.ARM, E = C.END, KZ = C.KING_Z;
   class View {
     constructor(cv, fx, tier) {
       this.fx = fx; this.g2 = fx.getContext('2d'); this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); if (!this.r.capabilities.isWebGL2) throw new Error('WebGL2 fehlt');
@@ -15,9 +15,9 @@
     // Seitenarme liegen unter Wolken: fremde Truppen erscheinen erst, wenn sie die Mitte betreten
     hidden(team, x) { return this.hide && team !== 0 && Math.abs(x) > H + 0.7; }
     arena() {
-      const te = KF.terrain(); this.sc.add(te.me, KF.water(te.ht)); this.gr2 = KF.grass(5200); this.gr2.userData.n = this.gr2.count; this.sc.add(this.gr2);
+      const te = KF.terrain(); this.sc.add(te.me, KF.water(te.ht)); this.gr2 = KF.grass(2600); this.gr2.userData.n = this.gr2.count; this.sc.add(this.gr2);
       const items = {}, add = (k, x, z, s, ry) => (items[k] = items[k] || []).push([x, z, s, ry === undefined ? x * 7 + z * 3 : ry]); let sd = 7; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, kinds = [['bush', 'bush', 'tree', 'rock'], ['ember', 'ember', 'crystal'], ['rock', 'shroom', 'bush'], ['rock', 'cactus', 'rock']];
-      for (let t = 0; t < 4; t++) for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const [x, z] = KF.toWorld(t, s * (A + 0.15 + R() * 0.5), H + 1 + i * 1.55 + R() * 0.5), k = kinds[t][i % kinds[t].length]; add(k, x, z, (k === 'tree' ? 0.95 : k === 'crystal' ? 0.7 : 0.72) * (0.8 + R() * 0.45)); }
+      for (let t = 0; t < 4; t++) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const [x, z] = KF.toWorld(t, s * (A + 0.3 + R() * 0.45), H + 0.7 + i * 1.35 + R() * 0.5), k = kinds[t][i % kinds[t].length]; add(k, x, z, (k === 'tree' ? 0.95 : k === 'crystal' ? 0.7 : 0.72) * (0.8 + R() * 0.45)); }
       for (let t = 0; t < 4; t++) for (let i = 0; i < 5; i++) { const [x, z] = KF.toWorld(t, (i - 2) * 2.7, E + 0.05); add(kinds[t][(i + 1) % kinds[t].length], x, z, 0.8 + R() * 0.4); }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { add('pillar', sx * (C.RING - 0.5), sz * (C.RING - 0.5), 1, 0.4); for (let i = 0; i < 15; i++) { const x = sx * (9 + R() * 9), z = sz * (9 + R() * 9), y = KF.groundY(x, z); if (y > 0.2 && y < 3.6) add(sz > 0 ? (sx < 0 ? 'tree' : i % 3 ? 'bush' : 'cactus') : sx > 0 ? 'ember' : 'shroom', x, z, 0.8 + R() * 0.7); } }
       const o = new T.Object3D(); for (const k in items) { const m = new T.InstancedMesh(KF.deco(k), KF.mat, items[k].length); items[k].forEach(([x, z, s, ry], i) => { o.position.set(x, KF.groundY(x, z) - 0.03, z); o.scale.setScalar(s); o.rotation.set(0, ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.sc.add(m); }
@@ -87,11 +87,11 @@
     at(z) { this.cam.position.set(0, Math.sin(this.pitch) * this.dist, z + Math.cos(this.pitch) * this.dist); }
     resize(w, h, ins) {
       this.ins = ins; const t = this.t, dpr = Math.min(devicePixelRatio || 1, t.dpr) * this.q, W = Math.round(w * dpr), HH = Math.round(h * dpr); this.r.setPixelRatio(1); this.r.setSize(W, HH, false); this.post.size(W, HH, t); const fd = Math.min(devicePixelRatio || 1, 2); this.fx.width = w * fd; this.fx.height = h * fd; this.dpr = fd; this.W = w; this.H = h;
-      const c = this.cam, aw = w - ins.l - ins.r, ah = h - ins.t - ins.b, v = new T.Vector3(); c.aspect = w / h; c.fov = ins.menu ? 30 : 15; c.clearViewOffset(); this.ox = -(ins.l + aw / 2 - w / 2); this.oy = -(ins.t + ah / 2 - h / 2); c.setViewOffset(w, h, this.ox, this.oy, w, h);
+      const c = this.cam, aw = w - ins.l - ins.r, ah = h - ins.t - ins.b, v = new T.Vector3(); c.aspect = w / h; c.fov = ins.menu ? 30 : 8; c.clearViewOffset(); this.ox = -(ins.l + aw / 2 - w / 2); this.oy = -(ins.t + ah / 2 - h / 2); c.setViewOffset(w, h, this.ox, this.oy, w, h);
       const px = (x, y, z) => { v.set(x, y, z).project(c); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }, upd = () => { this.at(this.pan = this.panT); c.rotation.set(-this.pitch, 0, 0); c.near = Math.max(4, this.dist - 45); c.far = this.dist + 110; c.updateProjectionMatrix(); c.updateMatrixWorld(); };
-      const fits = p => { this.pitch = p; let lo = 14, hi = 420, ok = false; for (let i = 0; i < 20; i++) { this.dist = (lo + hi) / 2; this.panT = 0; for (let k = 0; k < 4; k++) { upd(); const o = px(0, 6.9, -E + 1)[1] - ins.t, u = h - ins.b - px(0, 0, E + 0.3)[1]; this.panT += (o - u) / 2 / Math.abs(px(0, 0, 0.5)[1] - px(0, 0, -0.5)[1]); } upd(); const g = px(0, 0, E + 0.3)[1] - px(0, 6.9, -E + 1)[1] <= ah, b = px(H - 0.2, 0, H)[0] - px(0.2 - H, 0, H)[0] <= aw && px(A + 0.1, 0, E - 2)[0] - px(-A - 0.1, 0, E - 2)[0] <= aw; if (g && b) hi = this.dist; else lo = this.dist; ok = b && !g; } this.dist = hi; return hi; };
+      const fits = p => { this.pitch = p; let lo = 14, hi = 700, ok = false; for (let i = 0; i < 22; i++) { this.dist = (lo + hi) / 2; this.panT = 0; for (let k = 0; k < 4; k++) { upd(); const o = px(0, 4.9, -KZ)[1] - ins.t, u = h - ins.b - px(0, 0, E + 0.3)[1]; this.panT += (o - u) / 2 / Math.abs(px(0, 0, 0.5)[1] - px(0, 0, -0.5)[1]); } upd(); const g = px(0, 0, E + 0.3)[1] - px(0, 4.9, -KZ)[1] <= ah, b = px(6.75, 0, 0)[0] - px(-6.75, 0, 0)[0] <= aw; if (g && b) hi = this.dist; else lo = this.dist; ok = b && !g; } this.dist = hi; return hi; };
       if (ins.menu) { this.pitch = 0.95; let lo = 14, hi = 110; for (let i = 0; i < 18; i++) { this.dist = (lo + hi) / 2; this.panT = 0; upd(); px(H, 0, 0)[0] - px(-H, 0, 0)[0] > aw ? lo = this.dist : hi = this.dist; } this.zMin = -9; this.zMax = 9; this.panT = 0; }
-      else { let best = 0.95, sc = 0; for (let p = 0.95; p >= 0.67; p -= 0.04) { const d = fits(p), k = Math.sin(p) ** 0.5 / d; if (k > sc) { sc = k; best = p; } } fits(best); this.zMin = this.zMax = this.panT; }
+      else { let best = 0.95, sc = 0; for (let p = 0.96; p >= 0.72; p -= 0.03) { const d = fits(p), k = Math.sin(p) ** 0.5 / d; if (k > sc) { sc = k; best = p; } } fits(best); this.zMin = this.zMax = this.panT; }
       upd(); this.ppu = px(1, 0, 0)[0] - px(0, 0, 0)[0]; this.post.mF.uniforms.air.value = this.dist + 8;
     }
     ground(px, py) { this.ray.setFromCamera({ x: px / (this.W) * 2 - 1, y: 1 - py / this.H * 2 }, this.cam); const r = this.ray.ray, k = -r.origin.y / r.direction.y; return [r.origin.x + r.direction.x * k, r.origin.z + r.direction.z * k]; }
@@ -99,7 +99,7 @@
     drop(o) { o.g.traverse(m => { if (m.isMesh && m.fig) m.fig.dispose(); }); this.sc.remove(o.g); }
     make(e) {
       const g = new T.Group(), o = { g, y: 0, hitT: 0, atk: 1, born: 0, card: e.card }; o.m = e.tower ? KF.fig(e.tower === 'king' ? 'tking' : 'tside', e.team) : KF.unit(e.card, e.team); g.add(o.m); if (!e.tower) this.move(o.m);
-      o.team = e.team; if (e.tower) { // Besatzung: Wächterin auf den Seitentürmen, König mit Kanone auf der Burg
+      o.team = e.team; if (e.tower) { g.scale.setScalar(TS); // Besatzung: Wächterin auf den Seitentürmen, König mit Kanone auf der Burg
         const k = e.tower === 'king', side = e.team > 1; o.m.rotation.y = side ? Math.PI / 2 : 0; o.crew = KF.fig(k ? 'king' : 'guard', e.team); o.crew.position.y = k ? 2.74 : 2.58; o.crew.scale.setScalar(k ? 1.25 : 1.12); g.add(o.crew); this.move(o.crew); o.aim = [Math.PI, 0, Math.PI / 2, -Math.PI / 2][e.team]; o.crew.rotation.y = o.aim;
         if (k) { o.gun = KF.fig('cannon', e.team); o.gun.position.y = 2.76; o.gun.scale.setScalar(1.15); o.gun.rotation.y = o.aim; g.add(o.gun); this.move(o.gun); }
         if (e.team) for (const w of [o.m, o.crew, o.gun]) if (w) { w.fig.far = 1; w.fig.detail(KF.lod); } // ferne Türme brauchen nicht alle Dreiecke
@@ -169,7 +169,7 @@
           for (const w of [o.crew, o.gun]) if (w) { let d = o.aim - w.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); w.rotation.y += d * Math.min(1, dt * 12); w.fig.update(dt, 0, 1); }
           if (o.gun) { const a = o.gun.rotation.y; o.gun.position.x = Math.sin(a) * 0.62; o.gun.position.z = Math.cos(a) * 0.62; o.crew.position.x = -Math.sin(a) * 0.45; o.crew.position.z = -Math.cos(a) * 0.45; }
           if (this.cheerT !== undefined && o.crew) o.crew.fig.cheer = e.team === this.cheerT; m.fig.hit.value *= 0.3; m.fig.update(dt, 0, 1); const j = o.kick * o.kick * 0.035; m.position.set(Math.sin(t * 90) * j, 0, Math.cos(t * 77) * j); const q = e.hp / e.max;
-          if (q < 0.6 && Math.random() < dt * 3) this.vfx.smoke(x + (Math.random() - 0.5) * 1.4, 2.6, z + (Math.random() - 0.5) * 1.4, 0.8, 1.7, '#3d3840', 0.55); if (q < 0.4 && Math.random() < dt * 16) { const w = (Math.random() * 3 | 0) * 2.1 + e.id; this.vfx.flame(x + Math.cos(w) * 0.85, 1.9 + Math.sin(w * 3) * 0.6, z + Math.abs(Math.sin(w)) * 0.95, 0.55 + Math.random() * 0.25, 0.5, 0.9); } continue;
+          if (q < 0.6 && Math.random() < dt * 3) this.vfx.smoke(x + (Math.random() - 0.5) * 1.1, 2.1, z + (Math.random() - 0.5) * 1.4, 0.8, 1.7, '#3d3840', 0.55); if (q < 0.4 && Math.random() < dt * 16) { const w = (Math.random() * 3 | 0) * 2.1 + e.id; this.vfx.flame(x + Math.cos(w) * 0.7, 1.5 + Math.sin(w * 3) * 0.6, z + Math.abs(Math.sin(w)) * 0.95, 0.55 + Math.random() * 0.25, 0.5, 0.9); } continue;
         }
         const L = e.layer, ty = L === 'a' ? 1.9 : L === 'u' && e.surf <= 0 ? -2.6 * e.s.scale : 0; o.y += (ty - o.y) * Math.min(1, dt * 9); let d = e.face - m.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.rotation.y += d * Math.min(1, dt * 10);
         const w = e.moving && !(e.wait > 0) ? 1 : 0, ph = t * e.s.speed * 5.5 + e.id, k = Math.max(0, 1 - o.atk * 3.2), sw = Math.sin(k * Math.PI);
@@ -177,7 +177,7 @@
         if (this.cheerT !== undefined) m.fig.cheer = e.team === this.cheerT; if (m.visible) m.fig.update(e.wait > 0 && o.born > 1 ? 0 : dt, w, 0.55 + e.s.speed * 0.3 / Math.sqrt(e.s.scale) * (e.buff > 0 ? 1.4 : 1));
         // Einsatz: aus der Luft fallen, beim Aufprall stauchen
         const FT = 0.32, fall = o.born < FT && L !== 'u' && !(this.hide && e.team > 1) ? (1 - (o.born / FT) ** 2) * 7 : 0; m.fig.air = fall > 0 && !!m.fig.d.clips.fall; if (!o.down && o.born >= FT) { o.down = true; if (o.born < 2) { if (L === 'g') m.fig.once('land', 1.4); const big = e.s.r > 0.6; this.vfx.dust(x, z, big ? 12 : 6, big ? 4 : 2.6, big ? 0.6 : 0.38, '#e0cfae'); if (big) this.vfx.shock(x, 0.15, z, 2.2, '#ffe9c4', 0.35); this.ring(x, z, (e.s.r + 0.6) * 1.5, KF.TEAMS[e.team].lite, 0.4, 0.16); if (big) this.shake = Math.max(this.shake, 0.3); if (this.onland) this.onland(e); } }
-        const ld = o.born - FT, sq = ld > 0 && ld < 0.4 ? Math.sin(ld / 0.4 * Math.PI * 2) * Math.exp(-ld * 6) * 0.42 : fall > 0 ? -0.18 : 0, at = o.atk < 0.35 ? Math.sin(o.atk / 0.35 * Math.PI * 2) * 0.07 * (o.crit ? 2.5 : 1) : 0, hk = o.kick * 0.09, q = 1.62 * e.s.scale * (1 + 0.07 * e.grown); if (o.atk > 0.4) o.crit = 0;
+        const ld = o.born - FT, sq = ld > 0 && ld < 0.4 ? Math.sin(ld / 0.4 * Math.PI * 2) * Math.exp(-ld * 6) * 0.42 : fall > 0 ? -0.18 : 0, at = o.atk < 0.35 ? Math.sin(o.atk / 0.35 * Math.PI * 2) * 0.07 * (o.crit ? 2.5 : 1) : 0, hk = o.kick * 0.09, q = 1.42 * e.s.scale * (1 + 0.07 * e.grown); if (o.atk > 0.4) o.crit = 0;
         m.position.y = o.y + fall + (L === 'a' ? Math.sin(t * 3 + e.id) * 0.12 : 0); m.visible = o.y > -2.2 * e.s.scale; m.scale.set(q * (1 + sq * 0.6 - at + hk), q * (1 - sq + at - hk), q * (1 + sq * 0.6 - at + hk)); m.rotation.x = -0.22 * o.kick * (e.s.r > 0.8 ? 0.3 : 1);
         o.blob.visible = o.y > -0.5; o.blob.scale.setScalar((e.s.r + 0.42) * e.s.scale * 1.35 * (L === 'a' ? 0.9 : 1) / (1 + fall * 0.12));
         if (w && L === 'g') { const big = e.s.r > 0.6; o.walk = (o.walk || 0) + dt * (0.55 + e.s.speed * 0.3) * (big ? 1.9 : 2.5); if (o.walk > 1) { o.walk -= 1; this.vfx.add({ f: KF.FX.smoke + (Math.random() * 6 | 0), x: x - Math.sin(e.face) * 0.2, y: 0.18, z: z - Math.cos(e.face) * 0.2, vy: 0.4, s0: 0.12 + e.s.r * 0.15, s1: 0.3 + e.s.r * 0.45, l: 0.5, a: 0.55, rot: Math.random() * 6, c: this.vfx.col('#d9c7a2') }); if (this.onstep && big) this.onstep(e, x); } }
@@ -214,7 +214,7 @@
       const g = this.g2, v = this.v || (this.v = new T.Vector3()); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.W, this.H); const u = Math.max(0.8, Math.min(1.5, this.ppu / 27)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       for (const o of this.u.values()) {
         const e = o.e; if (!e || e.hp <= 0 || !o.g.visible) continue; const tw = !!e.tower; if (!tw && e.hp >= e.max && !(e.shield > 0)) continue;
-        const hh = tw ? (e.tower === 'king' ? 5.4 : 4.7) : e.layer === 'u' && e.surf <= 0 ? 1.5 : Math.max(0, o.y) + (2.1 + e.s.r * 1.6) * e.s.scale; v.set(o.g.position.x, hh, o.g.position.z).project(this.cam);
+        const hh = tw ? (e.tower === 'king' ? 5.4 : 4.7) * TS : e.layer === 'u' && e.surf <= 0 ? 1.5 : Math.max(0, o.y) + (2.1 + e.s.r * 1.6) * e.s.scale; v.set(o.g.position.x, hh, o.g.position.z).project(this.cam);
         const x = (v.x + 1) / 2 * this.W, y = (1 - v.y) / 2 * this.H, w = (tw ? 46 : 18 + e.s.r * 24) * u, h = (tw ? 9 : 5.5) * u; g.fillStyle = '#17203a'; g.beginPath(); g.roundRect(x - w / 2 - 1.5, y - h / 2 - 1.5, w + 3, h + 3, 3); g.fill(); g.fillStyle = KF.TEAMS[e.team].main; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, Math.max(2, w * e.hp / e.max), h, 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - w / 2, y - h / 2, Math.max(2, w * e.hp / e.max), h * 0.4);
         if (e.shield > 0) { g.fillStyle = '#c9f6ff'; g.fillRect(x - w / 2, y - h / 2 - 4 * u, w * e.shield / e.smax, 3 * u); }
         if (tw) { g.font = `${Math.round(13 * u)}px "Lilita One",sans-serif`; g.lineWidth = 3; g.strokeStyle = '#17203a'; g.fillStyle = '#fff'; g.strokeText(Math.ceil(e.hp), x, y - 11 * u); g.fillText(Math.ceil(e.hp), x, y - 11 * u); }

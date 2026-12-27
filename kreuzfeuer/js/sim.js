@@ -281,7 +281,7 @@
       if (e.s.burn && (e.bt = (e.bt || 0) - dt) <= 0) { e.bt = 0.5; for (const o of this.ents) if (!o.tower && this.hostile(e.team, o) && this.layerOf(o) === this.layerOf(e) && D(o, e) < 1.5 + o.s.r) { this.why = { id: 'burn', x: e.x, z: e.z }; this.hurt(o, e.s.burn * 0.5, e); this.why = null; } }
       const s = e.s, f = (e.slow > 0 ? 0.55 : 1) * (e.buff > 0 ? 1.35 : 1) * (e.s.fury && e.hp < e.max * 0.5 ? e.s.fury : 1); e.slow -= dt; e.buff -= dt; e.cd -= dt * f; e.surf -= dt; e.moving = false;
       let t = this.byId.get(e.tid);
-      const inR = o => D(e, o) - o.s.r - s.r <= s.range;
+      const inR = o => !(o.tower && inMid(e)) && D(e, o) - o.s.r - s.r <= s.range;
       if (!t || t.hp <= 0 || !this.canHit(s.hits, t) || t.tower || !inR(t)) {
         t = s.bOnly ? null : this.nearest(e, Math.max(4.2, s.range + 0.6), true);
         if (!t) { let bd = 1e9; for (const w of this.teams[RIVAL[e.team]].towers) if (w.hp > 0) { let d = D(e, w); if (e.layer !== 'a') { const f = field(w.nav), k = near(f, e.x, e.z); if (k >= 0) d = f[k]; } if (d < bd) { bd = d; t = w; } } }
@@ -332,7 +332,7 @@
       const hand = T.hand.map((id, i) => ({ id, i, s: T.st[id] })).filter(c => c.s.cost <= T.energy); if (!hand.length) return;
       const L = e => toLocal(T.i, e.x, e.z);
       const foes = this.ents.filter(e => !e.tower && e.team !== T.i && e.hp > 0);
-      const danger = foes.filter(e => { const [x, z] = L(e); return z > (e.team === T.rival ? 2 : 6) && Math.abs(x) < C.HALF; }).sort((a, b) => L(b)[1] - L(a)[1]);
+      const danger = foes.filter(e => { const [x, z] = L(e); return z > (e.team === T.rival ? 2 : 5.4) && Math.abs(x) < C.HALF; }).sort((a, b) => L(b)[1] - L(a)[1]);
       const put = (c, lx, lz) => { const [x, z] = toWorld(T.i, clamp(lx, -5.7, 5.7), clamp(lz, C.HALF + 0.1, C.END - 0.7)); return this.play(T.i, c.i, x, z); };
       const spells = hand.filter(c => c.s.spell), units = hand.filter(c => !c.s.spell);
       for (const c of spells) {
@@ -349,7 +349,7 @@
       if (!units.length || T.energy < T.bot.save * (this.speed() > 1 ? 0.75 : 1)) return;
       const lane = this.rnd() < 0.5 ? -1 : 1, tank = units.find(c => c.s.hp > 1900), c = tank && this.rnd() < 0.7 ? tank : this.pick(units);
       const front = this.ents.find(o => o.team === T.i && !o.tower && o.s.hp > 1200 && L(o)[1] > 0);
-      put(c, front ? L(front)[0] + (this.rnd() - 0.5) * 2 : lane * (3 + this.rnd() * 2), c === tank ? 10.4 : front ? Math.max(C.HALF + 0.3, L(front)[1] + 1.5) : C.HALF + 0.3 + this.rnd() * 2);
+      put(c, front ? L(front)[0] + (this.rnd() - 0.5) * 2 : lane * (3 + this.rnd() * 2), c === tank ? 8.8 : front ? Math.max(C.HALF + 0.3, L(front)[1] + 1.5) : C.HALF + 0.3 + this.rnd() * 2);
     }
   }
   const LEVELS = { easy: { name: 'Leicht', pace: 2.6, save: 9.5, rate: 0.75 }, normal: { name: 'Normal', pace: 1.3, save: 7.5, rate: 1 }, hard: { name: 'Schwer', pace: 0.7, save: 6, rate: 1.2 } };
