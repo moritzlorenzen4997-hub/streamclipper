@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Schattenklinge</title>
+<meta name="claude:search" content="3D-Action-Adventure in deutscher Sprache, ein Märchen-Rollenspiel im Geist von Fable. Ein vermummter Wanderer mit violett brennendem Säbel erkundet vier Täler: Eichental, Blumenmeer, Dunkeltal und Tal der Naturgewalten. Mit Dörfern, Aufträgen, Gesinnung, Kämpfen und Bossen, spielbar mit Touch oder Tastatur und Maus.">
+<meta name="theme-color" content="#17151f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;1,500&family=Grenze+Gotisch:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div id="tl"><img src="img/portrait.jpg" alt=""><div id="bars">
+    <div class="bar hp" role="img" aria-label="Leben"><i id="hpG"></i><i id="hp"></i><span id="hpT"></span></div>
+    <div class="bar mp" role="img" aria-label="Wille"><i id="mp"></i></div>
+    <div id="stats"><span id="lvl">Stufe 1</span><span id="gold">0 Gold</span></div>
+    <div class="bar xp" role="img" aria-label="Erfahrung"><i id="xp"></i></div>
+    <div id="curse" hidden>Verflucht: Such das Licht einer Laterne</div></div></div>
+  <div id="tr"><button id="bMenu" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="bMap" aria-label="Karte öffnen"><canvas id="mini" width="132" height="132"></canvas></button></div>
+  <div id="quest"><b id="qN"></b><span id="qT"></span></div>
+  <div id="boss" hidden><b id="bossN"></b><div class="bar"><i id="bossB"></i></div></div>
+  <div id="zone"><b></b><span></span></div>
+  <div id="toast" role="status"></div>
+  <button id="act" hidden></button>
+  <div id="stick"><i></i></div>
+  <div id="btns">
+    <button id="bAtk" aria-label="Angriff"><svg viewBox="0 0 48 48"><path d="M8 40l6-6m-3-5l8 8M15 33C26 27 35 18 41 6c1 15-8 25-21 32"/></svg></button>
+    <button id="bRoll" aria-label="Ausweichrolle"><svg viewBox="0 0 48 48"><path d="M10 27a14 14 0 1 1 5 9M6 21l4 7 7-4"/></svg></button>
+    <button id="bCast" aria-label="Schattenfeuer"><svg viewBox="0 0 48 48"><path d="M24 5c2 9 11 13 11 24a11 11 0 0 1-22 0c0-5 3-8 5-11 0 4 2 6 4 7-1-8 0-14 2-20z"/></svg></button>
+    <button id="bPot" aria-label="Heiltrank"><svg viewBox="0 0 48 48"><path d="M19 6h10M21 7v11L11 35a5 5 0 0 0 4 8h18a5 5 0 0 0 4-8L27 18V7M15 31h18"/></svg><em id="pot">3</em></button>
+  </div>
+</div>
+<div id="dlg" class="panel" hidden><b id="dN"></b><p id="dT"></p><div id="dC"></div></div>
+<div id="title">
+  <div id="art"></div>
+  <div id="tx"><h1>Schattenklinge</h1><p>Vier Täler, vier Herzsplitter und eine Klinge, die flüstert.</p>
+    <div id="load"><div class="bar"><i id="lb"></i></div><span id="lt">Berge werden geformt</span></div>
+    <div id="menu" hidden><button id="go" class="btn">Abenteuer beginnen</button><button id="cont" class="btn" hidden>Weiterspielen</button>
+      <label>Grafik <select id="qual"><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></label></div></div>
+</div>
+<div id="pause" class="ov" hidden><div class="panel"><h2>Rast</h2>
+  <canvas id="map" width="640" height="640"></canvas>
+  <div id="splits"></div><p id="align"></p>
+  <label class="row">Musik <input type="checkbox" id="oMus" checked></label><label class="row">Geräusche <input type="checkbox" id="oSnd" checked></label><label class="row">Bewegungsunschärfe <input type="checkbox" id="oBlur" checked></label>
+  <label class="row">Grafik <select id="qual2"><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></label>
+  <div id="help"></div><button class="btn" id="resume">Weiter</button><button class="btn sec" id="reset">Neues Spiel beginnen</button></div></div>
+<div id="lvlup" class="ov" hidden><div class="panel"><h2>Stufe <span id="luN"></span></h2><p>Worauf vertraust du?</p><div id="luC"></div></div></div>
+<div id="end" class="ov" hidden><div class="panel"><h2 id="eH"></h2><p id="eT"></p><button class="btn" id="eB">Weiterziehen</button></div></div>
+<div id="dead" class="ov" hidden><div class="panel"><h2>Die Klinge hält dich fest</h2><p>„Noch nicht“, flüstert sie. Du verlierst ein Zehntel deines Goldes.</p><button class="btn" id="dB">Aufstehen</button></div></div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
