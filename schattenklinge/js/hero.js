@@ -1,7 +1,8 @@
 // Der Wanderer: nach dem Titelbild gebaut. Stoffe, Gesicht, Tasche und Flicken stammen als Ausschnitte aus dem Bild.
 import { THREE as T, clamp, lerp, sstep, patch, rng } from './core.js';
 import { P, mtx } from './build.js';
-import { CM, cmats, Parts, Rig, Cape, loft, head, hand, makeSword, two, wTorso, wArm, wLeg, wSkirt, wB } from './chars.js';
+import { headGeo, addHands, moveSet } from './figuren.js';
+import { CM, cmats, Parts, Rig, Cape, loft, makeSword, two, wTorso, wArm, wLeg, wSkirt, wB } from './chars.js';
 const TX = {}, I = () => new T.Matrix4(), TAU = Math.PI * 2;
 
 export async function loadHero() {
@@ -60,10 +61,15 @@ function hood(k) {
 }
 const foot = (p, mat, s, c, sole) => { const w = wB(s > 0 ? 13 : 16), x = s * .1; p.add(mat, loft([[0, .03, .022], [.03, .044, .05], [.09, .044, .062, 0, .006], [.15, .049, .05, 0, .01], [.2, .051, .042, 0, .011], [.25, .042, .034, 0, .01], [.285, .024, .022, 0, .004], [.296, .002, .002]].map(r => [-r[0], ...r.slice(1)]), { n: 18, wrink: .025, sub: 4 }), w, c, mtx(x, .056, -.078, -Math.PI / 2, 0, 0)); const g = new T.CylinderGeometry(1, 1, .016, 20); g.scale(.049, 1, .15); p.add('hLeder', g, w, sole, mtx(x, .009, .062)); p.add('hLeder', P.box(.07, .024, .07, 3), w, sole, mtx(x, .013, -.05)); };
 
+// Gesicht: echte Kopfform, davor das Gesicht aus dem Bild gelegt; darüber Kapuzenschatten
+function face(rig) {
+  const g = headGeo('m1').clone(), q = g.attributes.position, u = g.attributes.uv, c = g.attributes.color, N = g.attributes.normal, Y = [[1.48, 203], [1.54, 196], [1.565, 187], [1.611, 155], [1.655, 136], [1.679, 123], [1.72, 118], [1.9, 117]];
+  for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i); let k = 0; while (k < Y.length - 2 && Y[k + 1][0] < y) k++; const py = lerp(Y[k][1], Y[k + 1][1], clamp((y - Y[k][0]) / (Y[k + 1][0] - Y[k][0]))), kq = sstep(125, 160, py), px = clamp(331 + x * (x < 0 ? 720 : 520), lerp(306, 281, kq), lerp(352, 357, kq)); u.setXY(i, (px - 262) / 110 * .5, 1 - (py - 108) / 100); const d = (1 - .93 * sstep(1.655, 1.685, y)) * (.25 + .75 * sstep(-.02, .05, z)) * (1 - .6 * sstep(1.56, 1.5, y)); c.setXYZ(i, d, d, d); }
+  const m = new T.SkinnedMesh(g, CM.hFace); m.bind(rig.sk, new T.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; rig.root.add(m); rig.meshes.push(m);
+}
 export function makeHero(scene) {
   if (!CM.cloth) cmats(); mats(); const p = new Parts(), W = 0xffffff, SK = 0x6b4836;
   // Gesicht: planar aus dem Bild auf den Kopf gelegt, oberhalb der Nase im Kapuzenschatten
-  { const t = new Parts(); head(t, { skin: SK, shade: 1 }); const g = t.m.skin[0].g, q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i); let px = 329 + x * (x < 0 ? 820 : 470), py = 192 - (y - 1.568) * 641; const up = sstep(1.7, 1.73, y); py = clamp(lerp(py, 118, up), 117, 204); const kq = sstep(140, 165, py); px = clamp(lerp(px, 320, up), lerp(308, 272, kq), lerp(350, 364, kq)); if (q.getZ(i) < .02) { px = 292; py = 122; } u.setXY(i, (px - 262) / 110 * .5, 1 - (py - 108) / 100); } p.add('hFace', g, wB(4), W); }
   p.add('skin', loft([[1.6, .038, .044, 0, -.012], [1.54, .044, .048, 0, -.004], [1.48, .062, .06], [1.44, .11, .085], [1.3, .13, .1, 0, .005]], { n: 18 }), (x, y) => two(2, 3, sstep(1.46, 1.54, y)), 0x4e3329);
   // Kapuze mit umgeschlagenem Rand
   const wH = (x, y) => two(2, 4, sstep(1.5, 1.62, y)); p.add('hMoos2', hood(0), wH, W); p.add('hMoos2', hood(1), wH, 0x0c0a08);
@@ -88,7 +94,7 @@ export function makeHero(scene) {
   // Brustriemen von der linken Schulter zur rechten Hüfte
   { const c = new T.CatmullRomCurve3([[.13, 1.44, .1], [.075, 1.33, .137], [0, 1.2, .148], [-.09, 1.07, .152], [-.165, .97, .095], [-.15, 1.05, -.1], [0, 1.25, -.14], [.12, 1.42, -.08]].map(q => new T.Vector3(...q)), true), n = 60; const g = grid(4, n, (u, v) => { const o = c.getPointAt(v), t = c.getTangentAt(v), out = new T.Vector3(o.x, 0, o.z).normalize(), s = new T.Vector3().crossVectors(t, out).normalize(); const k = (u - .5) * .052, e = u === 0 || u === 1 ? 0 : .006; return [o.x + s.x * k + out.x * e, o.y + s.y * k, o.z + s.z * k + out.z * e, u * .1, v * 3]; }); CM.hLeder.side = T.DoubleSide; p.add('hLeder', g, wTorso, 0xffe0c8); const f = mtx(-.028, 1.155, .16, 0, 0, .62); for (const [x, y, w, h] of [[-.033, 0, .007, .06], [.033, 0, .007, .06], [0, .03, .072, .007], [0, -.03, .072, .007], [0, 0, .006, .06]]) p.add('metal', P.box(w, h, .008), wTorso, 0xb0925a, f.clone().multiply(mtx(x, y, 0))); }
   // Ärmel in vielen Falten
-  for (const s of [1, -1]) { const rows = []; for (let i = 0; i <= 26; i++) { const t = i / 26, y = lerp(1.475, .925, t), b = i % 2 ? 1 : .93 - .03 * Math.sin(i * 1.7), r = lerp(.074, .053, t) * b * (t < .06 ? .72 : 1) * (1 + .12 * Math.exp(-((t - .82) ** 2) * 90)); rows.push([y, r, r * 1.06, s * lerp(.178, .2, sstep(0, .1, t)) + .003 * Math.sin(i * 2.1), .003 * Math.cos(i * 1.3)]); } p.add('hHose', loft(rows, { n: 18, wrink: .05, seed: s * 2, sub: 2 }), wArm(s), 0xb9a3b4); p.add('hLeder', loft([[.96, .05, .054, s * .2], [.95, .053, .057, s * .2], [.9, .046, .05, s * .2], [.885, .042, .047, s * .2]], { n: 16 }), wArm(s), 0x7d6a80); hand(p, s, SK); }
+  for (const s of [1, -1]) { const rows = []; for (let i = 0; i <= 26; i++) { const t = i / 26, y = lerp(1.475, .925, t), b = i % 2 ? 1 : .93 - .03 * Math.sin(i * 1.7), r = lerp(.074, .053, t) * b * (t < .06 ? .72 : 1) * (1 + .12 * Math.exp(-((t - .82) ** 2) * 90)); rows.push([y, r, r * 1.06, s * lerp(.178, .2, sstep(0, .1, t)) + .003 * Math.sin(i * 2.1), .003 * Math.cos(i * 1.3)]); } p.add('hHose', loft(rows, { n: 18, wrink: .05, seed: s * 2, sub: 2 }), wArm(s), 0xb9a3b4); p.add('hLeder', loft([[.96, .05, .054, s * .2], [.95, .053, .057, s * .2], [.9, .046, .05, s * .2], [.885, .042, .047, s * .2]], { n: 16 }), wArm(s), 0x7d6a80); }
   // Ausgebeulte Hose mit Flicken
   p.add('hHose', loft([[1.0, .15, .12], [.93, .172, .135], [.85, .178, .14], [.8, .15, .12]], { n: 20, wrink: .02 }), (x, y) => two(0, x > 0 ? 11 : 14, sstep(.95, .8, y) * .5), W);
   for (const s of [1, -1]) p.add('hHose', loft([[.93, .082, .11, s * .085], [.8, .102, .12, s * .098], [.68, .1, .115, s * .1], [.6, .11, .118, s * .1], [.53, .124, .13, s * .1, .006], [.475, .124, .128, s * .1, .006], [.44, .09, .094, s * .1]].concat(s > 0 ? [[.4, .086, .09, s * .1], [.34, .092, .096, s * .1, .004], [.29, .074, .078, s * .1], [.25, .084, .088, s * .1]] : []), { n: 24, wrink: .06, fold: .035, fq: 5, seed: s * 3, sub: 6 }), wLeg(s), s > 0 ? 0xd0c4bc : W); p.add('hFetz', drape({ top: .32, prof: [[0, .072, .076], [.05, .08, .084], [.16, .088, .092]], a0: () => 0, a1: () => TAU, len: () => .15, fold: .05, m: 8, n: 40 }).translate(.1, 0, 0), wLeg(1), 0xe8d8c8);
@@ -107,7 +113,7 @@ export function makeHero(scene) {
     const m = mtx(X - .03, 1.53, -.3, 0, 0, Math.PI / 2 - .06), rows = []; for (let i = 0; i <= 20; i++) { const y = .27 - i * .027, e = Math.min(1, (1 - Math.abs(y) / .285) * 6), r = .112 * (.86 + .14 * e) * (i === 6 || i === 14 ? .93 : 1); rows.push([y, r, r]); } p.add('hRolle', loft(rows, { n: 26, wrink: .02, fold: .02, fq: 5 }), w, W, m);
     for (const e of [-1, 1]) { const g = grid(140, 5, (u, v) => { const a = u * TAU * 3.3, r = .012 + .088 * u, b = v * Math.PI; return [Math.cos(a) * (r + .014 * Math.cos(b)), .02 * Math.sin(b), Math.sin(a) * (r + .014 * Math.cos(b)), a * .12, v * .1]; }); CM.hRolle.side = T.DoubleSide; p.add('hRolle', g, w, W, m.clone().multiply(mtx(0, e * .262, 0, e > 0 ? 0 : Math.PI))); }
     for (const e of [-.105, .105]) p.add('hLeder', loft([[.016, .108, .108], [.014, .115, .115], [-.014, .115, .115], [-.016, .108, .108]], { n: 26 }), w, 0x806a60, m.clone().multiply(mtx(0, e, 0))); }
-  const rig = new Rig(p, { side: 1 }); rig.armed = rig.hold = true; scene.add(rig.root);
+  const rig = new Rig(p, { side: 1 }); rig.armed = rig.hold = rig.face = true; rig.mo = moveSet({ seed: 2 }); scene.add(rig.root); face(rig); addHands(rig, 'm1', { grip: 'L', tone: 0xc49a84 });
   rig.sword = makeSword(); rig.bones[7].add(rig.sword.group); rig.sword.group.position.set(0, -.075, .012);
   // Langer Stoffumhang mit Simulation, gleicher Stoff aus dem Bild
   const cape = rig.cape = new Cape(rig, scene), u = cape.g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1.55, (1 - u.getY(i)) * 1.13); cape.g.setAttribute('color', new T.BufferAttribute(new Float32Array(u.count * 3).fill(1), 3)); cape.mesh.material = CM.hCape;

@@ -1,3 +1,8 @@
+@font-face{font-family:Alegreya;font-weight:500;src:url(fonts/alegreya-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Alegreya;font-weight:700;src:url(fonts/alegreya-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Alegreya;font-weight:500;font-style:italic;src:url(fonts/alegreya-500i.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Grenze Gotisch";font-weight:500;src:url(fonts/grenze-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Grenze Gotisch";font-weight:700;src:url(fonts/grenze-700.woff2) format("woff2");font-display:swap}
 :root{--ink:#f1eadb;--dim:#b9b0a2;--bg:#17151f;--vio:#a457ff;--gold:#e8bd62;--line:rgba(232,215,180,.28);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -81,3 +86,5 @@ select{min-height:44px;padding:4px 10px;border-radius:10px;border:1px solid var(
 @media(min-width:900px){#art{background-position:50% 18%;background-size:min(100%,1200px) auto;}#tx{text-align:left;padding-left:7vw}#load,#menu{margin:0}#tx p{margin-left:0}#boss{top:calc(24px + var(--st))}#act{bottom:20%}#toast{bottom:28%}#bMap{width:138px;height:138px}#menu label{justify-content:flex-start}}
 @media(max-height:480px){#dlg{padding:10px 16px}#dlg p{margin:2px 0 8px;min-height:2.6em}#dC{flex-direction:row}#dC button{font-size:15px;line-height:1.2;padding:6px 10px}#btns{transform:scale(.86);transform-origin:100% 100%}#boss{top:calc(12px + var(--st))}#act{bottom:12%}#toast{bottom:26%}#tx{padding-top:40px;padding-bottom:12px}#quest{top:calc(92px + var(--st))}}
 @media(prefers-reduced-motion:reduce){#zone,#toast,#title{transition:none}}
+
+#quest{pointer-events:auto;cursor:pointer}#pause h3{margin:14px 0 4px;color:var(--gold);font-size:18px}#pause ul{list-style:none;margin:0;padding:0;font-size:16px;line-height:1.35}#pause li{padding:3px 0}#pause li b{margin-right:6px}#pause li.ok{opacity:.6}#cred{font-size:13px;opacity:.7;margin-top:14px}

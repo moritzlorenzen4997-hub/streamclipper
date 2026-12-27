@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'de.schattenklinge.spiel'
+  compileSdk 35
+  defaultConfig { applicationId 'de.schattenklinge.spiel'; minSdk 26; targetSdk 35; versionCode((System.getenv('BUILD_NR') ?: '1') as int); versionName "1.${System.getenv('BUILD_NR') ?: '0'}" }
+  buildFeatures { buildConfig true }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  // Bilder und Schriften sind schon gepackt: unverändert ablegen, damit sie schneller laden
+  androidResources { noCompress 'jpg', 'webp', 'woff2' }
+}
+// Das Spiel selbst liegt in ../../schattenklinge und wird beim Bauen in die App kopiert
+def spiel = tasks.register('spielKopieren', Sync) { from('../../schattenklinge'); into(layout.buildDirectory.dir('spiel/www')) }
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('spiel'))
+tasks.named('preBuild') { dependsOn spiel }

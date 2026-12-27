@@ -11,7 +11,7 @@ export const NPCS = [
   { id: 'v3', name: 'Dorfkind Emil', x: -178, z: 168, o: { child: 1, seed: 23, top: 0x3a6a9a }, wander: 10, bark: 'kid', fast: 1 },
   { id: 'v4', name: 'Dorfkind Greta', x: -174, z: 185, o: { child: 1, fem: 1, seed: 24, top: 0xc85a5a, bot: 0x8a4a5a }, wander: 10, bark: 'kid', fast: 1 },
   { id: 'v5', name: 'Fischer Ole', x: -209, z: 193, o: { seed: 25, beard: 1, top: 0x3a4a5a, hair: 0x8a8078 }, stay: 1 },
-  { id: 'v6', name: 'Schmied Bertram', x: -165, z: 182, o: { seed: 26, beard: 1, top: 0x4a3a34, hair: 0x1e1814, scale: 1.08 }, wander: 5, bark: 'folk' },
+  { id: 'v6', name: 'Schmied Bertram', x: -165, z: 182, o: { seed: 26, beard: 1, top: 0x4a3a34, hair: 0x1e1814, scale: 1.08 }, wander: 4, bark: 'folk', act: 'work' },
   { id: 'v7', name: 'Magd Rosa', x: -186, z: 172, o: { fem: 1, seed: 27, apron: 1, hair: 0xa87a3e }, wander: 9, bark: 'folk' },
   { id: 'krake', name: 'Zöllner Krake', x: 4, z: 169, o: { seed: 31, hood: 0x4a3a30, mask: 0x7a2a2a, top: 0x3a3a3a, weapon: 'club' }, stay: 1 },
   // Honighag

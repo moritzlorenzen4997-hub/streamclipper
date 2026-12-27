@@ -6,8 +6,6 @@
 <title>Schattenklinge</title>
 <meta name="claude:search" content="3D-Action-Adventure in deutscher Sprache, ein Märchen-Rollenspiel im Geist von Fable. Ein vermummter Wanderer mit violett brennendem Säbel erkundet vier Täler: Eichental, Blumenmeer, Dunkeltal und Tal der Naturgewalten. Mit Dörfern, Aufträgen, Gesinnung, Kämpfen und Bossen, spielbar mit Touch oder Tastatur und Maus.">
 <meta name="theme-color" content="#17151f">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;1,500&family=Grenze+Gotisch:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -44,10 +42,10 @@
 </div>
 <div id="pause" class="ov" hidden><div class="panel"><h2>Rast</h2>
   <canvas id="map" width="640" height="640"></canvas>
-  <div id="splits"></div><p id="align"></p>
-  <label class="row">Musik <input type="checkbox" id="oMus" checked></label><label class="row">Geräusche <input type="checkbox" id="oSnd" checked></label><label class="row">Bewegungsunschärfe <input type="checkbox" id="oBlur" checked></label>
+  <div id="splits"></div><h3>Nebenaufträge</h3><ul id="sides"></ul><h3>Ausrüstung</h3><ul id="tals"></ul><p id="align"></p>
+  <label class="row">Musik <input type="checkbox" id="oMus" checked></label><label class="row">Geräusche <input type="checkbox" id="oSnd" checked></label><label class="row">Dialoge vorlesen <input type="checkbox" id="oVox" checked></label><label class="row">Bewegungsunschärfe <input type="checkbox" id="oBlur" checked></label>
   <label class="row">Grafik <select id="qual2"><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></label>
-  <div id="help"></div><button class="btn" id="resume">Weiter</button><button class="btn sec" id="reset">Neues Spiel beginnen</button></div></div>
+  <div id="help"></div><button class="btn" id="resume">Weiter</button><button class="btn sec" id="reset">Neues Spiel beginnen</button><p id="cred">Köpfe, Hände, Tiere und Bewegungen: Microsoft Rocketbox (MIT). 3D: three.js (MIT). Schriften: Alegreya, Grenze Gotisch (OFL).</p></div></div>
 <div id="lvlup" class="ov" hidden><div class="panel"><h2>Stufe <span id="luN"></span></h2><p>Worauf vertraust du?</p><div id="luC"></div></div></div>
 <div id="end" class="ov" hidden><div class="panel"><h2 id="eH"></h2><p id="eT"></p><button class="btn" id="eB">Weiterziehen</button></div></div>
 <div id="dead" class="ov" hidden><div class="panel"><h2>Die Klinge hält dich fest</h2><p>„Noch nicht“, flüstert sie. Du verlierst ein Zehntel deines Goldes.</p><button class="btn" id="dB">Aufstehen</button></div></div>

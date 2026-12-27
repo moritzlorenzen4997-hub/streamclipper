@@ -1,0 +1,39 @@
+name: Schattenklinge APK
+on:
+  push:
+    branches: ['claude/**', main]
+    paths: ['schattenklinge/**', 'android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'apk-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      # Gleicher Debug-Schlüssel bei jedem Bau, damit neue Fassungen über alte installiert werden können
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: debug-schluessel-1 }
+      - run: gradle --no-daemon -p android assembleDebug
+        env: { BUILD_NR: '${{ github.run_number }}' }
+      - run: mv android/app/build/outputs/apk/debug/app-debug.apk Schattenklinge.apk && ls -l Schattenklinge.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Schattenklinge-APK, path: Schattenklinge.apk, compression-level: 0 }
+  probe:
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Schattenklinge-APK }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: bash android/probe.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: Probe, path: probe }
