@@ -110,9 +110,12 @@ func schritt(dt: float, d := 0.0) -> void:
 		kopf.set_blend_shape_value(0, move_toward(kopf.get_blend_shape_value(0), maxf(0.0, sin(t * 17.0) * 0.5 + sin(t * 27.0 + 1.0) * 0.4 + 0.25) if redet else 0.0, _acc * 12.0))
 	_acc = 0.0
 
+static func ding(modell: String) -> Mesh:
+	if not dinge.has(modell): var s: Node = load("res://assets/dinge/" + modell + ".gltf").instantiate(); dinge[modell] = s.find_children("*", "MeshInstance3D", true, false)[0].mesh; s.free()
+	return dinge[modell]
 func gib(modell: String, knochen := "weapon_R", dreh := Vector3.ZERO, lage := Vector3.ZERO, gr := 1.0) -> MeshInstance3D:
-	var b := BoneAttachment3D.new(); b.bone_name = knochen; sk.add_child(b); if not dinge.has(modell): var s: Node = load("res://assets/dinge/" + modell + ".gltf").instantiate(); dinge[modell] = s.find_children("*", "MeshInstance3D", true, false)[0].mesh; s.free()
-	var m := MeshInstance3D.new(); m.mesh = dinge[modell]; b.add_child(m); m.rotation = dreh; m.position = lage; m.scale = Vector3.ONE * gr; m.set_meta("halter", b); return m
+	var b := BoneAttachment3D.new(); b.bone_name = knochen; sk.add_child(b); 
+	var m := MeshInstance3D.new(); m.mesh = ding(modell); b.add_child(m); m.rotation = dreh; m.position = lage; m.scale = Vector3.ONE * gr; m.set_meta("halter", b); return m
 
 func schatten(an: bool) -> void: for m in netze: m.cast_shadow = 1 if an else 0
 var _nurs := false

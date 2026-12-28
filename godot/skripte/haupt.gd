@@ -61,7 +61,10 @@ func _laden(c: Node) -> void:
 	n.append("tiere/hund"); await get_tree().process_frame
 	for i in n.size():
 		if not Figur.lager.has(n[i]): Figur.lager[n[i]] = load("res://assets/" + n[i] + ".gltf")
+		Figur.neu(n[i]).free()
 		if i % 3 == 0: b.value = 100.0 * i / n.size(); await get_tree().process_frame
+	var hand := []; for x in ResourceLoader.list_directory("res://assets/dinge"): var k := x.get_basename(); if x.ends_with(".gltf") and (k.begins_with("w_") or k.begins_with("schild_") or k.begins_with("zeug_")): hand.append(k)
+	for i in hand.size(): Figur.ding(hand[i]); if i % 3 == 0: await get_tree().process_frame
 	Ton.vorladen()
 
 func _rundgang() -> void:
@@ -72,6 +75,7 @@ func _rundgang() -> void:
 		for x in n:
 			var f := Figur.neu(x); schau.add_child(f); f.position = p + Vector3((i % 9 - 4) * 1.1, 0, 5.0 + i / 9 * 1.6); f.position.y = W.H(f.position.x, f.position.z); f.spiel("steh"); f.schritt(0.1); l.append(f); i += 1
 			if i % 6 == 0: bal.value = 100.0 * i / n.size() * 0.5; await get_tree().process_frame
+		var dn := 0; for k in Figur.dinge: var m := MeshInstance3D.new(); m.mesh = Figur.dinge[k]; schau.add_child(m); m.position = p + Vector3((dn % 12 - 6) * 0.7, 1.0, 4.0 + dn / 12 * 0.6); dn += 1
 		var vb := Node3D.new(); schau.add_child(vb); vb.position = p + Vector3(-5, 0, 4); Tod.vorwaermen(vb)
 		for k in _TREFF: k.call(l)
 		for a in ["blut", "funken", "saft", "staub", "heil", "platsch", "seele", "schatten", "feuer"]: fx(a, p + Vector3(0, 1, 3))
