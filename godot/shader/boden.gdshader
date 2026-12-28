@@ -9,11 +9,15 @@ uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
 uniform vec2 mitte;
 uniform float nass = 0.0;
 uniform float qual = 1.0;
+uniform sampler2D krater : filter_nearest, repeat_disable; // je Spalte: Ort, Radius, Tiefe / Hitze, Ruß
+uniform int kraterzahl = 0;
 varying vec2 wp; varying vec4 zw; varying float hh;
+float form(float d) { return d < 1.0 ? -0.40 * (1.0 - d * d) + 0.13 * d * d * d * d : 0.13 * exp(-(d - 1.0) * 3.2) * step(d, 3.0); }
 float H(vec2 p) { ivec2 q = clamp(ivec2(round((p + 768.0) / 1.5)), ivec2(0), ivec2(1024)); return texelFetch(hoehe, q, 0).r; }
 void vertex() {
 	vec2 p = VERTEX.xz + mitte; vec2 o = UV2;
 	float h = (abs(o.x) + abs(o.y) > 0.0) ? 0.5 * (H(p + o) + H(p - o)) : H(p);
+	for (int i = 0; i < kraterzahl; i++) { vec4 k = texelFetch(krater, ivec2(i, 0), 0); float e = length(p - k.xy) / k.z; if (e < 3.0) h += form(e) * k.z * k.w; }
 	VERTEX = vec3(p.x, h, p.y); NORMAL = vec3(0.0, 1.0, 0.0); wp = p; hh = h;
 	float w = texture(rausch, p / 260.0).r * 60.0 - 30.0;
 	float a = smoothstep(-60.0, 60.0, p.x + w), b = smoothstep(-60.0, 60.0, p.y + w);
@@ -51,6 +55,9 @@ void fragment() {
 	float ao = smoothstep(0.15, 0.55, nn.b); c.rgb *= 0.55 + 0.45 * ao; 
 	float la = m.a; float glut = 0.0;
 	if (la > 0.02) { vec2 f = wp * 0.12; float q = texture(rausch, f + vec2(0.0, TIME * 0.010)).r, q2 = texture(rausch, f * 2.7 - vec2(TIME * 0.016, 0.0)).g; float kr = smoothstep(0.34, 0.62, q * 0.6 + q2 * 0.45); glut = smoothstep(0.25, 0.6, la) * (0.25 + 1.6 * (1.0 - kr)); c.rgb = mix(c.rgb, vec3(0.03, 0.02, 0.02), smoothstep(0.02, 0.4, la)); }
+	for (int i = 0; i < kraterzahl; i++) { vec4 k = texelFetch(krater, ivec2(i, 0), 0), k2 = texelFetch(krater, ivec2(i, 1), 0); vec2 v = (wp - k.xy) / k.z; float e = length(v); if (e > 3.2) continue;
+		float ri = r.r * 0.5 + texture(rausch, wp * 0.21).g * 0.5; float ra = smoothstep(2.9, 0.7, e + (ri - 0.5) * 2.2 + 0.25 * sin(atan(v.y, v.x) * 9.0) * step(0.9, e)) * k2.y; c.rgb = mix(c.rgb, vec3(0.050, 0.043, 0.038) * (0.6 + ri), ra * 0.94);
+		float gr = (form(e + 0.05) - form(e - 0.05)) * 10.0 * k.w; N = normalize(N - vec3(v.x, 0.0, v.y) / max(e, 0.05) * gr * 0.9); float sp = smoothstep(0.10, 0.0, abs(texture(rausch, wp * 0.17).r - 0.5)) + 0.5 * smoothstep(0.45, 0.0, e); glut = max(glut, k2.x * sp * smoothstep(1.35, 0.2, e)); }
 	n.xy *= mix(1.15, 0.35, smoothstep(10.0, 90.0, d));
 	vec3 T = normalize(vec3(N.y, -N.x, 0.0)), B = cross(T, N); vec3 W = normalize(T * n.x + B * n.y + N * max(n.z, 0.3));
 	NORMAL = normalize((VIEW_MATRIX * vec4(W, 0.0)).xyz);

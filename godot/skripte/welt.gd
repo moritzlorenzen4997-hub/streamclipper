@@ -10,6 +10,7 @@ var info: Dictionary
 var gitter := {}            # Rasterzelle -> Hindernisse
 var kerker = null           # aktiver Dungeon mit eigener Höhe und Wänden
 var flut := 0.0
+var krater := []             # frische Einschläge: [x, z, Radius, Tiefe, Hitze, Ruß, Alter]
 var netze := {}
 
 func _init() -> void:
@@ -41,7 +42,11 @@ func HL(x: float, z: float) -> float:
 	var a := clampf((x + HALF) / CELL, 0, N - 1.001)
 	var b := clampf((z + HALF) / CELL, 0, N - 1.001)
 	var i := int(a); var j := int(b); var u := a - i; var v := b - j; var k := j * N + i
-	return (hoehe[k] * (1 - u) + hoehe[k + 1] * u) * (1 - v) + (hoehe[k + N] * (1 - u) + hoehe[k + N + 1] * u) * v
+	var h := (hoehe[k] * (1 - u) + hoehe[k + 1] * u) * (1 - v) + (hoehe[k + N] * (1 - u) + hoehe[k + N + 1] * u) * v
+	for q in krater:
+		var d := Vector2(x - q[0], z - q[1]).length() / float(q[2])
+		if d < 3.0: h += (-0.40 * (1.0 - d * d) + 0.13 * d * d * d * d if d < 1.0 else 0.13 * exp(-(d - 1.0) * 3.2)) * float(q[2]) * float(q[3])
+	return h
 
 func _k(x: float, z: float) -> int:
 	return clampi(roundi((z + HALF) / CELL), 0, N - 1) * N + clampi(roundi((x + HALF) / CELL), 0, N - 1)
@@ -128,26 +133,30 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 		t += 0.35
 	return l
 
-# Wegsuche im Umkreis der Dörfer
+# Wegsuche im Umkreis der Dörfer. Die Netze entstehen beim Laden in einem Nebenfaden, sonst hakt es beim Betreten eines Dorfs
+func orte_() -> Array: return info.zonen + info.get("weiler", []) + [{"id": "H", "v": [0, 0], "r": 40}]
+func netz_bauen() -> int:
+	return WorkerThreadPool.add_group_task(_netz.bind(orte_()), orte_().size(), 2)
+func _netz(nr: int, l: Array) -> void:
+	var z: Dictionary = l[nr]; var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
+	for j in n: for i in n:
+		var x: float = g.offset.x + i * 1.5; var y: float = g.offset.y + j * 1.5
+		if not frei(x, y, 0.35) or steil(x, y) < 0.75: g.set_point_solid(Vector2i(i, j))
+		elif mask(x, y, 0) < 0.3: g.set_point_weight_scale(Vector2i(i, j), 1.7)
+	_netz_da.call_deferred(z.id, g, c, n * 0.75 - 1.0)
+func _netz_da(id: String, g: AStarGrid2D, c: Vector2, r: float) -> void: netze[id] = [g, c, r, g.region.size.x]
 func weg(a: Vector3, b: Vector3) -> PackedVector2Array:
 	if kerker: return PackedVector2Array([Vector2(b.x, b.z)])
-	for z in info.zonen + [{"id": "H", "v": [0, 0], "r": 40}]:
-		var c := Vector2(z.v[0], z.v[1]); var R := 104.0
+	for q in netze.values():
+		var c: Vector2 = q[1]; var R: float = q[2]
 		if absf(a.x - c.x) < R and absf(a.z - c.y) < R and absf(b.x - c.x) < R and absf(b.z - c.y) < R:
-			if not netze.has(z.id):
-				var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, 140, 140); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2(105, 105); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
-				for j in 140: for i in 140:
-					var p := g.get_point_position(Vector2i(i, j))
-					if not frei(p.x, p.y, 0.35) or steil(p.x, p.y) < 0.75: g.set_point_solid(Vector2i(i, j))
-					elif mask(p.x, p.y, 0) < 0.3: g.set_point_weight_scale(Vector2i(i, j), 1.7)
-				netze[z.id] = g
-			var n: AStarGrid2D = netze[z.id]
+			var n: AStarGrid2D = q[0]; var m: int = q[3]
 			var f := func(v: Vector3) -> Vector2i:
-				var q := Vector2i(((Vector2(v.x, v.z) - n.offset) / 1.5).round())
+				var p := Vector2i(((Vector2(v.x, v.z) - n.offset) / 1.5).round())
 				for r in 6: for j in range(-r, r + 1): for i in range(-r, r + 1):
-					var e := q + Vector2i(i, j)
+					var e := p + Vector2i(i, j)
 					if n.is_in_boundsv(e) and not n.is_point_solid(e): return e
-				return q.clampi(0, 139)
+				return p.clampi(0, m - 1)
 			var w := n.get_point_path(f.call(a), f.call(b), true); w.append(Vector2(b.x, b.z)); return w
 	return PackedVector2Array([Vector2(b.x, b.z)])
 
@@ -155,5 +164,5 @@ func ort(id: String) -> Dictionary:
 	for p in info.poi: if p.id == id: return p
 	return {}
 func dorf(id: String) -> Dictionary:
-	for p in info.zonen: if p.id == id: return p
+	for p in info.zonen + info.get("weiler", []): if p.id == id: return p
 	return {}

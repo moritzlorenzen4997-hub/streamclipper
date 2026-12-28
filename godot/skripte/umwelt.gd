@@ -55,8 +55,7 @@ func setz_qual(q: int) -> void:
 	_halme_qual(q)
 	m_wolk.set_shader_parameter("schritte", [14, 20, 28][q])
 	for t in typen.values(): t.mat_weit(float([0.62, 0.85, 1.15][q]))
-	for c in zellen.keys(): for n in zellen[c].values(): n.queue_free()
-	zellen.clear(); warte.clear(); letzte = Vector2i(999, 999)
+	letzte = Vector2i(999, 999)   # Bewuchs behutsam nachziehen statt alles wegzuwerfen
 
 func _rausch() -> void:
 	# kachelbares Rauschen in drei Kanälen
@@ -218,36 +217,54 @@ func _bewuchs() -> void:
 				for q in 12: bf[o + q] = s[i * 12 + q]
 				bf[o + 12] = e[2][0]; bf[o + 13] = e[2][1]; bf[o + 14] = e[2][2]; bf[o + 15] = e[2][3]; o += 16
 		mm.buffer = bf; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 14.0; add_child(mi)
-	typen_sort = typen.values()
-var typen_sort: Array
+	for t in typen.values():
+		for k in t.z:
+			if not zelltyp.has(k): zelltyp[k] = []
+			zelltyp[k].append(t)
+var zelltyp := {}             # Zelle -> dort vorkommende Pflanzen
+var _offen: Array[int] = []   # Zellen, die nach einem Schritt noch zu prüfen sind
+var _streup := Vector3.ZERO
 
 func _streu(p: Vector3) -> void:
+	# Bewuchs rund um die Kamera; die Prüfung verteilt sich auf mehrere Bilder
 	var c := Vector2i(int(floor((p.x + 768) / 16.0)), int(floor((p.z + 768) / 16.0)))
-	if c != letzte:
-		letzte = c; warte.clear(); var soll := {}; var a := int(floor((p.x + 768) / 64.0)); var b := int(floor((p.z + 768) / 64.0))
-		for j in range(maxi(0, b - 3), mini(23, b + 3) + 1): for i in range(maxi(0, a - 3), mini(23, a + 3) + 1):
-			var dx := maxf(0.0, absf(p.x - (i * 64.0 - 736.0)) - 32.0); var dz := maxf(0.0, absf(p.z - (j * 64.0 - 736.0)) - 32.0); var d := sqrt(dx * dx + dz * dz); if d > 140: continue
-			var k := j * 24 + i; soll[k] = d
-			if not zellen.has(k): zellen[k] = {}
-			var hier: Dictionary = zellen[k]
-			for t in typen_sort:
-				if not t.z.has(k): continue
-				if d < t.weit + 12.0:
-					if not hier.has(t.name): warte.append([d, t, k])
-					elif t.schatten: hier[t.name].cast_shadow = 1 if d < 24.0 else 0
-				elif d > t.weit + 26.0 and hier.has(t.name): hier[t.name].queue_free(); hier.erase(t.name)
-		for k in zellen.keys():
-			if not soll.has(k):
-				for n in zellen[k].values(): n.queue_free()
-				zellen.erase(k)
-		warte.sort_custom(func(x, y): return x[0] > y[0])
-func _lade(n: int) -> void:
-	while n > 0 and warte.size() > 0:
-		var e: Array = warte.pop_back(); var t: Typ = e[1]; var k: int = e[2]
-		if not zellen.has(k) or zellen[k].has(t.name): continue
-		var a: Array = t.z[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = t.mesh; mm.instance_count = a[1]
-		mm.buffer = bew.slice(t.off + a[0] * 48, t.off + (a[0] + a[1]) * 48).to_float32_array()
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = 1 if t.schatten and e[0] < 24.0 else 0; add_child(mi); zellen[k][t.name] = mi; n -= 1
+	if c != letzte and _offen.is_empty():
+		letzte = c; _streup = p; var a := int(floor((p.x + 768) / 64.0)); var b := int(floor((p.z + 768) / 64.0))
+		for j in range(maxi(0, b - 3), mini(23, b + 3) + 1): for i in range(maxi(0, a - 3), mini(23, a + 3) + 1): _offen.append(j * 24 + i)
+		for k in zellen: if not k in _offen: _offen.append(k)
+	for n in mini(7, _offen.size()): _pruef_zelle(_offen.pop_back())
+func _zelld(k: int, p: Vector3) -> float:
+	var dx := maxf(0.0, absf(p.x - ((k % 24) * 64.0 - 736.0)) - 32.0); var dz := maxf(0.0, absf(p.z - ((k / 24) * 64.0 - 736.0)) - 32.0); return sqrt(dx * dx + dz * dz)
+func _pruef_zelle(k: int) -> void:
+	var d := _zelld(k, _streup)
+	if d > 150.0:
+		if zellen.has(k): for n in zellen[k].values(): n.queue_free()
+		zellen.erase(k); return
+	if not zellen.has(k): zellen[k] = {}
+	var hier: Dictionary = zellen[k]
+	for t in zelltyp.get(k, []):
+		var da: bool = hier.has(t.name)
+		if d < t.weit + 14.0:
+			if not da: warte.append([t, k])
+			elif t.schatten: hier[t.name].cast_shadow = 1 if d < 24.0 else 0
+		elif d > t.weit + 28.0 and da: hier[t.name].queue_free(); hier.erase(t.name)
+func _lade(ms: float) -> void:
+	# so viel nachladen, wie in die Zeit passt, das Nächste zuerst
+	if warte.is_empty(): return
+	var ende := Time.get_ticks_usec() + int(ms * 1000.0)
+	while warte.size() > 0:
+		var bi := 0; var bd := 1e9
+		for i in mini(warte.size(), 40): var d := _zelld(warte[i][1], _streup); if d < bd: bd = d; bi = i
+		var e: Array = warte[bi]; warte[bi] = warte[-1]; warte.pop_back(); var t: Typ = e[0]; var k: int = e[1]
+		if zellen.has(k) and not zellen[k].has(t.name) and bd < t.weit + 28.0:
+			var a: Array = t.z[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = t.mesh; mm.instance_count = a[1]
+			mm.buffer = bew.slice(t.off + a[0] * 48, t.off + (a[0] + a[1]) * 48).to_float32_array()
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = 1 if t.schatten and bd < 24.0 else 0; add_child(mi); zellen[k][t.name] = mi
+		if Time.get_ticks_usec() > ende: return
+func sofort(p: Vector3) -> void:
+	# nach Reisen: alles auf einmal, solange das Bild noch abgedeckt ist
+	_offen.clear(); letzte = Vector2i(999, 999); _streu(p); while _offen.size() > 0: _streu(p)
+	_lade(900.0)
 
 func _gebaeude() -> void:
 	for o in W.info.obj:
@@ -327,7 +344,7 @@ func schritt(dt: float, p: Vector3) -> void:
 		_wt = 0.0; kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
 	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
-	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.35 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040]) + regen * 0.002 + nebelplus
+	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040]) + regen * 0.002 + nebelplus
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15, 0.84, t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
@@ -337,7 +354,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	var wg := p; if kam: wg = kam.global_position
 	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
 	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p)
-	if not kerk: _streu(wg); _lade(3)
+	if not kerk: _streu(wg); _lade(1.3)
 	_licht(p, 1.0 - t, g[2], kerk)
 	if kam: _spiegel(dt, kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))
 	regenp.emitting = regen > 0.15 and not kerk; regenp.global_position = wg + Vector3(0, 8, 0)

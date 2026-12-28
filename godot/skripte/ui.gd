@@ -108,7 +108,8 @@ func _process(dt: float) -> void:
 	for l in [zahlen]: for z in l: z[3] -= dt
 	for r in rufe: r[2] -= dt
 	for m in meld: m[1] -= dt
-	zahlen = zahlen.filter(func(z): return z[3] > 0); rufe = rufe.filter(func(r): return r[2] > 0 and is_instance_valid(r[0])); meld = meld.filter(func(m): return m[1] > 0); gross_t -= dt; rot = maxf(0, rot - dt * 1.6); schreck = maxf(0, schreck - dt * 1.5); queue_redraw()
+	zahlen = zahlen.filter(func(z): return z[3] > 0); rufe = rufe.filter(func(r): return r[2] > 0 and is_instance_valid(r[0])); meld = meld.filter(func(m): return m[1] > 0); gross_t -= dt; rot = maxf(0, rot - dt * 1.6); schreck = maxf(0, schreck - dt * 1.5); schwarz = maxf(0.0, schwarz - minf(dt, 0.05) * 1.3); queue_redraw()
+func blende() -> void: schwarz = 1.25
 func _draw() -> void:
 	var g := size
 	if schreck > 0.0: _fratze(g)
@@ -150,7 +151,7 @@ func _draw() -> void:
 		for n in kn: _knopf_z(n, kn[n][0], kn[n][1])
 	elif h.aktion: _t(Vector2(cx, g.y - 60), "E   " + h.aktion.txt, PAPIER, 22, f2, true)
 	if touch and h.aktion: _t(Vector2(kn.aktion[0].x, kn.aktion[0].y - 62), h.aktion.txt, PAPIER, 19, f2, true)
-	if schwarz > 0.0: draw_rect(Rect2(Vector2.ZERO, g), Color(0, 0, 0, schwarz))
+	if schwarz > 0.0: draw_rect(Rect2(Vector2.ZERO, g), Color(0, 0, 0, minf(1.0, schwarz)))
 func _knopf_z(n: String, p: Vector2, r: float) -> void:
 	var an: bool = n in halten.values(); draw_circle(p, r, Color(0.05, 0.04, 0.08, 0.62 if an else 0.42)); draw_arc(p, r, 0, TAU, 44, Color(GOLD, 0.85 if an else 0.5), 1.8, true); var c := Color(PAPIER, 0.95); var q := r * 0.45
 	match n:
@@ -215,7 +216,8 @@ func pause() -> void:
 	for a in [["Aufträge", buch], ["Ausrüstung", tasche], ["Karte", kartenbild]]: var b := _knopf_neu(z, a[0], a[1]); b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text(v, "Einstellungen", 26, GOLD)
 	var q: int = h.u.qual; _reihe(v, "Grafik: " + ["Niedrig (flüssiger)", "Mittel", "Hoch"][q], "Ändern", func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause())
-	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente im Dunkeltal"], ["stimme", "Dialoge vorlesen"], ["fps", "Bilder pro Sekunde anzeigen"]]: _reihe(v, o[1], "An" if d.opt[o[0]] else "Aus", func(): d.opt[o[0]] = not d.opt[o[0]]; pause())
+	var ra := int(d.opt.get("rate", 0)); _reihe(v, "Bildrate: " + {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], "Ändern", func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; Engine.max_fps = 60 if ra != 0 else 30; pause())
+	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Dialoge vorlesen"], ["fps", "Bilder pro Sekunde anzeigen"]]: _reihe(v, o[1], "An" if d.opt[o[0]] else "Aus", func(): d.opt[o[0]] = not d.opt[o[0]]; pause())
 	for o in [["ton", "Geräusche"], ["musik", "Musik"]]: _reihe(v, "%s: %d %%" % [o[1], roundi(d.opt[o[0]] * 100)], "Ändern", func(): d.opt[o[0]] = 0.0 if d.opt[o[0]] > 0.95 else minf(1.0, d.opt[o[0]] + 0.2); pause())
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
 	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.75, 0.7, 0.64))

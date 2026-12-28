@@ -117,14 +117,47 @@ func schritt(dt: float, e: Dictionary) -> void:
 		"tod": pass
 	var alt := position
 	if g > 0.02 and st != "tod" and h.zustand == "spiel": position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * g * dt, 0.38)
+	if st != "tod" and h.zustand == "spiel": _ausweichen(dt)
+	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, 0.38); stoss = stoss.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15)
 	var echt := (position - alt).length() / maxf(dt, 0.001); fig.rotation.y = yaw
 	schritt_t += minf(echt, 9.0) * dt
-	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.spiel("step", 1.4); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
+	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.schritt("wasser" if tief > 0.02 else "stein" if h.kerker or W.mask(position.x, position.z, 1) > 0.4 else "erde" if W.mask(position.x, position.z, 0) > 0.4 else "gras", laufart == "renn"); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
 	fig.schritt(dt, 0.0)
 	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
 	flamme.set_shader_parameter("kraft", (0.55 if S.waffe().m == "" else 0.25) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
+
+var seite := 1.0
+var schulter := 1.0
+var stoss := Vector3.ZERO
+const LANG := {"pferd": 0.95, "kuh": 0.85, "baer": 0.75, "reh": 0.6, "eber": 0.45, "schwein": 0.45, "schaf": 0.4, "ziege": 0.4, "wolf": 0.5, "graumaul": 0.9}
+# Abstand eines Punkts zum Körper eines Wesens (liegende Kapsel bei Vierbeinern)
+func _leib(w, p: Vector3) -> Vector3:
+	var l: float = LANG.get(w.art, 0.0); var v := Vector3(sin(w.yaw), 0, cos(w.yaw)); var d: Vector3 = p - w.position; d.y = 0; var a := clampf(d.dot(v), -l, l); return d - v * a
+func _ausweichen(dt: float) -> void:
+	# nicht durch Tiere, Gegner und Leute hindurchlaufen
+	for w in h.wesen:
+		if absf(w.position.x - position.x) > 3.2 or absf(w.position.z - position.z) > 3.2 or not w.lebt(): continue
+		var d := _leib(w, position); var r: float = w.rad + 0.30; var l := d.length()
+		if l < r and l > 0.001 and (st != "rolle" or w.a.has("tier")):
+			position = W.geh(position, d / l * (r - l) * minf(1.0, dt * 16.0), 0.38); if w.a.has("tier"): w.position = W.geh(w.position, -d / l * (r - l) * minf(1.0, dt * 6.0), 0.3)
+	for b in h.leute.values():
+		if absf(b.position.x - position.x) > 1.0 or absf(b.position.z - position.z) > 1.0 or not b.lebt(): continue
+		var d: Vector3 = position - b.position; d.y = 0; var l := d.length(); if l < 0.62 and l > 0.001: position = W.geh(position, d / l * (0.62 - l) * minf(1.0, dt * 12.0), 0.38)
+var _aus := []
+func _platz_kamera() -> void:
+	# wer der Kamera im Weg steht, wird ausgeblendet und wirft nur noch Schatten
+	var k := kam.global_position; var kopf := position + Vector3(0, 1.4, 0); var neu := []; var l: Array = h.wesen + h.leute.values(); if h.hund: l.append(h.hund)
+	for w in l:
+		if absf(w.position.x - k.x) > 5.0 or absf(w.position.z - k.z) > 5.0: continue
+		var hoch_: float = w.hoch if "hoch" in w else 1.85 if not w is Hund else 0.8; if k.y > w.position.y + hoch_ + 0.5: continue
+		var r: float = (w.rad if "rad" in w else 0.35) + 0.45; var weg := false
+		for i in 3: var q := k.lerp(kopf, i * 0.17); var d: Vector3 = _leib(w, q) if w is Wesen else Vector3(q.x - w.position.x, 0, q.z - w.position.z); if d.length() < r and q.y < w.position.y + hoch_ + 0.35: weg = true
+		if weg: neu.append(w)
+	for w in _aus: if is_instance_valid(w) and not w in neu and w.fig: w.fig.schatten_nur(false)
+	for w in neu: if not w in _aus: w.fig.schatten_nur(true)
+	_aus = neu
 
 func trink() -> void:
 	if S.hab("trank") < 1: S.sag("Kein Heiltrank mehr"); return
@@ -135,7 +168,12 @@ func _kamera(dt: float, e: Dictionary) -> void:
 	kyaw = wrapf(kyaw - e.blick.x, -PI, PI); kpitch = clampf(kpitch - e.blick.y, -1.1, 0.55); wackel = maxf(0.0, wackel - dt * 1.6)
 	if h.zustand == "rede" and h.partner != null and is_instance_valid(h.partner):
 		var q: Vector3 = h.partner.position; yaw = lerp_angle(yaw, atan2(q.x - position.x, q.z - position.z), minf(1, dt * 6)); kyaw = lerp_angle(kyaw, yaw + PI + 0.42, minf(1, dt * 4)); kpitch = lerpf(kpitch, -0.02, minf(1, dt * 4))
-	var ziel := position + Vector3(0, 1.62, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); re *= clampf(W.strahl(ziel, re, 0.9) - 0.4, 0.0, 0.42) if W.strahl(ziel, re, 0.9) < 0.9 else 0.42; var weit := kdist if h.zustand != "rede" else 2.3
+	var ziel := position + Vector3(0, 1.62, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); var weit := kdist if h.zustand != "rede" else 2.3
+	# über die Schulter schauen, auf der mehr Platz ist
+	var fr := W.strahl(ziel, (d * 1.6 + re).normalized(), 2.6); var fl := W.strahl(ziel, (d * 1.6 - re).normalized(), 2.6)
+	if fr < 2.3 and fl > fr + 0.3: seite = -1.0
+	elif fl < 2.3 and fr > fl + 0.3 or fr >= 2.6: seite = 1.0
+	schulter = lerpf(schulter, seite, minf(1.0, dt * 4.0)); var sr := W.strahl(ziel, re * signf(schulter), 0.9); re *= schulter * (0.42 if sr >= 0.9 else clampf(sr - 0.4, 0.0, 0.42))
 	var l := W.strahl(ziel + re, d, weit); kd = minf(l, lerpf(kd, l, minf(1.0, dt * 5.0))) if l < kd else lerpf(kd, l, minf(1.0, dt * 4.0))
 	var p := ziel + re * minf(1.0, kd / 2.0) + d * kd; p.y = maxf(p.y, maxf(W.H(p.x, p.z), W.wasser(p.x, p.z)) + 0.3)
-	var s := wackel * wackel * 0.16; kam.position = p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); kam.look_at(p - d * 5.0 + Vector3(0, 0, 0)); fig.visible = kd > 0.9
+	var s := wackel * wackel * 0.16; kam.position = p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); kam.look_at(p - d * 5.0 + Vector3(0, 0, 0)); fig.visible = kd > 0.9; _platz_kamera()

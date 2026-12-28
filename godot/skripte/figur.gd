@@ -1,6 +1,7 @@
 class_name Figur extends Node3D
 # Geladenes Modell mit Animation, Waffe, Mimik
 static var lager := {}
+static var dinge := {}         # Waffen und Werkzeug, einmal geladen
 static var bib: AnimationLibrary
 static var geistmat: ShaderMaterial
 const SCHLEIFE := ["steh", "steh2", "steh3", "stehf", "stehf2", "geh", "gehf", "lauf", "lauff", "renn", "bau", "bet", "heil", "holz", "erz", "ernte", "saat", "beeren", "obst", "schlachten", "traghk", "tragkorn", "trag", "gehaxt", "gehhacke", "stehhacke", "stehaxt", "kampf", "kampfgeh", "kampflauf", "wache", "wachgeh", "angel", "jubel", "flug", "gleit", "rede", "bogen"]
@@ -68,9 +69,15 @@ func schritt(dt: float, d := 0.0) -> void:
 	_acc = 0.0
 
 func gib(modell: String, knochen := "weapon_R", dreh := Vector3.ZERO, lage := Vector3.ZERO, gr := 1.0) -> MeshInstance3D:
-	var b := BoneAttachment3D.new(); b.bone_name = knochen; sk.add_child(b); var s: Node = load("res://assets/dinge/" + modell + ".gltf").instantiate(); var m := MeshInstance3D.new(); m.mesh = s.find_children("*", "MeshInstance3D", true, false)[0].mesh; s.free(); b.add_child(m); m.rotation = dreh; m.position = lage; m.scale = Vector3.ONE * gr; m.set_meta("halter", b); return m
+	var b := BoneAttachment3D.new(); b.bone_name = knochen; sk.add_child(b); if not dinge.has(modell): var s: Node = load("res://assets/dinge/" + modell + ".gltf").instantiate(); dinge[modell] = s.find_children("*", "MeshInstance3D", true, false)[0].mesh; s.free()
+	var m := MeshInstance3D.new(); m.mesh = dinge[modell]; b.add_child(m); m.rotation = dreh; m.position = lage; m.scale = Vector3.ONE * gr; m.set_meta("halter", b); return m
 
 func schatten(an: bool) -> void: for m in netze: m.cast_shadow = 1 if an else 0
+var _nurs := false
+func schatten_nur(an: bool) -> void:
+	if an == _nurs or has_meta("gm"): return
+	_nurs = an
+	for m in sk.find_children("*", "MeshInstance3D", true, false): m.cast_shadow = 3 if an else 1
 func geist(farbe := Color(0.45, 0.72, 1.0)) -> void:
 	var gm := ShaderMaterial.new(); gm.shader = load("res://shader/geist.gdshader"); gm.set_shader_parameter("farbe", farbe); geistmat = gm
 	for m in netze: m.material_override = gm; m.cast_shadow = 0

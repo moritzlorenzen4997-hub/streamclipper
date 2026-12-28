@@ -35,6 +35,8 @@ var _fx := {}
 var _stueck := {}
 var _verh := 0.0
 var auto_qual := true
+var wetter: Wetter
+var stimmung: Stimmung
 var zeit := 0.0
 
 func _ready() -> void:
@@ -44,7 +46,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -59,7 +61,32 @@ func _laden(c: Node) -> void:
 	for i in n.size():
 		if not Figur.lager.has(n[i]): Figur.lager[n[i]] = load("res://assets/" + n[i] + ".gltf")
 		if i % 3 == 0: b.value = 100.0 * i / n.size(); await get_tree().process_frame
-	for k in ["hit", "swing", "hurt", "roll", "step", "cast", "boom", "thunder", "gold", "quest", "level", "schrei", "klirr"]: Ton.lade(k)
+	Ton.vorladen()
+
+func _rundgang() -> void:
+	# Hinter dem Ladebild einmal alles zeichnen: So übersetzt der Grafiktreiber jeden Shader jetzt und nicht mitten im Kampf
+	var g := W.netz_bauen(); Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: ProgressBar = _lade.get_child(0).get_child(1); var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
+	if not kopf:
+		held.setz(_platz(Vector3(14, 0, 26))); var p := held.position; var i := 0
+		for x in n:
+			var f := Figur.neu(x); schau.add_child(f); f.position = p + Vector3((i % 9 - 4) * 1.1, 0, 5.0 + i / 9 * 1.6); f.position.y = W.H(f.position.x, f.position.z); f.spiel("steh"); f.schritt(0.1); l.append(f); i += 1
+			if i % 6 == 0: bal.value = 100.0 * i / n.size() * 0.5; await get_tree().process_frame
+		for k in _TREFF: k.call(l)
+		for a in ["blut", "funken", "saft", "staub", "heil", "platsch", "seele", "schatten", "feuer"]: fx(a, p + Vector3(0, 1, 3))
+		for d in [{"art": "truhe", "id": "x"}, {"art": "brett", "id": "x"}, {"art": "eingang", "id": "x"}, {"art": "mond", "id": "x"}, {"art": "pflanze", "id": "x"}, {"art": "ei", "id": "kreis"}]: d["p"] = p + Vector3(-3, 0, 6); _baue(d); l.append(d.n3)
+		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
+		for z in ["E", "B", "D", "S"]: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
+		for o in orte:
+			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
+			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
+			bal.value += 7.0
+		unsch.visible = false; for f in l: f.queue_free()
+		wetter.raeumen(); for c in stimmung.luft.values(): c.emitting = false
+		for r in ringe: r.n.queue_free()
+		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
+	schau.queue_free(); while not WorkerThreadPool.is_group_task_completed(g): await get_tree().process_frame
+	WorkerThreadPool.wait_for_group_task_completion(g); await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
+var _TREFF := [func(l: Array): l[0].blitz(true), func(l: Array): l[1].geist(), func(l: Array): for f in l: if f.mensch: f.gib("w_schwert"); f.gib("schild_0", "shield"); return]
 
 func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
 
@@ -80,7 +107,7 @@ func beginne(neu: bool) -> void:
 	var p: Array = S.d.pos; var z = W.dorf("E")
 	if p.size() == 3: held.setz(Vector3(p[0], 0, p[1]), p[2])
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
-	held.position = _platz(held.position); oben = held.position
+	held.position = _platz(held.position); oben = held.position; u.sofort(oben)
 	if S.d.hund: _hund(held.position)
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -101,7 +128,7 @@ func held_tot() -> void:
 	if kerker: _raus()
 	var b = null; var bd := 1e9
 	for z in W.info.zonen + [{"id": "H", "v": [0, 0], "dorf": "Kreuzweg"}]: var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); if d < bd: bd = d; b = z
-	_leere(); held.setz(_platz(Vector3(b.v[0] + 8, 0, b.v[1] + 20))); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", "Kreuzweg"), v]); sichern()
+	_leere(); ui.blende(); held.setz(_platz(Vector3(b.v[0] + 8, 0, b.v[1] + 20))); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", "Kreuzweg"), v]); sichern()
 func splitter() -> int:
 	var n := 0; for z in S.ZID: if int(S.d.q[z]) >= 4: n += 1
 	return n
@@ -263,6 +290,7 @@ func _zimmer() -> void:
 	if int(S.d.gold) < 8: S.sag("Zu wenig Gold"); return
 	S.d.gold = int(S.d.gold) - 8; _schlafen()
 func _schlafen() -> void:
+	ui.blende()
 	if u.stunde > 7.0: S.d.tag = int(S.d.tag) + 1
 	u.stunde = 7.0; S.d.hp = S.max_hp(); S.d.mp = S.max_mp(); held.fluch = 0; S.sag("Ein neuer Morgen", "gross"); sichern(); _beruhige()
 func _haupt_rede(z: String, n: String, wer: Dictionary) -> void:
@@ -386,30 +414,39 @@ func _brett(n: Node3D) -> void:
 	for x in [-0.8, 0.8]: _kasten(n, Vector3(0.12, 2.1, 0.12), Vector3(x, 1.05, 0), Color(0.22, 0.15, 0.09))
 	_kasten(n, Vector3(1.8, 1.0, 0.07), Vector3(0, 1.45, 0), Color(0.32, 0.22, 0.13)); _kasten(n, Vector3(2.1, 0.08, 0.5), Vector3(0, 2.1, 0), Color(0.2, 0.14, 0.09), 0, Vector3(0.2, 0, 0)); for i in 4: _kasten(n, Vector3(0.34, 0.42, 0.02), Vector3(-0.6 + i * 0.4, 1.42 + 0.08 * (i % 2), 0.05), Color(0.85, 0.78, 0.62), 0, Vector3(0, 0, 0.08 * (i - 1.5)))
 
+# Gegner und Tiere werden vorgemerkt und einzeln erzeugt, höchstens eine Figur je Bild
+var _plan := []
+func _plane(k: String, p: Vector3, m := {}) -> void: _plan.append([k, p, m])
+func _spawn_takt() -> void:
+	if _plan.is_empty() or kerker != null: return
+	var e: Array = _plan.pop_front(); if Vector2(e[1].x - held.position.x, e[1].z - held.position.z).length() > 170.0: return
+	var w := setze(e[0], _platz(e[1])); for k in e[2]: if k == "platz": w.platz = e[2][k]
+	if e[2].has("z"): w.set_meta("z", e[2].z)
 func _streue() -> void:
 	# Gegner, Tiere und Sammelstellen je 64-m-Zelle, überall in der Welt
 	var c := Vector2i(int(floor(held.position.x / 64.0)), int(floor(held.position.z / 64.0)))
+	var neu := 0
 	for j in range(-2, 3): for i in range(-2, 3):
-		var k := c + Vector2i(i, j); if _zelle.has(k): continue
+		var k := c + Vector2i(i, j); if _zelle.has(k) or neu > 1: continue
 		var m := Vector2(k.x * 64.0 + 32, k.y * 64.0 + 32); if m.distance_to(Vector2(held.position.x, held.position.z)) > 128: continue
-		_zelle[k] = true; var r := RandomNumberGenerator.new(); r.seed = hash(k) + 3; var weg: Dictionary = S.d.get_or_add("weg", {}); var im_dorf := false; var dorf := ""
+		neu += 1; _zelle[k] = true; var r := RandomNumberGenerator.new(); r.seed = hash(k) + 3; var weg: Dictionary = S.d.get_or_add("weg", {}); var im_dorf := false; var dorf := ""
 		for z in ["E", "B", "D", "S", "H"]: var q := _dorfdaten(z); if Vector2(q.v[0], q.v[1]).distance_to(m) < float(q.r) + 34: im_dorf = true; dorf = z
 		var p := Vector3.ZERO; var ok := false; var zo := W.zone(m.x, m.y)
 		for v in 12: p = Vector3(k.x * 64 + r.randf() * 64, 0, k.y * 64 + r.randf() * 64); if absf(p.x) < 730 and absf(p.z) < 730 and W.HL(p.x, p.z) > 0.7 and W.steil(p.x, p.z) > 0.82 and W.frei(p.x, p.z, 0.8): ok = true; break
 		if not ok: continue
 		for n in 2: var q := _platz(p + Vector3(r.randf_range(-26, 26), 0, r.randf_range(-26, 26))); if W.HL(q.x, q.z) > 0.4 and not im_dorf: var a: String = [["pflanze", "holz", "erz"], ["pflanze", "pflanze", "holz"], ["holz", "erz", "pflanze"], ["erz", "erz", "holz"]][zo][r.randi() % 3]; ding({"p": q, "art": a, "id": "%s%d_%d_%d" % [a, k.x, k.y, n], "txt": {"pflanze": "Heilkraut pflücken", "holz": "Holz sammeln", "erz": "Erz schlagen"}[a], "z": k})
 		if im_dorf:
-			if dorf in ["E", "B"]: for n in 3: var w := setze(["huhn", "schaf", "kuh", "huhn", "schwein", "ziege", "pferd"][r.randi() % 7], _platz(p + Vector3(r.randf_range(-9, 9), 0, r.randf_range(-9, 9)))); w.set_meta("z", k)
+			if dorf in ["E", "B"]: for n in 3: _plane(["huhn", "schaf", "kuh", "huhn", "schwein", "ziege", "pferd"][r.randi() % 7], p + Vector3(r.randf_range(-9, 9), 0, r.randf_range(-9, 9)), {"z": k})
 			continue
 		var wuerfel := r.randf(); var art := ""; var anz := 1
 		if wuerfel < 0.52: var l: Array = [["gauner", "wolf", "eber", "gauner", "baer", "brand"], ["ranke", "ranke", "eber", "wolf", "baer"], ["skelett", "skelett", "wolf", "skelett"], ["golem", "brand", "skelett", "wolf", "golem"]][zo]; art = l[r.randi() % l.size()]; anz = {"gauner": r.randi_range(1, 3), "wolf": r.randi_range(2, 3), "skelett": r.randi_range(1, 3), "ranke": r.randi_range(1, 2), "eber": r.randi_range(1, 2)}.get(art, 1)
 		elif wuerfel < 0.85: art = [["reh", "hase", "fuchs", "reh"], ["reh", "hase", "hase"], ["fuchs", "hase"], ["ziege", "fuchs"]][zo][r.randi() % 2]; anz = r.randi_range(1, 3) if art in ["reh", "hase"] else 1
-		for n in anz: var pl := "f%d_%d_%d" % [k.x, k.y, n]; if art != "" and int(weg.get(pl, 0)) <= int(S.d.tag): var w := setze(art, _platz(p + Vector3(r.randf_range(-6, 6), 0, r.randf_range(-6, 6)))); w.platz = pl; w.set_meta("z", k)
+		for n in anz: var pl := "f%d_%d_%d" % [k.x, k.y, n]; if art != "" and int(weg.get(pl, 0)) <= int(S.d.tag): _plane(art, p + Vector3(r.randf_range(-6, 6), 0, r.randf_range(-6, 6)), {"z": k, "platz": pl})
 	for o in W.info.poi:
 		var nah := Vector2(o.x - held.position.x, o.z - held.position.z).length()
 		if nah < 105 and not _seh.has(o.id):
 			_seh[o.id] = true
-			if o.has("feind"): for n in int(o.n): var pl := "p%s%d" % [o.id, n]; if int(S.d.get("weg", {}).get(pl, 0)) <= int(S.d.tag): var a := n * 1.1; var w := setze(o.feind, _platz(Vector3(o.x + cos(a) * o.r * 0.55, 0, o.z + sin(a) * o.r * 0.55))); w.platz = pl
+			if o.has("feind"): for n in int(o.n): var pl := "p%s%d" % [o.id, n]; if int(S.d.get("weg", {}).get(pl, 0)) <= int(S.d.tag): var a := n * 1.1; _plane(o.feind, Vector3(o.x + cos(a) * o.r * 0.55, 0, o.z + sin(a) * o.r * 0.55), {"platz": pl})
 		elif nah > 160 and _seh.has(o.id): _seh.erase(o.id)
 	for z in S.ZID:
 		if int(S.d.q[z]) != 2: continue
@@ -426,7 +463,7 @@ func _weg(d: Dictionary) -> void:
 	dinge.erase(d)
 func _leere() -> void:
 	for w in wesen: w.queue_free()
-	wesen.clear(); for d in dinge.duplicate(): if not d in fest: _weg(d)
+	wesen.clear(); _plan.clear(); for d in dinge.duplicate(): if not d in fest: _weg(d)
 	for g in geschosse: g.n.queue_free()
 	geschosse.clear(); for r in ringe: r.n.queue_free()
 	ringe.clear(); _zelle.clear(); _seh.clear(); if spuk: spuk.n.queue_free(); spuk = null
@@ -509,15 +546,15 @@ func _angeln(ort: String) -> void:
 	else: S.sag(["Ein Stiefel. Er passt nicht.", "Nichts.", "Er war SO groß."][randi() % 3])
 func reise(o: Dictionary) -> void:
 	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return
-	ui.zu(); _leere(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
+	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.sofort(oben); u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
 	if hund: hund.position = held.position
 func _rein(k: String) -> void:
-	oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
+	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
 	dinge.clear(); kerker = Kerker.new(self, k); add_child(kerker); W.kerker = kerker; held.setz(kerker.start, 0.0); if hund: hund.position = kerker.start + Vector3(1, 0, 1)
 	Ton.spiel("tuer"); S.sag(kerker.th.n, "gross"); S.sag(kerker.th.text)
 func _raus() -> void:
-	_leere(); for d in dinge.duplicate(): _weg(d)
-	W.kerker = null; kerker.queue_free(); kerker = null; held.setz(oben); Ton.spiel("tuer")
+	ui.blende(); _leere(); for d in dinge.duplicate(): _weg(d)
+	W.kerker = null; kerker.queue_free(); kerker = null; held.setz(oben); u.sofort(oben); Ton.spiel("tuer")
 	if hund: hund.position = _platz(oben + Vector3(1, 0, 1))
 func finale() -> void:
 	partner = null; ui.rede("Die Schattenklinge", ["Endlich. Vier Splitter, ein Herz. MEIN Herz.", "Du hast mich weit getragen, Wanderer. Leg es zusammen, und ich zahle dir jede Meile zurück.", ["Der Altar bebt. Vier Lichter kreisen um dich.", ["Das Herz zerschlagen und die Täler befreien", 1], ["Das Herz in die Klinge legen und ihre Macht nehmen", 2]]], func(a):
@@ -591,34 +628,22 @@ func _kata(dt: float) -> void:
 		return
 	u.regen = move_toward(u.regen, 0.6 if katart in [0, 3] else 0.1, dt * 0.15); katas -= dt; var p := held.position; if zustand != "spiel": return
 	if katas <= 0.0:
-		katart = (katart + 1) % 5; katas = [22.0, 20.0, 9.0, 26.0, 30.0][katart]; S.sag(["Gewitter! Weiche den blauen Kreisen aus.", "Der Vulkan spuckt Glut!", "Die Erde bebt!", "Ein Tornado! Lauf.", "Das Meer zieht sich zurück. Bergauf, schnell!"][katart], "auftrag"); if katart == 2: Ton.spiel("rumble")
+		katart = (katart + 1) % 5; katas = [22.0, 20.0, 9.0, 26.0, 30.0][katart]; S.sag(["Gewitter! Bleib in Bewegung, der Blitz sucht sich, was stillsteht.", "Der Vulkan spuckt Glut! Nicht stehen bleiben.", "Die Erde bebt!", "Ein Tornado! Lauf.", "Das Meer zieht sich zurück. Bergauf, schnell!"][katart], "auftrag"); if katart in [1, 2]: Ton.spiel(["vulkan", "beben"][katart - 1], 1.0)
 	var dorf := Vector2(p.x - W.dorf("S").v[0], p.z - W.dorf("S").v[1]).length() < 50
 	if katart != 3 and tornado: tornado.queue_free(); tornado = null
 	match katart:
-		0:
-			if dorf or randf() > dt * 0.55: return
-			var q := p + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
-			if randf() < 0.45: q = p
-			ring(q, 3.0, 1.35, Color(0.3, 0.6, 1), func(): _blitz(q))
-		1:
-			if dorf or randf() > dt * 0.8: return
-			var q := p + Vector3(randf_range(-13, 13), 0, randf_range(-13, 13)); var b: Node3D = u.leuchtpunkt(Color(1, 0.4, 0.1), 3.0); add_child(b); b.position = q + Vector3(18, 46, -14); var tw := create_tween(); tw.tween_property(b, "position", Vector3(q.x, W.H(q.x, q.z), q.z), 1.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_callback(b.queue_free)
-			ring(q, 3.2, 1.6, Color(1, 0.35, 0.1), func(): fx("feuer", q); Ton.bei("boom", q); _wirkung(q, 3.2, 20.0, "brand"))
-		2:
-			held.wackel = maxf(held.wackel, 0.42)
-			if randf() < dt * 0.8 and not dorf: var q := p + Vector3(randf_range(-7, 7), 0, randf_range(-7, 7)); ring(q, 2.6, 1.2, Color(0.8, 0.6, 0.3), func(): fx("staub", q); _wirkung(q, 2.6, 13.0, ""))
+		0: if not dorf: wetter.gewitter(dt)
+		1: if not dorf: wetter.vulkan(dt)
+		2: if not dorf: wetter.beben(dt)
 		3:
 			if tornado == null: tornado = _tornado(); add_child(tornado); tornado.position = _platz(p + Vector3(60, 0, 30))
 			var v: Vector3 = p + Vector3(sin(zeit * 0.4) * 22, 0, cos(zeit * 0.33) * 22) - tornado.position; v.y = 0; tornado.position += v.limit_length(1.0) * dt * 5.2; tornado.position.y = W.H(tornado.position.x, tornado.position.z); var d: Vector3 = tornado.position - p; d.y = 0; if d.length() < 15: held.position = W.geh(held.position, d.normalized() * dt * (15 - d.length()) * 0.42, 0.4)
 			if d.length() < 2.6: held.schaden(12, tornado.position); held.position = W.geh(held.position, -d.normalized() * 1.5, 0.4)
 		4: if W.wasser(p.x, p.z) - W.HL(p.x, p.z) > 1.3 and randf() < dt: held.schaden(9, p)
-func _blitz(q: Vector3) -> void:
-	u.blitz = 1.0; Ton.bei("thunder", q, 1.0); var n := MeshInstance3D.new(); var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var x := Vector3.ZERO; var re := held.kam.global_basis.x * 0.14
-	for i in 15: im.surface_add_vertex(x - re); im.surface_add_vertex(x + re); x += Vector3(randf_range(-1.6, 1.6), 4.2, randf_range(-1.6, 1.6))
-	im.surface_end(); n.mesh = im; var m := StandardMaterial3D.new(); m.shading_mode = 0; m.albedo_color = Color(2.2, 2.6, 4); m.cull_mode = 2; m.disable_fog = true; n.material_override = m; add_child(n); n.position = Vector3(q.x, W.H(q.x, q.z), q.z); get_tree().create_timer(0.16).timeout.connect(n.queue_free); fx("funken", n.position); var d := held.position.distance_to(q); if d > 3.0 and d < 7.0: S.neben_plus("blitz"); if S.neben("blitz") == 1: S.sag("Knapp! %d / 4" % S.d.sn.get("blitz", 0))
-	_wirkung(q, 3.0, 24.0, "")
 func _wirkung(q: Vector3, r: float, n: float, art: String) -> void:
-	if Vector2(held.position.x - q.x, held.position.z - q.z).length() < r: held.schaden(n, q, art)
+	if n <= 0.0: return
+	var v := Vector3(held.position.x - q.x, 0, held.position.z - q.z)
+	if v.length() < r: held.schaden(n, q, art); held.stoss = (v.normalized() if v.length() > 0.2 else -Vector3(sin(held.yaw), 0, cos(held.yaw))) * 7.0
 	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false)
 func _tornado() -> Node3D:
 	var n := Node3D.new(); for i in 3: var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 9.0 - i * 2.2; c.bottom_radius = 0.9 - i * 0.2; c.height = 34; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 24; c.rings = 8; var s := ShaderMaterial.new(); s.shader = load("res://shader/tornado.gdshader"); s.set_shader_parameter("rausch", u.rausch); s.set_shader_parameter("v", 0.5 + i * 0.35); c.material = s; m.mesh = c; m.position.y = 16.5; m.cast_shadow = 0; n.add_child(m)
@@ -654,7 +679,7 @@ func _orte() -> void:
 # ── Takt ──
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.06); zeit += dt; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false, "aktion": false, "pause": false, "karte": false}
-	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; held.schritt(dt, leer); u.schritt(dt, held.position); Ton.pegel({"wind": 0.2, "voegel": 0.5}, dt); return
+	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; held.schritt(dt, leer); u.schritt(dt, held.position); Ton.lage({"titel": true}, dt); stimmung.schritt(dt); return
 	held.kdist = 4.0; if zustand == "menue": u.schritt(0.0, held.position); return
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
@@ -670,7 +695,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.tot and b.t > 40.0: leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); _spuk(dt); _kata(dt); _takt += dt; _sich += dt
+	_flieg(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
 	if _takt > 0.33:
 		_takt = 0.0; ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion(); _auftrag()
 		if kerker == null: _bewohner(); _streue(); _ev_takt(); _orte()
@@ -694,7 +719,21 @@ func _flieg(dt: float) -> void:
 		if r.t >= r.d: r.n.queue_free(); ringe.erase(r); if r.e.is_valid(): r.e.call()
 func _klang(dt: float) -> void:
 	var nah := 0.0; for l in u._nah: nah = maxf(nah, 1.0 - l[0] / 90.0)
-	Ton.pegel({"hoehle": 0.5, "feuer": nah * 0.3} if kerker else {"wind": {"E": 0.22, "B": 0.18, "D": 0.5, "S": 0.7, "H": 0.3}[gebiet], "regen": u.regen * 0.7, "voegel": 0.45 * u.tag() if gebiet in ["E", "B", "H"] else 0.0, "grillen": 0.0 if u.tag() > 0.3 or gebiet in ["D", "S"] else 0.5, "feuer": 0.0}, dt); Ton.lied("kampf" if not ruhig else "musik2" if kerker else "musik%d" % maxi(0, "EBDS".find(gebiet)))
+	_ufer_t -= dt
+	var p := held.position
+	if _ufer_t < 0.0:
+		_ufer_t = 0.5; _ufer = 0.0; _lava = 0.0; _indorf = false
+		for z in W.orte_(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < 55.0: _indorf = true
+		if kerker == null:
+			for o in [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]:
+				if W.HL(p.x + o.x, p.z + o.y) < W.wasser(p.x + o.x, p.z + o.y): _ufer += 0.34
+				_lava += W.mask(p.x + o.x, p.z + o.y, 3) * 0.3
+	var leben: float = float(S.d.hp) / S.max_hp()
+	Ton.lage({"gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
+var _ufer := 0.0
+var _ufer_t := 0.0
+var _lava := 0.0
+var _indorf := false
 var rand: ColorRect
 func _kamwisch(dt: float) -> void:
 	rand.material.set_shader_parameter("staerke", u.mix4(W.gewichte(held.position.x, held.position.z), [0.48, 0.45, 0.85, 0.70]))
@@ -702,18 +741,21 @@ func _kamwisch(dt: float) -> void:
 	var d := _alt.basis.inverse() * n.basis; var e := d.get_euler(); var f := 0.55 * minf(1.0, 0.0167 / maxf(dt, 0.004)); var v := Vector2(e.y / 1.9, e.x / 1.1) * f * 1.5; var z := clampf((n.origin - _alt.origin).dot(-n.basis.z) * f * 0.55, 0.0, 0.10); if held.st == "rolle": z += 0.05
 	v = v.limit_length(0.06); unsch.visible = v.length() > 0.003 or z > 0.045; unsch.material.set_shader_parameter("dreh", v); unsch.material.set_shader_parameter("vor", z); _alt = n
 func _leistung(dt: float) -> void:
-	# Automatik: bei zu wenig Bildern pro Sekunde Schritt für Schritt vereinfachen
-	if not auto_qual or DisplayServer.get_name() == "headless": return
-	_fpst += Engine.get_process_frames() * 0.0 + dt
-	if zeit < 8.0 or _fpst < 4.0: return
-	_fpst = 0.0; var f := Engine.get_frames_per_second(); var v := get_viewport()
-	# erst die Auflösung senken, dann eine Grafikstufe; bei viel Luft wieder schärfer stellen
-	var ziel: float = [560.0, 760.0, 1080.0][u.qual] / maxf(1.0, get_window().size.y); var s := v.scaling_3d_scale
-	if f < 28.0:
-		if s > ziel * 0.72: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
+	# Automatik: selten und in kleinen Schritten regeln. Ein gleichmäßiger Takt wirkt flüssiger als ein schwankender,
+	# darum lieber feste 30 Bilder als ein ständiges Springen zwischen 35 und 60.
+	if DisplayServer.get_name() == "headless" or zustand != "spiel": return
+	var wahl := int(S.d.opt.get("rate", 0)); _fpst += dt; _fpsn += 1
+	if wahl > 0 and Engine.max_fps != wahl: Engine.max_fps = wahl
+	if _fpst < 5.0: return
+	var f := _fpsn / _fpst; _fpst = 0.0; _fpsn = 0; if not auto_qual or zeit < 6.0: return
+	var v := get_viewport(); var ziel: float = minf(1.0, [560.0, 760.0, 1080.0][u.qual] / maxf(1.0, get_window().size.y)); var s := v.scaling_3d_scale; var soll := Engine.max_fps if Engine.max_fps > 0 else 60
+	if f < soll * 0.88:
+		_tief += 1; _gut = 0; if _tief < 2: return
+		_tief = 0
+		if s > ziel * 0.80: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
+		elif soll > 30 and wahl == 0: Engine.max_fps = 30; v.scaling_3d_scale = ziel
 		elif u.qual > 0: u.setz_qual(u.qual - 1)
-		_gut = 0
-	elif f > 55.0 and s < minf(1.0, ziel):
-		_gut += 1
-		if _gut > 3: _gut = 0; v.scaling_3d_scale = minf(minf(1.0, ziel), s + ziel * 0.10)
+	else: _tief = 0
+var _fpsn := 0
 var _gut := 0
+var _tief := 0
