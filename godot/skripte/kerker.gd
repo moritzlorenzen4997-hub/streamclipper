@@ -1,13 +1,17 @@
 class_name Kerker extends Node3D
-# Dungeon: Räume auf einem Raster, Schlüssel, Fallen, Geheimraum, Endgegner
+# Dungeon: Räume auf einem Raster, Schlüssel, Fallen, Geheimraum, besondere Räume, Schreckmomente, Endgegner
 const Y := -300.0
 const C := 3.0
 const N := 46
 const THEMA := {
-	"hoehle": {"n": "Räuberhöhle", "wand": "fels", "boden": "erde", "rau": 0.42, "licht": Color(0.62, 0.57, 0.52), "g": ["gauner", "gauner", "brand"], "boss": "hagen", "deko": ["crate_a", "barrel_a", "sack_1", "crate_pile"], "text": "Über dem Eingang hat jemand »Privat« in den Fels geritzt. Darunter, kleiner: »Bitte«."},
-	"grab": {"n": "Wurzelgrab", "wand": "matsch", "boden": "wald", "rau": 0.38, "licht": Color(0.50, 0.58, 0.48), "g": ["ranke", "skelett", "ranke"], "boss": "wurzel", "deko": ["vase", "column_doric_fallen", "amphorae", "stone_pile"], "text": "Es riecht nach Erde und Honig. Die Wurzeln weichen ein wenig zurück, als wollten sie dich hereinbitten."},
-	"krypta": {"n": "Krypta von Grauenfurt", "wand": "pflaster", "boden": "pflaster", "rau": 0.0, "licht": Color(0.48, 0.53, 0.64), "g": ["skelett"], "boss": "graf", "deko": ["skeleton", "skeleton_propped", "vase", "column_doric_fallen_b"], "text": "Zwölf Namen stehen an der Wand. Elf sind durchgestrichen."},
-	"mine": {"n": "Aufgegebene Mine", "wand": "dunkel", "boden": "asche", "rau": 0.4, "licht": Color(0.62, 0.53, 0.48), "g": ["golem", "brand", "skelett"], "boss": "alter", "deko": ["stone_pile", "wood_pile", "handcart_1_broken", "plank_pile_big_01"], "text": "»Wir haben zu tief gegraben«, steht am Balken. Und darunter: »Aber die Pausen waren gut.«"}
+	"hoehle": {"n": "Räuberhöhle", "wand": "fels", "boden": "erde", "rau": 0.42, "licht": Color(0.62, 0.57, 0.52), "g": ["gauner", "gauner", "brand"], "boss": "hagen", "lohn": "breit", "deko": ["crate_a", "barrel_a", "sack_1", "crate_pile"], "text": "Über dem Eingang hat jemand »Privat« in den Fels geritzt. Darunter, kleiner: »Bitte«."},
+	"grab": {"n": "Wurzelgrab", "wand": "matsch", "boden": "wald", "rau": 0.38, "licht": Color(0.50, 0.58, 0.48), "g": ["ranke", "skelett", "ranke"], "boss": "wurzel", "lohn": "dornen", "deko": ["vase", "column_doric_fallen", "amphorae", "stone_pile"], "text": "Es riecht nach Erde und Honig. Die Wurzeln weichen ein wenig zurück, als wollten sie dich hereinbitten."},
+	"krypta": {"n": "Krypta von Grauenfurt", "wand": "pflaster", "boden": "pflaster", "rau": 0.0, "licht": Color(0.48, 0.53, 0.64), "g": ["skelett"], "boss": "graf", "lohn": "geist", "deko": ["skeleton", "skeleton_propped", "vase", "column_doric_fallen_b"], "text": "Zwölf Namen stehen an der Wand. Elf sind durchgestrichen."},
+	"mine": {"n": "Aufgegebene Mine", "wand": "dunkel", "boden": "asche", "rau": 0.4, "licht": Color(0.62, 0.53, 0.48), "g": ["golem", "brand", "skelett"], "boss": "alter", "lohn": "glut", "deko": ["stone_pile", "wood_pile", "handcart_1_broken", "plank_pile_big_01"], "text": "»Wir haben zu tief gegraben«, steht am Balken. Und darunter: »Aber die Pausen waren gut.«"},
+	"keller": {"n": "Schmugglerstollen", "wand": "erde", "boden": "matsch", "rau": 0.34, "licht": Color(0.64, 0.55, 0.46), "g": ["gauner", "brand", "gauner"], "boss": "hagen", "bn": "Kellermeister Grimbold", "mod": {"wurf": 2}, "lohn": "hammer", "deko": ["barrel_a", "crate_a", "amphorae", "food_sack", "wood_pile"], "text": "Es riecht nach Wein, nassem Hund und Steuerhinterziehung. An der Wand hängt eine Preisliste. Verhandeln sei zwecklos."},
+	"stock": {"n": "Honigstollen", "wand": "sand", "boden": "erde", "rau": 0.44, "licht": Color(0.74, 0.60, 0.34), "g": ["ranke", "wolf", "ranke"], "boss": "wurzel", "bn": "Die Süße unter dem Berg", "mod": {"wurf": 4}, "f": 0.9, "lohn": "axt", "deko": ["vase", "basket_celt_a", "amphorae", "stone_pile"], "text": "Die Wände kleben. Etwas hat hier sehr lange sehr viel Honig gesammelt und möchte ihn ungern teilen."},
+	"beinhaus": {"n": "Beinhaus", "wand": "pflaster", "boden": "dunkel", "rau": 0.12, "licht": Color(0.50, 0.56, 0.60), "g": ["skelett"], "boss": "graf", "bn": "Äbtissin Ohnemund", "mod": {"wurf": 1}, "lohn": "schwert", "deko": ["skeleton", "skeleton_propped", "column_doric_fallen", "skeleton", "vase"], "text": "»Bitte nichts anfassen«, steht über den Regalen. »Wir sind sortiert.«"},
+	"schmelze": {"n": "Alte Schmelze", "wand": "dunkel", "boden": "asche", "rau": 0.36, "licht": Color(0.72, 0.46, 0.34), "g": ["golem", "brand", "brand"], "boss": "alter", "bn": "Der letzte Schmelzer", "mod": {"wurf": 3}, "f": 0.75, "lohn": "breit", "deko": ["stone_pile", "anvil", "woodcord", "barrel_a", "brick_pile_01"], "text": "Der Ofen ist seit achtzig Jahren aus. Trotzdem ist es warm. Trotzdem hämmert jemand."}
 }
 var h: Haupt
 var id: String
@@ -25,6 +29,11 @@ var riss_n: MeshInstance3D
 var rausch := FastNoiseLite.new()
 var schluessel := false
 var boss_da = null
+var scheine: Array[Node3D] = []     # Lichtflecken der Fackeln
+var saeulen := {}                   # Rasterzelle -> [[x, z, Radius]]
+var ausl := []                      # einmalige Auslöser: {p, r, art}
+var schatz := ""                    # Kennung der gesicherten Truhe
+var schatz_t := -1.0
 
 func _init(haupt: Haupt, k: String) -> void:
 	h = haupt; id = k; th = THEMA[k]; licht = th.licht; offen.resize(N * N); rausch.frequency = 0.23; _bau()
@@ -40,6 +49,10 @@ func schieb(p: Vector3, r: float) -> Vector3:
 	var i := int(floor(p.x / C)); var j := int(floor(p.z / C))
 	for b in range(j - 1, j + 2):
 		for a in range(i - 1, i + 2):
+			if saeulen.has(Vector2i(a, b)):
+				for s in saeulen[Vector2i(a, b)]:
+					var v := Vector2(p.x - s[0], p.z - s[1]); var m: float = s[2] + r; var e := v.length()
+					if e > 0.0001 and e < m: p.x = s[0] + v.x / e * m; p.z = s[1] + v.y / e * m
 			if _o(a, b): continue
 			var qx := clampf(p.x, a * C, (a + 1) * C); var qz := clampf(p.z, b * C, (b + 1) * C); var d := Vector2(p.x - qx, p.z - qz); var l := d.length()
 			if l > 0.0001 and l < r: p.x = qx + d.x / l * r; p.z = qz + d.y / l * r
@@ -90,24 +103,82 @@ func _bau() -> void:
 	var e0: Array = kasten[pfad[0]]; start = welt(e0[0] + e0[2] * 0.5 - 0.5, e0[1] + e0[3] * 0.5 - 0.5)
 	h.ding({"p": start + Vector3(0, 0, 0), "art": "ausgang", "txt": "Zurück ans Tageslicht", "k": 1, "r": 2.2}); var al: Node3D = h.u.leuchtpunkt(Color(0.7, 0.85, 1.0, 0.8), 5.0); al.position = start + Vector3(0, 2.4, 0); add_child(al)
 	start += Vector3(1.6, 0, 0)
-	var schon: bool = id in S.d.kerker
+	var schon: bool = id in S.d.kerker; var r2 := RandomNumberGenerator.new(); r2.seed = hash(id) + 99; var arten := _raumarten(pfad, seite, r2)
 	for q in pfad + seite:
 		var k: Array = kasten[q]; raeume.append(k); var m := welt(k[0] + k[2] * 0.5 - 0.5, k[1] + k[3] * 0.5 - 0.5)
 		for s in [[0, 0], [1, 1]]: fackeln.append(Vector3((k[0] + (0.12 if s[0] == 0 else k[2] - 0.12)) * C, Y + 2.3, (k[1] + (0.12 if s[1] == 0 else k[3] - 0.12)) * C))
 		for i in 3: var w: Mesh = h.u.modell("dinge/" + th.deko[r.randi() % th.deko.size()]); var mi := MeshInstance3D.new(); mi.mesh = w; mi.rotation.y = r.randf() * TAU; mi.position = Vector3((k[0] + (0.35 if r.randf() < 0.5 else k[2] - 0.35)) * C, Y, (k[1] + 0.6 + r.randf() * (k[3] - 1.2)) * C); add_child(mi)
 		if q == pfad[6]:
-			if not schon: boss_da = h.setze(th.boss, m, true)
+			if not schon: boss_da = h.setze(th.boss, m, true); _mische(boss_da)
 			h.ding({"p": m + Vector3(0, 0, -9), "art": "truhe", "id": id + "_boss", "txt": "Große Truhe öffnen", "gross": 1, "k": 1})
 		elif q != pfad[0]:
-			for i in (r.randi_range(1, 3) if q in pfad else 1): h.setze(th.g[r.randi() % th.g.size()], m + Vector3(r.randf_range(-4, 4), 0, r.randf_range(-4, 4)), true)
+			var anz := r.randi_range(1, 3) if q in pfad else 1
+			if arten.has(q): _raum(arten[q], k, m, r2); if arten[q] == "knochen": anz = 1
+			for i in anz: h.setze(th.g[r.randi() % th.g.size()], m + Vector3(r.randf_range(-4, 4), 0, r.randf_range(-4, 4)), true)
 			if q in seite: h.ding({"p": m, "art": "truhe", "id": id + str(q), "txt": "Truhe öffnen", "key": 1 if q == seite[0] else 0, "geheim": 1 if riss.x >= 0 and q == seite[-1] else 0, "k": 1})
 	if seite.is_empty(): schluessel = true
-	if (id + str(seite[0])) in S.d.truhen: schluessel = true
-	for f in fackeln: var s: Node3D = h.u.leuchtpunkt(Color(1, 0.55, 0.2, 0.9), 0.9); s.position = f; add_child(s)
+	elif (id + str(seite[0])) in S.d.truhen: schluessel = true
+	if schatz in S.d.truhen: set_meta("ruhe", 1)
+	for f in fackeln: var s: Node3D = h.u.leuchtpunkt(Color(1, 0.55, 0.2, 0.9), 0.9); s.position = f; add_child(s); scheine.append(s)
+	_schreckpunkte(pfad, kasten)
 	for f in fallen:
 		var m := MeshInstance3D.new(); var st := SurfaceTool.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.09; c.height = 1.1; c.radial_segments = 5; c.rings = 0
 		for a in 5: for b in 5: st.append_from(c, 0, Transform3D(Basis(), Vector3(-1.1 + a * 0.55, 0, -1.1 + b * 0.55)))
 		m.mesh = st.commit(); var em := StandardMaterial3D.new(); em.albedo_color = Color(0.35, 0.33, 0.32); em.metallic = 0.6; em.roughness = 0.45; m.material_override = em; m.position = welt(f.c.x, f.c.y) + Vector3(0, -0.62, 0); add_child(m); f["n"] = m; f["hit"] = false
+
+# ── Besondere Räume ──
+func _raumarten(pfad: Array, seite: Array, r: RandomNumberGenerator) -> Dictionary:
+	# Säulenraum, Lager oder Knochengrube auf dem Hauptweg, Schatzkammer wenn möglich abseits
+	var o := {}; var frei := pfad.slice(1, 6); var tot: bool = "skelett" in th.g; o[frei.pop_at(1 + r.randi() % 3)] = "saeulen"
+	o[frei.pop_at(r.randi() % frei.size())] = "knochen" if tot else "schlaf"
+	if th.boss == "alter" or r.randf() < 0.4: o[frei.pop_at(r.randi() % frei.size())] = "schlaf" if tot else "saeulen"
+	if seite.size() > 2: o[seite[1]] = "schatz"
+	else: o[frei[-1]] = "schatz"
+	return o
+func _stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = h.u.modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; add_child(mi); return mi
+func _saeule(p: Vector3, rad: float) -> void:
+	var q := Vector2i(int(floor(p.x / C)), int(floor(p.z / C)))
+	if not saeulen.has(q): saeulen[q] = []
+	saeulen[q].append([p.x, p.z, rad])
+func _raum(art: String, k: Array, m: Vector3, r: RandomNumberGenerator) -> void:
+	match art:
+		"saeulen":
+			var alt: bool = th.wand == "pflaster" or id == "grab"; var f := Color(0.42, 0.37, 0.33)
+			for i in range(1, k[2], 2): for j in range(1, k[3], 2):
+				var p := Vector3((k[0] + i) * C, Y, (k[1] + j) * C); if Vector2(p.x - m.x, p.z - m.z).length() < 2.2: continue
+				if alt: _stell("dinge/column_doric", p, r.randf() * TAU, 0.95)
+				elif id in ["mine", "schmelze", "keller"]: var mi := MeshInstance3D.new(); mi.mesh = Fundorte.netz("stuetze", [["k", Color(0.3, 0.21, 0.13), Vector3(0.42, 4.3, 0.42), Vector3(0, 2.1, 0)], ["k", Color(0.26, 0.18, 0.11), Vector3(2.4, 0.34, 0.4), Vector3(0, 3.9, 0)], ["k", Color(0.26, 0.18, 0.11), Vector3(0.2, 1.3, 0.2), Vector3(0.6, 3.35, 0), Vector3(0, 0, -0.75)], ["k", Color(0.26, 0.18, 0.11), Vector3(0.2, 1.3, 0.2), Vector3(-0.6, 3.35, 0), Vector3(0, 0, 0.75)]]); mi.position = p; add_child(mi)
+				else: var mi := MeshInstance3D.new(); mi.mesh = Fundorte.netz("tropf", Fundorte.tropfstein(f)); mi.position = p; mi.rotation.y = r.randf() * TAU; add_child(mi)
+				_saeule(p, 0.5)
+		"knochen":
+			for i in 9: var a := i * 2.4; var l := 0.9 + 0.55 * sqrt(float(i)) * 1.6; _stell("dinge/" + ["skeleton", "skeleton_propped", "skeleton", "skeleton_propped"][i % 4], m + Vector3(cos(a) * l, 0.02, sin(a) * l), r.randf() * TAU, r.randf_range(0.9, 1.15))
+			for i in 2: _stell("dinge/celt_sword_heap_01", m + Vector3(1.6 - i * 3.0, 0.5, 1.2), i * 1.0)
+			ausl.append({"p": m, "r": 4.6, "art": "auf"})
+		"schlaf":
+			var feuer := Vector3(roundf(m.x / C) * C, Y, roundf(m.z / C) * C);   # auf einer Rasterecke, damit die Laufwege frei bleiben
+			_stell("dinge/campfire", feuer, 0, 0.5); fackeln.append(feuer + Vector3(0, 0.8, 0)); _saeule(feuer, 0.45)
+			for i in 4: var a := i * 1.45 + 0.3; _stell("dinge/sack_1", feuer + Vector3(cos(a), 0, sin(a)) * 2.4, -a + PI / 2, 1.25)
+			_stell("dinge/table1_short", m + Vector3(-3.4, 0, -3.2), 0.5); _stell("dinge/barrel_a", m + Vector3(-4.3, 0, -3.6)); _stell("dinge/sword_rack", m + Vector3(3.6, 0, -3.8), 0.1)
+			h.ding({"p": m + Vector3(3.6, 0, 3.2), "art": "truhe", "id": id + "_lager", "txt": "Kiste der Bande öffnen" if not "skelett" in th.g else "Vergessene Kiste öffnen", "k": 1})
+		"schatz":
+			_stell("dinge/treasure_persian_metal_small", m + Vector3(-3.2, 0, -2.6), 0.4); _stell("dinge/treasure_persian_metal_big", m + Vector3(3.0, 0, -3.0), 2.0, 0.8); _stell("dinge/vase", m + Vector3(-3.4, 0, 2.6), 0, 1.6)
+			schatz = id + "_schatz"; var tp := m + Vector3(0, 0, -3.2); var c := Vector2i(int(floor(tp.x / C)), int(floor(tp.z / C))); h.ding({"p": tp, "art": "truhe", "id": schatz, "txt": "Funkelnde Truhe öffnen", "gold": 1, "k": 1})
+			for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]: if _o(c.x + d.x, c.y + d.y): fallen.append({"c": c + d, "t": 0.9, "still": 1})
+func _mische(w: Wesen) -> void:
+	# Endgegner der kleinen Höhlen sind eigene Gestalten auf bekannter Grundlage
+	if not th.has("bn"): return
+	w.a = w.a.duplicate(); w.a.n = th.bn; w.a.merge(th.get("mod", {}), true); w.mhp *= float(th.get("f", 1.0)); w.hp = w.mhp
+func _schreckpunkte(pfad: Array, kasten: Dictionary) -> void:
+	var k: Array = kasten[pfad[3]]; ausl.append({"p": welt(k[0] + k[2] * 0.5 - 0.5, k[1] + k[3] * 0.5 - 0.5), "r": 3.6, "art": "dunkel"})
+	var a: Vector2i = pfad[1]; var b: Vector2i = pfad[2]; var g := Vector3((1 + (a.x + b.x) * 5.5 + 5) * C, Y, (1 + (a.y + b.y) * 5.5 + 5) * C); ausl.append({"p": g, "r": 2.6, "art": "wand"})
+func lohn() -> void:
+	# große Truhe: neue Waffe oder, wenn schon vorhanden, eine Stufe besser
+	var w: String = th.lohn
+	if not S.d.waffen.has(w): S.d.waffen[w] = 0; S.sag("%s gefunden!" % S.WAFFEN[w].n, "gross")
+	elif int(S.d.waffen[w]) < 5: S.d.waffen[w] = int(S.d.waffen[w]) + 1; S.sag("%s +%d" % [S.WAFFEN[w].n, S.d.waffen[w]], "gross")
+	else: S.nimm("silber", 3)
+	Ton.spiel("level")
 
 func _mat(t: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -150,12 +221,23 @@ func oeffne() -> bool:
 	tor = []; tor_n = []; Ton.spiel("tuer"); return true
 func schritt(dt: float) -> void:
 	var p: Vector3 = h.held.position
+	for x in ausl:
+		if p.distance_to(x.p) < x.r:
+			ausl.erase(x)
+			if x.art == "auf":
+				for i in 2: var w := h.setze("skelett", x.p + Vector3(1.8 - i * 3.6, 0, -1.2), true); w.st = "jagd"; w.zorn = 16.0; w.cd = 1.6; h.fx("staub", w.position + Vector3(0, 0.6, 0))
+				Ton.bei("klirr", x.p, 1.0, -0.3); S.sag("Der Haufen sortiert sich.")
+			else: Fundorte.schreck(h, self, x.art, x.p + (Vector3.ZERO if x.art == "dunkel" else (x.p - p).normalized() * 1.4))
+			break
+	if schatz != "" and schatz in S.d.truhen and schatz_t < 0.0 and not has_meta("ruhe"): schatz_t = 11.0; Ton.spiel("klirr", 0.8, -0.4); S.sag("Klick. Das war nicht die Truhe.", "boese")
+	if schatz_t > 0.0: schatz_t -= dt; if schatz_t <= 0.0: set_meta("ruhe", 1); schatz_t = -1.0
 	for q in tor:
 		if p.distance_to(welt(q.x, q.y)) < 3.2:
 			if oeffne(): S.sag("Der Schlüssel passt. Das Tor geht auf.")
 			elif not has_meta("sag"): set_meta("sag", 1); S.sag("Verschlossen. Irgendwo hier liegt ein Schlüssel.")
 			return
 	for f in fallen:
+		if f.has("still") and schatz_t <= 0.0: f.n.position.y = move_toward(f.n.position.y, Y - 1.2, dt); continue
 		f.t = fmod(f.t + dt, 3.4); var a: float = smoothstep(1.9, 2.0, f.t) - smoothstep(2.9, 3.3, f.t); var klein := 0.10 if f.t > 1.3 and f.t < 1.9 else 0.0; f.n.position.y = Y - 0.62 + a * 1.1 + klein
 		if a > 0.7:
 			if not f.hit and p.distance_to(welt(f.c.x, f.c.y)) < 1.5: f.hit = true; h.held.schaden(14.0, p); Ton.spiel("klirr")

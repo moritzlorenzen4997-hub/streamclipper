@@ -48,11 +48,48 @@ const L := [
 	{"id": "h2", "n": "Schmied Ruprecht", "z": "H", "m": "m_schmied", "beruf": "schmied", "schmiede": 1, "laden": 1},
 	{"id": "h3", "n": "Wegwache", "z": "H", "m": "m_wache1", "beruf": "wache", "rufe": "knight"},
 	{"id": "h4", "n": "Bruder Emmeran", "z": "H", "m": "m_priester", "beruf": "priester", "suehne": 1},
-	{"id": "h5", "n": "Fuhrmann Bodo", "z": "H", "m": "m_bauer2", "beruf": "bau"}
+	{"id": "h5", "n": "Fuhrmann Bodo", "z": "H", "m": "m_bauer2", "beruf": "bau"},
+	# Weiler: z = Kennung aus welt.json (weiler); "tu" = fester Arbeitsplatz [dx, dz, Bewegung, Werkzeug]
+	{"id": "wE1a", "n": "Rabenmutter Gesche", "z": "wE1", "m": "f_8", "beruf": "magd", "frau": 1},
+	{"id": "wE1b", "n": "Bauer Henning", "z": "wE1", "m": "m_bauer4", "beruf": "bauer", "rufe": "farm"},
+	{"id": "wE1c", "n": "Holzhauerin Jorid", "z": "wE1", "m": "f_6", "beruf": "holz", "frau": 1},
+	{"id": "wE2a", "n": "Fischerin Wiebke", "z": "wE2", "m": "f_5", "beruf": "bummel", "frau": 1, "tu": [-9, 8, "beeren", ""]},
+	{"id": "wE2b", "n": "Alter Fiete", "z": "wE2", "m": "m_alter", "beruf": "bummel"},
+	{"id": "wE2c", "n": "Netzflicker Hauke", "z": "wE2", "m": "m_bauer7", "beruf": "bau", "rufe": "farm", "tu": [-7, 5, "bau", "zeug_hammer"]},
+	{"id": "wB1a", "n": "Imker Benno", "z": "wB1", "m": "m_bauer3", "beruf": "beeren", "rufe": "flower"},
+	{"id": "wB1b", "n": "Blumenbinderin Lotti", "z": "wB1", "m": "f_1", "beruf": "saat", "rufe": "flower", "frau": 1},
+	{"id": "wB1c", "n": "Wildfang Pia", "z": "wB1", "m": "k_1", "beruf": "kind", "rufe": "kid", "v": 3.2, "bleib": 5.0},
+	{"id": "wB2a", "n": "Seifensiederin Dorle", "z": "wB2", "m": "f_3", "beruf": "haendler", "laden": 1, "frau": 1, "rufe": "flower"},
+	{"id": "wB2b", "n": "Lavendelbauer Emmo", "z": "wB2", "m": "m_bauer1", "beruf": "bauer", "rufe": "flower"},
+	{"id": "wB2c", "n": "Dichter Valentin", "z": "wB2", "m": "m_adel", "beruf": "bummel", "rufe": "flower"},
+	{"id": "wB2d", "n": "Magd Alwine", "z": "wB2", "m": "f_4", "beruf": "magd", "rufe": "flower", "frau": 1},
+	{"id": "wD1a", "n": "Der halbe Harm", "z": "wD1", "m": "m_bauer5", "beruf": "bau"},
+	{"id": "wD1b", "n": "Totengräberin Notburga", "z": "wD1", "m": "f_7", "beruf": "bummel", "frau": 1, "tu": [10, 6, "ernte", "zeug_hoe"]},
+	{"id": "wD1c", "n": "Kind ohne Namen", "z": "wD1", "m": "k_4", "beruf": "bummel", "geist": 1, "v": 1.6},
+	{"id": "wD2a", "n": "Lichthüterin Mechthild", "z": "wD2", "m": "f_2", "beruf": "bummel", "frau": 1, "tu": [2.4, 1.6, "stehf", ""]},
+	{"id": "wD2b", "n": "Trödler Ägidius", "z": "wD2", "m": "m_alter", "beruf": "haendler", "laden": 1},
+	{"id": "wD2c", "n": "Wache Ruprecht der Müde", "z": "wD2", "m": "m_wache2", "beruf": "wache"},
+	{"id": "wS1a", "n": "Seilerin Solveig", "z": "wS1", "m": "f_6", "beruf": "magd", "rufe": "storm", "frau": 1},
+	{"id": "wS1b", "n": "Steinbrecher Ulf", "z": "wS1", "m": "m_bauer6", "beruf": "erz", "rufe": "storm"},
+	{"id": "wS1c", "n": "Wetterprophet Isidor", "z": "wS1", "m": "m_priester", "beruf": "bummel", "rufe": "storm"},
+	{"id": "wS2a", "n": "Ziegenhirtin Birte", "z": "wS2", "m": "f_5", "beruf": "bummel", "rufe": "storm", "frau": 1},
+	{"id": "wS2b", "n": "Wandernder Schmied Kaspar", "z": "wS2", "m": "m_schmied", "beruf": "schmied", "schmiede": 1, "rufe": "storm"},
+	{"id": "wS2c", "n": "Drachenbauer Jasper", "z": "wS2", "m": "k_3", "beruf": "kind", "rufe": "kid", "v": 3.2, "bleib": 5.0}
 ]
 const REDE := {
 	"hanne": ["Frisch vom Karren! Na ja. Vom Karren."], "e1": ["Ein Baum fällt, zwei wachsen nach. So geht das hier.", "Wenn du Holz brauchst: Totholz liegt überall, wo es dicht wird."], "e2": ["Die halbe Brücke hab ich gebaut. Die andere Hälfte steht noch auf der Rechnung."], "e3": ["Mein Kuchen stand am Fenster. EINEN Moment hab ich nicht hingesehen. Falls du ihn findest: am Werkhof habe ich Krümel gesehen."], "e4": ["Abends ist hier Betrieb. Am Tag nur Durst."],
 	"b3": ["Ich hab neun Bienenstiche! Willst du sehen?"], "b4": ["Gegen Flüche hilft Licht. Gegen alles andere helfe ich."], "b5": ["Gib mir Eisen, und ich gebe dir eine Meinung. Und eine Klinge."], "b6": ["Wer hier hungert, hat nicht hingeschaut."], "b9": ["Die Beeren am Waldrand sind süß. Die Bären auch, bis sie dich sehen."], "b10": ["Schuld ist schwer. Aber sie lässt sich ablegen, Stück für Stück."],
 	"griet": ["Kerzen, Tränke, Trost. Trost ist aus.", "Manchmal schaut jemand hinter den Mauern hervor. Schau nicht zu lange zurück."], "s3": ["Alles sturmfest. Oder es war es bis gestern."], "s4": ["Glutkerne aus den Golems. Damit schmiede ich dir etwas, das selbst brennt."], "s7": ["Ich baue das Haus jetzt zum elften Mal. Ich werde besser."], "s8": ["Die alte Mine im Süden? Da unten klopft noch einer. Aber wir sind vollzählig."],
-	"h1": ["Vier Wege, vier Täler, ein Wirtshaus. Rate, wer hier verdient."], "h2": ["Bring mir Eisen, Holz und Leder. Den Rest macht der Hammer, und du sagst mir, wann er fällt."], "h4": ["Wer Blut an den Händen hat, darf hier spenden. Die Täler vergessen langsam, aber sie vergessen."], "h5": ["Das Rad ist wieder ab. Es ist immer dasselbe Rad."], "wache": ["Benimm dich, dann haben wir kein Problem.", "Wer hier das Schwert gegen Bürger zieht, zahlt. Mit Gold oder anders."]
+	"h1": ["Vier Wege, vier Täler, ein Wirtshaus. Rate, wer hier verdient."], "h2": ["Bring mir Eisen, Holz und Leder. Den Rest macht der Hammer, und du sagst mir, wann er fällt."], "h4": ["Wer Blut an den Händen hat, darf hier spenden. Die Täler vergessen langsam, aber sie vergessen."], "h5": ["Das Rad ist wieder ab. Es ist immer dasselbe Rad."], "wache": ["Benimm dich, dann haben wir kein Problem.", "Wer hier das Schwert gegen Bürger zieht, zahlt. Mit Gold oder anders."],
+	"wE1a": ["Ich zähle die Krähen. Gestern waren es dreizehn. Heute auch. Aber eine davon ist neu.", "Oben am Krähenfels siehst du das halbe Tal. Und das halbe Tal sieht dich."], "wE1b": ["Drei Höfe, vier Meinungen, ein Brunnen. Mehr Politik verträgt kein Mensch."], "wE1c": ["In der Jagdhütte im Osten brennt manchmal Licht. Da wohnt seit Jahren keiner.", "Ich hab nicht nachgesehen. Ich hab eine Axt, keinen Dachschaden."],
+	"wE2a": ["Der Karpfen im Spiegelsee hat meinen Haken, meine Schnur und meinen Respekt."], "wE2b": ["Ich war früher Kapitän! Das Boot steht noch. Nur nicht am Wasser.", "Frag nicht. Es war sehr hohe Flut und sehr viel Rum."], "wE2c": ["Ein Netz ist nur eine Menge Löcher, die sich festhalten. Wie eine Familie."],
+	"wB1a": ["Nördlich von hier summt der Berg, da beim Honigstollen. Berge summen nicht. Ich bin Imker, ich kenne den Unterschied."], "wB1b": ["Rot heißt Liebe, Weiß heißt Abschied, Gelb heißt: Es gab nur noch Gelb."], "wB1c": ["Im Tümpel wohnt ein KÖNIG! Er hat gesagt, ich soll mich verbeugen. Hab ich nicht. Er ist klein."],
+	"wB2a": ["Lavendelseife gegen Flöhe, Lavendelseife gegen Sorgen. Es ist dieselbe Seife."], "wB2b": ["Die Vogelscheuchen? Die vier hab ich aufgestellt. … Wie viele hast du gezählt?"], "wB2c": ["Ich suche ein Wort, das sich auf »Schattenklinge« reimt. Bisher habe ich »Kesselringe« und einen Nervenzusammenbruch."], "wB2d": ["Die Brücke im Westen summt. Seit ich ihr geantwortet habe, summt sie zweistimmig."],
+	"wD1a": ["Das halbe Dorf ist weg. Ich hab beschlossen, dass wir die bessere Hälfte sind.", "Heute baue ich die Wand auf. Nachts fällt sie um. So bleibt man im Geschäft."], "wD1b": ["Im Beinhaus ist alles sortiert, nach Größe. Bei den Schädeln fehlt einer. Ich frage nicht, wen du auf den Schultern trägst.", "Ich grabe auf Vorrat. Nimm es nicht persönlich."], "wD1c": ["…", "*Es zeigt auf dein Schwert, dann auf sich, dann schüttelt es den Kopf.*"],
+	"wD2a": ["Solange das Feuer in der Mitte brennt, bleiben sie draußen. Leg Holz nach, wenn du vorbeikommst.", "Ich habe seit neun Jahren nicht durchgeschlafen. Man gewöhnt sich. Nein. Man gewöhnt sich nicht."], "wD2b": ["Alles gebraucht, vieles geerbt, manches noch warm."], "wD2c": ["Halt, wer … ach, du lebst. Dann komm rein."],
+	"wS1a": ["Jedes Haus hier ist angebunden. Letztes Jahr ist nur der Hahn davongeflogen. Er kam zurück. Er redet nicht darüber."], "wS1b": ["Ich breche Steine, der Sturm bricht Steine. Er ist schneller, aber ich mache Pausen mit Käse."], "wS1c": ["Morgen: Blitz, dann Asche, dann Beben, dann Wind, dann das Meer. Es ist immer dieselbe Reihenfolge. Merkt das denn keiner?"],
+	"wS2a": ["Eine Ziege steht auf dem Dach. Es ist nicht meine Ziege. Es ist auch nicht mein Dach."], "wS2b": ["In der Alten Schmelze hämmert einer besser als ich. Sag ihm, er soll aufhören. Ich habe Stolz."], "wS2c": ["Mein Drachen ist so hoch geflogen, dass ihn der Blitz geholt hat. ZWEI Mal! Bester Tag!"]
 }
+static func tal(z: String) -> String:
+	# Weiler gehören zu ihrem Tal: "wE1" -> "E"; Ruf und Kopfgeld zählen dort
+	return z[1] if z.length() > 2 and z[0] == "w" else z
