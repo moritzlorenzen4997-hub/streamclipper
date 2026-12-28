@@ -1,5 +1,6 @@
 class_name Haupt extends Node3D
 # Spielablauf: Welt, Bewohner, Gegner, Aufträge, Ereignisse
+var lose: Lose
 var u                        # Umwelt
 var ui: Ui
 var held: Held
@@ -48,7 +49,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -176,7 +177,8 @@ func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 		"blitz":
 			for w in wesen: if w != q and w.lebt() and not w.a.has("tier") and w.position.distance_to(q.position) < 6.0: zauber._bogen(0, q.position + Vector3(0, q.hoch * 0.6, 0), w.position + Vector3(0, w.hoch * 0.6, 0)); w.treffer(n * 0.4, q.position); break
 func hieb(hd: Held) -> void:
-	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (1.3 if hd.kombo == 2 else 1.0) * randf_range(0.9, 1.12); var traf := false; var feind := false; var eng := 0.82 if w.art == "stich" else 0.25
+	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (1.3 if hd.kombo == 2 else 1.0) * randf_range(0.9, 1.12); if kerker == null and lose.stoss(held.position + v * 1.1, 1.0, 190.0 + 90.0 * hd.kombo, v): Ton.spiel("holzstoss", 0.5)
+	var traf := false; var feind := false; var eng := 0.82 if w.art == "stich" else 0.25
 	for q in wesen.duplicate():
 		if not q.lebt(): continue
 		var d: Vector3 = q.position - hd.position; d.y = 0
@@ -701,7 +703,7 @@ func _kata(dt: float) -> void:
 		4: if W.wasser(p.x, p.z) - W.HL(p.x, p.z) > 1.3 and randf() < dt: held.schaden(9, p)
 func _wirkung(q: Vector3, r: float, n: float, art: String) -> void:
 	if n <= 0.0: return
-	n *= S.max_hp() / 130.0
+	n *= S.max_hp() / 130.0; if kerker == null and lose: lose.stoss(q, r * 1.3, 55.0 * n)
 	var v := Vector3(held.position.x - q.x, 0, held.position.z - q.z)
 	if v.length() < r: held.schaden(n, q, art); held.stoss = (v.normalized() if v.length() > 0.2 else -Vector3(sin(held.yaw), 0, cos(held.yaw))) * 7.0
 	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false, 1.0)
@@ -748,7 +750,7 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
-	held.schritt(dt, e); if kerker == null: oben = held.position
+	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
 	for w in wesen.duplicate():

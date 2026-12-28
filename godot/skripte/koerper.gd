@@ -1,59 +1,37 @@
 class_name Koerper
-# Kleiner starrer Körper (Quader) für Bruchstücke, Waffen, Kisten und Fässer.
-# Eckkontakte mit Impulsen, Coulomb-Reibung, Rückprall, Schwerpunkt außerhalb der Mitte, Ruhezustand.
-# Schnelle Körper laufen in Teilschritten von höchstens der halben kleinsten Kante (CCD), damit sie durch keine dünne Wand rutschen.
-const G := 9.81
-# Stoff: Dichte kg/m³ (Hohlkörper schon verrechnet), Haft/Gleitreibung, Rückprall
+# Starrer Körper der Jolt-Physik (in Godot eingebaut), direkt über den PhysicsServer: Bruchstücke, Waffen, Kisten, Fässer.
+# Die Welt selbst (Gelände, Mauern) kommt nur rund um wache Körper in die Physik, siehe Boden.
+# Stoff: Dichte kg/m³ (Hohlkörper schon verrechnet), Reibung, Rückprall
 const STOFFE := {"holz": [320.0, 0.55, 0.22], "metall": [2600.0, 0.50, 0.30], "stein": [2300.0, 0.72, 0.08], "knochen": [900.0, 0.66, 0.34], "sack": [650.0, 0.85, 0.02], "ton": [900.0, 0.50, 0.12], "stroh": [70.0, 0.90, 0.05]}
-var p: Vector3               # Schwerpunkt in der Welt
-var q := Quaternion.IDENTITY
-var v := Vector3.ZERO
-var w := Vector3.ZERO
-var hb := Vector3.ONE        # halbe Kanten
-var sp := Vector3.ZERO       # Schwerpunkt, von der Mitte des Quaders aus (körperfest)
+static var wach := {}        # alle lebenden Körper
+var id: RID
+var form: RID
 var masse := 10.0
-var reib := 0.5
-var prall := 0.2
+var hb := Vector3.ONE
+var sp := Vector3.ZERO
 var ruht := false
-var ruhe := 0.0
-var rund := false            # Fass: rollt um die Längsachse (y)
-var stoss := 0.0             # stärkster Aufprall im letzten Schritt (m/s), für Klang und Staub
-var _ii := Vector3.ONE       # Kehrwerte der Hauptträgheit
+var stoss := 0.0             # stärkster Aufprall seit dem letzten Blick (m/s)
+var _v := Vector3.ZERO
+var _t := 0.0
 
-func stell(halb: Vector3, stoff: String, schwerpunkt := Vector3.ZERO) -> void:
-	hb = halb.max(Vector3.ONE * 0.01); sp = schwerpunkt; var s: Array = STOFFE[stoff]; masse = clampf(8.0 * hb.x * hb.y * hb.z * float(s[0]), 0.15, 900.0); reib = s[1]; prall = s[2]
-	var a := hb * hb * 4.0; var i := Vector3(a.y + a.z, a.x + a.z, a.x + a.y) / 12.0 * masse + Vector3(sp.y * sp.y + sp.z * sp.z, sp.x * sp.x + sp.z * sp.z, sp.x * sp.x + sp.y * sp.y) * masse; _ii = Vector3(1.0 / i.x, 1.0 / i.y, 1.0 / i.z)
-func mitte() -> Vector3: return p - q * sp
-func wecke() -> void: ruht = false; ruhe = 0.0
-func impuls(j: Vector3, ort: Vector3) -> void: wecke(); v += j / masse; w += _dreh((ort - p).cross(j))
-func _dreh(m: Vector3) -> Vector3: var l := q.inverse() * m; return q * Vector3(l.x * _ii.x, l.y * _ii.y, l.z * _ii.z)
-
-func schritt(dt: float) -> void:
-	if ruht: return
-	stoss = 0.0; var kl := minf(hb.x, minf(hb.y, hb.z)); var n := clampi(maxi(ceili(dt / 0.012), ceili(v.length() * dt / maxf(0.03, kl))), 1, 8); var h := dt / n
-	for i in n: _teil(h)
-	if v.length_squared() < 0.012 and w.length_squared() < 0.05: ruhe += dt; ruht = ruhe > 0.35
-	else: ruhe = 0.0
-func _teil(h: float) -> void:
-	v.y -= G * h; var alt := p; p += v * h; var l := w.length(); if l > 0.001: q = (Quaternion(w / l, l * h) * q).normalized()
-	# Wände
-	var b := Basis(q); var weit := minf(0.6, maxf(absf(b.x.x) * hb.x + absf(b.y.x) * hb.y + absf(b.z.x) * hb.z, absf(b.x.z) * hb.x + absf(b.y.z) * hb.y + absf(b.z.z) * hb.z)); var s := W.schieb(p, weit * 0.8); var d := s - p; d.y = 0.0
-	if d.length_squared() > 1e-7:
-		var wn := d.normalized(); p.x = s.x; p.z = s.z; if p.distance_to(alt) > 1.0: p = Vector3(alt.x, p.y, alt.z)
-		var vn := v.dot(wn); if vn < 0.0: v -= wn * vn * (1.0 + prall); w += _dreh((-wn * weit).cross(-(v - wn * v.dot(wn)) * masse * reib * 0.15)); stoss = maxf(stoss, -vn)
-	# Boden: Ebene unter dem Körper, dagegen alle acht Ecken
-	var g := W.H(p.x, p.z); var c := q * -sp; if p.y + c.y - hb.length() > g + 0.1: return
-	var nr := Vector3.UP if W.kerker else W.nrm(p.x, p.z); var e := g * nr.y + p.x * nr.x + p.z * nr.z; var tief := 0.0; var k := []; var soll := []
-	var ax := b.x * hb.x; var ay := b.y * hb.y; var az := b.z * hb.z
-	for i in 8:
-		var r := c + (ax if i & 1 else -ax) + (ay if i & 2 else -ay) + (az if i & 4 else -az); var pen := e - (p + r).dot(nr)
-		if pen > -0.004: var v0: float = (v + w.cross(r)).dot(nr); k.append(r); soll.append(-v0 * prall if v0 < -0.7 else 0.0); stoss = maxf(stoss, -v0); tief = maxf(tief, pen)
-	if k.is_empty(): return
-	for runde in 3:
-		for i in k.size():
-			var r: Vector3 = k[i]; var vp: Vector3 = v + w.cross(r); var vn := vp.dot(nr); if vn >= soll[i]: continue
-			var rn: Vector3 = r.cross(nr); var jn: float = (soll[i] - vn) / (1.0 / masse + _dreh(rn).cross(r).dot(nr)); v += nr * jn / masse; w += _dreh(rn * jn)
-			var vt: Vector3 = v + w.cross(r); vt -= nr * vt.dot(nr); var tl := vt.length(); if tl < 0.002: continue
-			var tn := vt / tl; var rt: Vector3 = r.cross(tn); var jt := minf(tl / (1.0 / masse + _dreh(rt).cross(r).dot(tn)), reib * jn); v -= tn * jt / masse; w -= _dreh(rt * jt)
-	if tief > 0.002: p += nr * (tief - 0.002) * 0.7
-	w *= exp(-h * (1.6 if not rund else 0.5)); v *= exp(-h * 0.25)
+# lage: Mitte des Quaders. schwerpunkt: von der Mitte aus, körperfest. rund: Zylinder um y
+func _init(halb: Vector3, stoff: String, lage: Transform3D, v := Vector3.ZERO, w := Vector3.ZERO, schwerpunkt := Vector3.ZERO, dichte := 0.0, rund := false) -> void:
+	hb = halb.max(Vector3.ONE * 0.02); sp = schwerpunkt; var s: Array = STOFFE[stoff]; var P := PhysicsServer3D; var vol := 8.0 * hb.x * hb.y * hb.z * (0.785 if rund else 1.0); masse = clampf(vol * (dichte if dichte > 0.0 else float(s[0])), 0.2, 900.0)
+	if rund: form = P.cylinder_shape_create(); P.shape_set_data(form, {"radius": (hb.x + hb.z) * 0.5, "height": hb.y * 2.0})
+	else: form = P.box_shape_create(); P.shape_set_data(form, hb)
+	P.shape_set_margin(form, minf(0.02, minf(hb.x, minf(hb.y, hb.z)) * 0.3))
+	id = P.body_create(); P.body_set_mode(id, P.BODY_MODE_RIGID); P.body_add_shape(id, form); P.body_set_param(id, P.BODY_PARAM_MASS, masse); P.body_set_param(id, P.BODY_PARAM_FRICTION, s[1]); P.body_set_param(id, P.BODY_PARAM_BOUNCE, s[2]); P.body_set_param(id, P.BODY_PARAM_CENTER_OF_MASS, sp)
+	P.body_set_param(id, P.BODY_PARAM_LINEAR_DAMP, 0.05); P.body_set_param(id, P.BODY_PARAM_ANGULAR_DAMP, 0.6 if rund else 0.25); P.body_set_collision_layer(id, 2); P.body_set_collision_mask(id, 3)
+	# CCD nur für kleine, schnelle Körper: sie fliegen sonst in einem Schritt durch dünne Wände
+	var kl := minf(hb.x, minf(hb.y, hb.z)); P.body_set_enable_continuous_collision_detection(id, kl < 0.16)
+	Boden.um(lage.origin); P.body_set_space(id, Boden.raum()); P.body_set_state(id, P.BODY_STATE_TRANSFORM, Transform3D(lage.basis.orthonormalized(), lage.origin)); P.body_set_state(id, P.BODY_STATE_LINEAR_VELOCITY, v); P.body_set_state(id, P.BODY_STATE_ANGULAR_VELOCITY, w); _v = v; wach[self] = true
+func lage() -> Transform3D: return PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_TRANSFORM)
+func tempo() -> Vector3: return PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
+func impuls(j: Vector3, ort: Vector3) -> void: PhysicsServer3D.body_set_state(id, PhysicsServer3D.BODY_STATE_SLEEPING, false); PhysicsServer3D.body_apply_impulse(id, j, ort - lage().origin); ruht = false
+# Einmal je Bild: Ruhe und Aufprallstärke feststellen
+func schau(dt: float) -> void:
+	var v := tempo(); var d := v - _v; d.y += 9.81 * dt; stoss = d.length() if d.length() > 0.8 else 0.0; _v = v; ruht = PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_SLEEPING)
+	if not ruht: _t -= dt; if _t < 0.0: _t = 0.25; Boden.um(lage().origin + v * 0.25)
+func frei() -> void:
+	if id.is_valid(): PhysicsServer3D.free_rid(id); PhysicsServer3D.free_rid(form); id = RID(); wach.erase(self)
+func _notification(was: int) -> void: if was == NOTIFICATION_PREDELETE and id.is_valid(): PhysicsServer3D.free_rid(id); PhysicsServer3D.free_rid(form)

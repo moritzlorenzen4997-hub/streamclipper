@@ -276,7 +276,7 @@ func sofort(p: Vector3) -> void:
 func _gebaeude() -> void:
 	for o in W.info.obj:
 		var m := modell(o[0]); if m == null: continue
-		var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = Vector3(o[1], o[2], o[3]); mi.rotation.y = o[4]; mi.scale = Vector3.ONE * o[5]
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.set_meta("art", o[0]); mi.position = Vector3(o[1], o[2], o[3]); mi.rotation.y = o[4]; mi.scale = Vector3.ONE * o[5]
 		var g := m.get_aabb().size.length() * float(o[5]); mi.visibility_range_end = clampf(g * 26.0, 55.0, 700.0); mi.visibility_range_end_margin = 4.0; mi.lod_bias = 0.8
 		if g < 0.8: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); objekte.append(mi)

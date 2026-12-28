@@ -252,9 +252,9 @@ func _stueck(s: Stueck, dt: float) -> void:
 		_loes(s)
 	if s.k == null:
 		# Schilde und Klingen: Schwerpunkt am Griff bzw. Kopf, Knochen und Stein in der Mitte
-		s.k = Koerper.new(); var lang: int = 0 if s.hb.x > s.hb.y and s.hb.x > s.hb.z else 1 if s.hb.y > s.hb.z else 2; var sp := Vector3.ZERO; if s.n and s.hb[lang] > 0.3 and s.hb[lang] > 2.5 * s.hb[(lang + 1) % 3]: sp[lang] = -s.hb[lang] * 0.22
-		s.k.stell(s.hb, "stein" if s.schwer else "metall" if s.n and s.hb.length() < 0.75 and sp != Vector3.ZERO else "holz" if s.n else "knochen", sp); s.k.q = s.q; s.k.p = s.p + s.q * sp; s.k.v = s.v; s.k.w = s.w
-	s.k.schritt(dt); s.p = s.k.mitte(); s.q = s.k.q; s.v = s.k.v; s.ruht = s.k.ruht
+		var lang: int = 0 if s.hb.x > s.hb.y and s.hb.x > s.hb.z else 1 if s.hb.y > s.hb.z else 2; var sp := Vector3.ZERO; if s.n and s.hb[lang] > 0.3 and s.hb[lang] > 2.5 * s.hb[(lang + 1) % 3]: sp[lang] = -s.hb[lang] * 0.22
+		s.k = Koerper.new(s.hb * 0.92, "stein" if s.schwer else "metall" if s.n and s.hb.length() < 0.75 and sp != Vector3.ZERO else "holz" if s.n else "knochen", Transform3D(Basis(s.q), s.p), s.v, s.w, sp)
+	s.k.schau(dt); var la := s.k.lage(); s.p = la.origin; s.q = la.basis.get_rotation_quaternion(); s.v = s.k.tempo(); s.ruht = s.k.ruht
 	if s.k.stoss > 1.3 and s.auf < 2:
 		if s.auf == 0 and _nk < 3 and s.hb.length() > 0.12 * gr: _nk += 1; klang(s.klang if s.klang != "" else "klirr", s.p, clampf(s.k.stoss * 0.12, 0.15, 0.5), "klirr" if not s.schwer else "", randf_range(-0.1, 0.25))
 		s.auf += 1
