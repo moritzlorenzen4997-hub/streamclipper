@@ -519,7 +519,7 @@ func _oeffne_truhe(d: Dictionary) -> void:
 	if d.has("gross"): for w in {"hoehle": ["breit"], "grab": ["dornen"], "krypta": ["geist"], "mine": ["glut"]}[kerker.id]: if not S.d.waffen.has(w): S.d.waffen[w] = 0; S.sag("%s gefunden!" % S.WAFFEN[w].n, "gross"); Ton.spiel("level")
 	for i in randi_range(1, 3): S.nimm(["eisen", "leder", "kohle", "trank", "holz", "essenz"][randi() % 6])
 	sichern()
-func _ei(k: String, n: String) -> void: if not k in S.d.eier: S.d.eier.append(k); S.erfahrung(35); Ton.spiel("quest"); S.sag("Geheimnis entdeckt: " + n, "gross")
+func _ei(k: String, n: String) -> void: if not k in S.d.eier: S.d.eier.append(k); S.erfahrung(35); Ton.stinger("fund"); S.sag("Geheimnis entdeckt: " + n, "gross")
 func _easter(d: Dictionary) -> void:
 	match d.id:
 		"kreis":
@@ -606,7 +606,7 @@ func _spuk(dt: float) -> void:
 	var f: Figur = spuk.n; spuk.t += dt; var t: float = spuk.t
 	if spuk.x == 0:
 		var e := smoothstep(0.3, 1.8, t); var q: Vector3 = spuk.a.lerp(spuk.b, e); f.position = Vector3(q.x, W.H(q.x, q.z) + 0.15, q.z); f.rotation.y = atan2(p.x - q.x, p.z - q.z); f.geist_a(e * 0.9); f.schritt(dt)
-		if spuk.jagd and t > 2.6: spuk.x = 2; spuk.t = 0.0; Ton.spiel("schrei", 1.0); f.spiel("renn", 1.6)
+		if spuk.jagd and t > 2.6: spuk.x = 2; spuk.t = 0.0; Ton.stinger("schreck1"); f.spiel("renn", 1.6)
 		elif not spuk.jagd and (t > 4.6 or p.distance_to(q) < 6.5): spuk.x = 1; spuk.t = 0.0; Ton.bei("ghost", q, 0.6)
 	elif spuk.x == 1:
 		f.geist_a(maxf(0, 0.9 - t * 1.6)); f.position.y += dt * 0.5; f.schritt(dt); if t > 0.7: f.queue_free(); spuk = null
@@ -616,7 +616,7 @@ func _spuk(dt: float) -> void:
 		if t > 0.8: f.queue_free(); spuk = null
 	else:
 		var v := p - f.position; v.y = 0; f.position += v.normalized() * dt * (12.0 + t * 14.0); f.position.y = W.H(f.position.x, f.position.z) + 0.25; f.rotation.y = atan2(v.x, v.z); f.geist_a(1.3); f.schritt(dt)
-		if v.length() < 1.6: ui.schreck = 1.0; held.wackel = 1.3; held.fluch = 4.0; Ton.spiel("schrei", 1.0, 0.3); spuk.x = 3; spuk.t = 0.0; f.spiel("steh"); Input.vibrate_handheld(350)
+		if v.length() < 1.6: ui.schreck = 1.0; held.wackel = 1.3; held.fluch = 4.0; Ton.stinger("schreck2"); Ton.spiel("schrei", 0.7, 0.3); spuk.x = 3; spuk.t = 0.0; f.spiel("steh"); Input.vibrate_handheld(350)
 		elif t > 5.0: f.queue_free(); spuk = null
 
 # ── Naturgewalten ──
@@ -647,6 +647,9 @@ func _wirkung(q: Vector3, r: float, n: float, art: String) -> void:
 	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false)
 func _tornado() -> Node3D:
 	var n := Node3D.new(); for i in 3: var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 9.0 - i * 2.2; c.bottom_radius = 0.9 - i * 0.2; c.height = 34; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 24; c.rings = 8; var s := ShaderMaterial.new(); s.shader = load("res://shader/tornado.gdshader"); s.set_shader_parameter("rausch", u.rausch); s.set_shader_parameter("v", 0.5 + i * 0.35); c.material = s; m.mesh = c; m.position.y = 16.5; m.cast_shadow = 0; n.add_child(m)
+	# aufgewirbelter Staub am Fuß und kreisende Trümmer
+	var st := wetter._wolke(26, 2.4, Color(0.30, 0.26, 0.22, 0.5), 5.0, 2.0, 5.0, 0.8, 85.0); wetter.remove_child(st); st.one_shot = false; st.explosiveness = 0.0; st.emission_sphere_radius = 2.5; st.emitting = true; n.add_child(st)
+	var t := CPUParticles3D.new(); t.amount = 30; t.lifetime = 3.2; t.preprocess = 3.0; t.local_coords = true; t.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; t.emission_ring_axis = Vector3.UP; t.emission_ring_radius = 4.5; t.emission_ring_inner_radius = 2.0; t.emission_ring_height = 2.0; t.direction = Vector3.UP; t.spread = 10; t.initial_velocity_min = 2; t.initial_velocity_max = 7; t.gravity = Vector3.ZERO; t.orbit_velocity_min = 0.35; t.orbit_velocity_max = 0.6; t.particle_flag_disable_z = false; t.tangential_accel_min = 9; t.tangential_accel_max = 16; t.radial_accel_min = -9; t.radial_accel_max = -5; t.angular_velocity_max = 300; t.scale_amount_min = 0.08; t.scale_amount_max = 0.3; t.mesh = wetter.brocken[0].n.multimesh.mesh; var hm := StandardMaterial3D.new(); hm.albedo_color = Color(0.22, 0.16, 0.10); t.material_override = hm; t.cast_shadow = 0; n.add_child(t)
 	return n
 
 # ── Auftragsanzeige ──
@@ -671,7 +674,7 @@ func _orte() -> void:
 	for z in W.info.zonen + W.info.poi:
 		var x: float = z.v[0] if z.has("v") else z.x; var y: float = z.v[1] if z.has("v") else z.z
 		if not z.id in S.d.orte and Vector2(p.x - x, p.z - y).length() < maxf(28.0, float(z.r) * 1.1): S.d.orte.append(z.id); neu = z.get("dorf", z.name)
-	if neu != "": S.sag(neu, "gross"); S.erfahrung(10); Ton.spiel("quest", 0.6); sichern()
+	if neu != "": S.sag(neu, "gross"); S.erfahrung(10); Ton.stinger("fund"); sichern()
 	gebiet = "EBDS"[W.zone(p.x, p.z)] if Vector2(p.x, p.z).length() > 60 else "H"
 	if S.sterne(gebiet) >= 3 and ruhig and randf() < 0.012 and not wesen.any(func(w): return w.art == "jaeger"): for i in 2: var w := setze("jaeger", _platz(p + Vector3(20, 0, i * 3 - 14))); w.st = "jagd"; w.zorn = 60
 	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and b.position.distance_to(p) < 16: b.st = "kampf"; b.opfer = null

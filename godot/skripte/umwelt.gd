@@ -10,6 +10,8 @@ var himmel: ShaderMaterial
 var kuppel: SubViewport
 var m_wolk: ShaderMaterial
 var _wt := 0.0
+var _streif := 0
+var wolkrect: ColorRect
 var m_boden: ShaderMaterial
 var m_wasser: ShaderMaterial
 var boden: MeshInstance3D
@@ -69,8 +71,8 @@ func _rausch() -> void:
 func _himmel() -> void:
 	himmel = ShaderMaterial.new(); himmel.shader = load("res://shader/himmel.gdshader"); 
 	kuppel = SubViewport.new(); kuppel.size = Vector2i(512, 512); kuppel.use_hdr_2d = true; kuppel.transparent_bg = true; kuppel.disable_3d = true; kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(kuppel)
-	m_wolk = ShaderMaterial.new(); m_wolk.shader = load("res://shader/wolken.gdshader"); m_wolk.set_shader_parameter("rausch", rausch); var cr := ColorRect.new(); cr.size = Vector2(512, 512); cr.material = m_wolk; kuppel.add_child(cr); himmel.set_shader_parameter("wolkbild", kuppel.get_texture())
-	var s := Sky.new(); s.sky_material = himmel; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	m_wolk = ShaderMaterial.new(); m_wolk.shader = load("res://shader/wolken.gdshader"); m_wolk.set_shader_parameter("rausch", rausch); kuppel.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER; var cr := ColorRect.new(); cr.size = Vector2(512, 64); wolkrect = cr; cr.material = m_wolk; kuppel.add_child(cr); himmel.set_shader_parameter("wolkbild", kuppel.get_texture())
+	var s := Sky.new(); s.sky_material = himmel; s.radiance_size = Sky.RADIANCE_SIZE_32; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	umg = Environment.new(); umg.background_mode = Environment.BG_SKY; umg.sky = s
 	umg.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; umg.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	umg.tonemap_mode = Environment.TONE_MAPPER_AGX; umg.tonemap_exposure = 1.25; umg.tonemap_white = 6.0
@@ -137,7 +139,7 @@ var _wsicht := false
 var _bild := 0
 func _spiegel_bau() -> void:
 	spv = SubViewport.new(); spv.size = Vector2i(512, 230); spv.use_hdr_2d = true; spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; spv.msaa_3d = Viewport.MSAA_DISABLED; spv.positional_shadow_atlas_size = 0; add_child(spv)
-	spk = Camera3D.new(); spk.cull_mask = 1; spk.far = 1400; spk.near = 0.2; spu = umg.duplicate(); spu.glow_enabled = false; spu.adjustment_enabled = false; spu.tonemap_mode = Environment.TONE_MAPPER_LINEAR; spu.tonemap_exposure = 1.0; spk.environment = spu; spv.add_child(spk); spk.current = true
+	spk = Camera3D.new(); spk.cull_mask = 1; spk.far = 800; spk.near = 0.2; spu = umg.duplicate(); spu.glow_enabled = false; spu.adjustment_enabled = false; spu.tonemap_mode = Environment.TONE_MAPPER_LINEAR; spu.tonemap_exposure = 1.0; spk.environment = spu; spv.add_child(spk); spk.current = true
 	m_wasser.set_shader_parameter("spiegel", spv.get_texture())
 	strahl = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); strahl.mesh = q; var m := ShaderMaterial.new(); m.shader = load("res://shader/strahlen.gdshader"); m.render_priority = 20; strahl.material_override = m; strahl.layers = 2; strahl.cast_shadow = 0; strahl.extra_cull_margin = 16000.0; strahl.visible = false; add_child(strahl)
 	m_lampe = ShaderMaterial.new(); m_lampe.shader = load("res://shader/lampenlicht.gdshader"); m_lampe.set_shader_parameter("rausch", rausch); m_lampe.render_priority = 10
@@ -340,8 +342,9 @@ func schritt(dt: float, p: Vector3) -> void:
 	if blitz > 0.0: blitz = maxf(0.0, blitz - dt * 3.2); hor += Color(0.3, 0.34, 0.5) * blitz
 	himmel.set_shader_parameter("zenit", zen); himmel.set_shader_parameter("horizont", hor); himmel.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8) + Color(0.05, 0.07, 0.12) * (1.0 - t)); himmel.set_shader_parameter("sterne", (1.0 - t) * (1.0 - trueb)); himmel.set_shader_parameter("blitz", blitz)
 	_wt += dt
-	if _wt > 0.12:
-		_wt = 0.0; kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
+	# Wolken streifenweise rechnen: jedes Bild ein Achtel, damit kein einzelnes Bild länger dauert
+	if _streif == 0: m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
+	wolkrect.position.y = _streif * 64.0; m_wolk.set_shader_parameter("ab", _streif / 8.0); kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; _streif = (_streif + 1) % 8
 	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
 	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040]) + regen * 0.002 + nebelplus
