@@ -3,11 +3,11 @@ class_name Begegnungen extends Node3D
 # Er zählt Anspannung und Ruhe und setzt erst dann etwas Neues voraus, wenn der Spieler eine Weile gelaufen ist.
 # z Täler, ort weg/wald/frei, g Gewicht, n Figuren, an 1 gefährlich / -1 friedlich, nacht 1 nur nachts / -1 nur tags, kl kleiner Fund, sch Schreckmoment
 const ART := {
-	"hilfe": {"z": "EBDS", "ort": "wald", "g": 3.0, "n": 4, "an": 1},
+	"hilfe": {"z": "EBDSF", "ort": "wald", "g": 3.0, "n": 4, "an": 1},
 	"holz": {"z": "EBS", "ort": "wald", "g": 2.5, "n": 1, "an": -1, "nacht": -1},
 	"kind": {"z": "EBS", "ort": "wald", "g": 2.5, "n": 1, "an": -1},
-	"ritter": {"z": "EBDS", "ort": "weg", "g": 3.0, "n": 4, "an": 1},
-	"kraut": {"z": "EBDS", "ort": "weg", "g": 2.0, "n": 1, "an": -1},
+	"ritter": {"z": "EBDSF", "ort": "weg", "g": 3.0, "n": 4, "an": 1},
+	"kraut": {"z": "EBDSF", "ort": "weg", "g": 2.0, "n": 1, "an": -1},
 	"zoll": {"z": "EBSD", "ort": "weg", "g": 3.0, "n": 3, "an": 1},
 	"trank": {"z": "EBSH", "ort": "weg", "g": 2.0, "n": 1, "an": -1, "nacht": -1},
 	"kuh": {"z": "EB", "ort": "weg", "g": 2.5, "n": 3, "an": -1, "nacht": -1},
@@ -19,14 +19,14 @@ const ART := {
 	"bettler": {"z": "EBSH", "ort": "weg", "g": 2.5, "n": 1, "an": -1},
 	"bettler2": {"z": "EBSH", "ort": "weg", "g": 9.0, "n": 1, "an": 0},
 	"bettler3": {"z": "EBSH", "ort": "weg", "g": 9.0, "n": 3, "an": 1},
-	"grabloch": {"z": "EBDS", "ort": "frei", "g": 2.5, "n": 3, "an": 0},
+	"grabloch": {"z": "EBDSF", "ort": "frei", "g": 2.5, "n": 3, "an": 0},
 	"barde": {"z": "EBSH", "ort": "weg", "g": 2.0, "n": 1, "an": -1},
 	"falle": {"z": "EBD", "ort": "wald", "g": 2.0, "n": 1, "an": -1, "kl": 1},
 	"fuchs2": {"z": "EBD", "ort": "wald", "g": 7.0, "n": 1, "an": -1, "kl": 1},
-	"brief": {"z": "EBDS", "ort": "frei", "g": 1.5, "n": 0, "an": 0, "kl": 1},
+	"brief": {"z": "EBDSF", "ort": "frei", "g": 1.5, "n": 0, "an": 0, "kl": 1},
 	"stein": {"z": "EBS", "ort": "frei", "g": 1.0, "n": 0, "an": 0, "kl": 1},
 	"scheuche": {"z": "EBD", "ort": "frei", "g": 2.5, "n": 0, "an": 0, "sch": 1, "nacht": 1},
-	"gestalt": {"z": "EBDS", "ort": "nah", "g": 2.0, "n": 1, "an": 0, "sch": 1, "nacht": 1},
+	"gestalt": {"z": "EBDSF", "ort": "nah", "g": 2.0, "n": 1, "an": 0, "sch": 1, "nacht": 1},
 	"hand": {"z": "D", "ort": "frei", "g": 2.5, "n": 1, "an": 0, "sch": 1},
 	"kraehen": {"z": "EBD", "ort": "baum", "g": 2.5, "n": 0, "an": 0, "sch": 1},
 	"laterne": {"z": "EBD", "ort": "baum", "g": 2.0, "n": 0, "an": 0, "sch": 1, "nacht": 1},
@@ -306,10 +306,10 @@ func ort_nah(p: Vector3, rand := 12.0) -> Dictionary:
 func im_wald(p: Vector3) -> bool: return W.mask(p.x, p.z, 2) > 0.35 or _staemme(p) > 5
 func _staemme(p: Vector3) -> int:
 	var c := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0)); var n := 0
-	for j in range(-1, 2): for i in range(-1, 2): for k in W.gitter.get(c + Vector2i(i, j), []): if k[3] == 0 and k[5] > 8.0: n += 1
+	for j in range(-1, 2): for i in range(-1, 2): for k in W.hind(c + Vector2i(i, j)): if k[3] == 0 and k[5] > 8.0: n += 1
 	return n
 func _taugt(p: Vector3) -> bool:
-	if absf(p.x) > 725.0 or absf(p.z) > 725.0 or W.HL(p.x, p.z) < 0.7 or W.steil(p.x, p.z) < 0.86 or not W.frei(p.x, p.z, 1.2) or im_ort(p, 40.0): return false
+	if absf(p.x) > W.HALF - 60.0 or absf(p.z) > W.HALF - 60.0 or W.HL(p.x, p.z) < 0.7 or W.steil(p.x, p.z) < 0.86 or not W.frei(p.x, p.z, 1.2) or im_ort(p, 40.0): return false
 	for o in W.info.poi: if (o.has("feind") or o.has("boss") or o.has("dungeon")) and Vector2(o.x - p.x, o.z - p.z).length() < float(o.r) + 26.0: return false
 	for d in h.fest: if d.art in ["ereignis", "eingang", "brett"] and d.p.distance_squared_to(p) < 1600.0: return false
 	for f in faelle: if f.p.distance_squared_to(p) < 900.0: return false
@@ -322,7 +322,7 @@ func verdeckt(p: Vector3) -> bool:
 	var s := 4.0; var n := 0; var alt = null
 	while s < l - 3.0:
 		var q := o + v * (s / l); s += 2.5; if q.y < W.HL(q.x, q.z): return true
-		for g in W.gitter.get(Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)), []):
+		for g in W.hind(Vector2i(floori(q.x / 8.0), floori(q.z / 8.0))):
 			if Vector2(g[0] - q.x, g[1] - q.z).length_squared() > (2.2 if g[3] == 0 else maxf(g[2], g[3]) ** 2): continue
 			if g[3] != 0: if q.y < W.HL(g[0], g[1]) + g[5]: return true
 			elif not is_same(g, alt): n += 1; alt = g
@@ -332,7 +332,7 @@ func _stellen(art: String, dringend: bool) -> Array:
 	if art == "nah": return [p]
 	if art == "baum":
 		var c := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
-		for j in range(-3, 4): for i in range(-3, 4): for k in W.gitter.get(c + Vector2i(i, j), []):
+		for j in range(-3, 4): for i in range(-3, 4): for k in W.hind(c + Vector2i(i, j)):
 			if k[3] == 0 and k[5] > 8.0: var v := Vector2(k[0] - p.x, k[1] - p.z); var d := v.length(); if d > 13.0 and d < 25.0 and absf(angle_difference(y, atan2(v.x, v.y))) < 0.8: l.append(Vector3(k[0], 0, k[1]))
 	else:
 		var weit := Vector2(36, 55) if not dringend else Vector2(50, 66)

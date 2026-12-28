@@ -289,11 +289,11 @@ func brett(z: String) -> void:
 		if d.tot.has(q.giver): text(v, "Jemand hat mit zittriger Hand geschrieben:", 21, GOLD); _reihe(v, "%s. Wer hilft uns, jetzt, wo sonst niemand mehr da ist?" % q.name, ["Annehmen", "Läuft", "Läuft", "Abschließen", "Erledigt"][int(d.q[z])], func(): zu(); h.haupt_schritt(z), int(d.q[z]) in [0, 3])
 func kartenbild() -> void:
 	var v := fenster("Karte", minf(size.x - 40, 1180)); text(v, "Tippe auf einen entdeckten Ort, um dorthin zu reisen.", 18); var k := Karte.new(); k.h = h; k.ui = self; k.custom_minimum_size = Vector2(1100, 1100); v.add_child(k); await get_tree().process_frame
-	if is_instance_valid(k): (k.get_parent().get_parent() as ScrollContainer).scroll_vertical = int((h.held.position.z + 768) / 1536.0 * 1100 - 220) if W.kerker == null else 0
+	if is_instance_valid(k): (k.get_parent().get_parent() as ScrollContainer).scroll_vertical = int((h.held.position.z + W.HALF) / (2.0 * W.HALF) * 1100 - 220) if W.kerker == null else 0
 class Karte extends Control:
 	var h
 	var ui
-	func q(x: float, z: float) -> Vector2: return Vector2((x + 768) / 1536.0, (z + 768) / 1536.0) * 1100.0
+	func q(x: float, z: float) -> Vector2: return Vector2((x + W.HALF) / (2.0 * W.HALF), (z + W.HALF) / (2.0 * W.HALF)) * 1100.0
 	func orte() -> Array:
 		var o := []
 		for z in W.info.zonen: o.append({"id": z.id, "name": z.dorf, "x": z.v[0], "z": z.v[1], "dorf": 1})

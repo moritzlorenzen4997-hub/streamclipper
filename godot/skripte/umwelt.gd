@@ -1,6 +1,6 @@
 extends Node3D
 # Landschaft, Himmel, Licht, Wetter, Bewuchs und Gebäude
-const BODEN := ["gras", "wiese", "tot", "asche", "wald", "fels", "erde", "pflaster", "matsch", "dunkel"]
+const BODEN := ["gras", "wiese", "tot", "asche", "wald", "fels", "erde", "pflaster", "matsch", "dunkel", "schnee", "eis"]
 var kam: Camera3D
 var stunde := 9.0
 var tempo := 24.0 / 1080.0     # ein Tag dauert 18 Minuten
@@ -33,8 +33,8 @@ var nebelplus := 0.0
 var qual := 1                  # 0 niedrig, 1 mittel, 2 hoch
 var ausgeblendet := false
 var regenp: GPUParticles3D
+var schneep: GPUParticles3D
 var partikel := {}
-var objekte := []
 
 func modell(n: String) -> Mesh:
 	if not netz.has(n):
@@ -113,8 +113,8 @@ func _gelaende() -> void:
 			if not im.has_mipmaps(): im.generate_mipmaps()
 			[fa, na][q].append(im)
 	var tf := Texture2DArray.new(); tf.create_from_images(fa); var tn := Texture2DArray.new(); tn.create_from_images(na)
-	var ht := ImageTexture.create_from_image(Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, W.hoehe.to_byte_array()))
-	var mi := Image.create_from_data(1025, 1025, false, Image.FORMAT_RGBA8, W.maske); mi.generate_mipmaps(); var ni := Image.create_from_data(1025, 1025, false, Image.FORMAT_RGBA8, W.normal); ni.generate_mipmaps()
+	var ht := ImageTexture.create_from_image(Image.create_from_data(W.N, W.N, false, Image.FORMAT_RF, W.hoehe.to_byte_array()))
+	var mi := Image.create_from_data(W.N, W.N, false, Image.FORMAT_RGBA8, W.maske); mi.generate_mipmaps(); var ni := Image.create_from_data(W.N, W.N, false, Image.FORMAT_RGBA8, W.normal); ni.generate_mipmaps()
 	for p in [["farbe", tf], ["norm", tn], ["hoehe", ht], ["maske", ImageTexture.create_from_image(mi)], ["normalen", ImageTexture.create_from_image(ni)], ["rausch", rausch]]: m_boden.set_shader_parameter(p[0], p[1])
 	boden = MeshInstance3D.new(); boden.mesh = st.commit(); boden.material_override = m_boden; boden.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 300, 6000)); boden.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(boden)
 
@@ -190,10 +190,9 @@ func laub(tex: Texture2D, blatt: bool, weit: float, wind := 1.0) -> ShaderMateri
 	var m := ShaderMaterial.new(); m.shader = load("res://shader/laub.gdshader"); m.set_shader_parameter("bild", tex); m.set_shader_parameter("laub", 1.0 if blatt else 0.0); m.set_shader_parameter("weit", weit); m.set_shader_parameter("wind", wind); return m
 
 func _bewuchs() -> void:
-	bew = W._lies("bewuchs.bin"); var fern: Dictionary = JSON.parse_string(W._lies("fernbild.json").get_string_from_utf8())
+	bew = W._lies("bewuchs.bin"); 
 	var ft := load("res://assets/welt/fernbild.png"); var qm := QuadMesh.new(); qm.size = Vector2(2, 1); qm.center_offset = Vector3(0, 0.5, 0)
 	var fm := ShaderMaterial.new(); fm.shader = load("res://shader/fernbaum.gdshader"); fm.set_shader_parameter("bild", ft); qm.material = fm
-	var fz := {}
 	for g in ["baum", "klein"]:
 		for n in W.info.bewuchs[g]:
 			var d: Dictionary = W.info.bewuchs[g][n]; var t := Typ.new(); t.name = n; t.mesh = modell("baeume/" + n); t.off = int(d.off); var fels: bool = n.begins_with("fels")
@@ -207,41 +206,31 @@ func _bewuchs() -> void:
 				else: m = laub(a.albedo_texture, a.transparency != 0, t.weit, 0.0 if fels else 1.0)
 				t.mats.append(m); t.mesh.surface_set_material(s, m)
 			typen[n] = t
-			if g == "baum" and fern.has(n):
-				var f: Array = fern[n]
-				for c in t.z:
-					var gz := int(c / 24 / 4) * 6 + int(c % 24 / 4)
-					if not fz.has(gz): fz[gz] = []
-					fz[gz].append([t, c, f])
-	# Fernbäume: je Großzelle ein Aufruf
-	for gz in fz:
-		var ges := 0
-		for e in fz[gz]: ges += e[0].z[e[1]][1]
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = qm; mm.instance_count = ges; var bf := PackedFloat32Array(); bf.resize(ges * 16); var o := 0
-		for e in fz[gz]:
-			var a: Array = e[0].z[e[1]]; var s := bew.slice(e[0].off + a[0] * 48, e[0].off + (a[0] + a[1]) * 48).to_float32_array()
-			for i in a[1]:
-				for q in 12: bf[o + q] = s[i * 12 + q]
-				bf[o + 12] = e[2][0]; bf[o + 13] = e[2][1]; bf[o + 14] = e[2][2]; bf[o + 15] = e[2][3]; o += 16
-		mm.buffer = bf; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 14.0; add_child(mi)
+	# Fernbäume: je Großzelle (256 m) ein Aufruf, die Puffer liegen fertig sortiert in fern.bin
+	var fb := W._lies("fern.bin")
+	for e in W.info.fern:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = qm; mm.instance_count = int(e[2]); mm.buffer = fb.slice(int(e[1]) * 64, int(e[1] + e[2]) * 64).to_float32_array()
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 14.0; add_child(mi); fernz[int(e[0])] = mi
 	for t in typen.values():
 		for k in t.z:
 			if not zelltyp.has(k): zelltyp[k] = []
 			zelltyp[k].append(t)
+var fernz := {}               # Großzelle -> Fernbäume
 var zelltyp := {}             # Zelle -> dort vorkommende Pflanzen
 var _offen: Array[int] = []   # Zellen, die nach einem Schritt noch zu prüfen sind
 var _streup := Vector3.ZERO
 
 func _streu(p: Vector3) -> void:
 	# Bewuchs rund um die Kamera; die Prüfung verteilt sich auf mehrere Bilder
-	var c := Vector2i(int(floor((p.x + 768) / 16.0)), int(floor((p.z + 768) / 16.0)))
+	var c := Vector2i(int(floor((p.x + W.HALF) / 16.0)), int(floor((p.z + W.HALF) / 16.0)))
 	if c != letzte and _offen.is_empty():
-		letzte = c; _streup = p; var a := int(floor((p.x + 768) / 64.0)); var b := int(floor((p.z + 768) / 64.0))
-		for j in range(maxi(0, b - 3), mini(23, b + 3) + 1): for i in range(maxi(0, a - 3), mini(23, a + 3) + 1): _offen.append(j * 24 + i)
+		letzte = c; _streup = p; var a := int(floor((p.x + W.HALF) / W.ZELLE)); var b := int(floor((p.z + W.HALF) / W.ZELLE))
+		for j in range(maxi(0, b - 3), mini(W.NZ - 1, b + 3) + 1): for i in range(maxi(0, a - 3), mini(W.NZ - 1, a + 3) + 1): _offen.append(j * W.NZ + i)
 		for k in zellen: if not k in _offen: _offen.append(k)
+		_bau_pruef(p)
 	for n in mini(7, _offen.size()): _pruef_zelle(_offen.pop_back())
 func _zelld(k: int, p: Vector3) -> float:
-	var dx := maxf(0.0, absf(p.x - ((k % 24) * 64.0 - 736.0)) - 32.0); var dz := maxf(0.0, absf(p.z - ((k / 24) * 64.0 - 736.0)) - 32.0); return sqrt(dx * dx + dz * dz)
+	var dx := maxf(0.0, absf(p.x - ((k % W.NZ + 0.5) * W.ZELLE - W.HALF)) - 32.0); var dz := maxf(0.0, absf(p.z - ((k / W.NZ + 0.5) * W.ZELLE - W.HALF)) - 32.0); return sqrt(dx * dx + dz * dz)
 func _pruef_zelle(k: int) -> void:
 	var d := _zelld(k, _streup)
 	if d > 150.0:
@@ -271,15 +260,72 @@ func _lade(ms: float) -> void:
 func sofort(p: Vector3) -> void:
 	# nach Reisen: alles auf einmal, solange das Bild noch abgedeckt ist
 	_offen.clear(); letzte = Vector2i(999, 999); _streu(p); while _offen.size() > 0: _streu(p)
-	_lade(900.0)
+	_lade(900.0); _bau_lade(900.0)
 
+# Gebäude und Kram: beim Laden entstehen nur Listen je 64-m-Zelle, Knoten gibt es erst in Sichtweite.
+# Klasse 0 = Kram, 1 = mittel, 2 = Häuser und Mauern; je Klasse ein eigener Umkreis.
+const SICHT := [130.0, 260.0, 520.0]
+var bauten := {}               # Klasse * 10000 + Zelle -> Objekte
+var bauk := {}                 # dasselbe -> aufgestellte Knoten
+var bauw: Array[int] = []      # noch aufzustellen
+var baurest := []              # angefangene Zelle: [Schlüssel, nächstes Objekt]
+var bauhaus: Node3D
+var verschneit := {}
 func _gebaeude() -> void:
+	bauhaus = Node3D.new(); add_child(bauhaus); var nr := -1
 	for o in W.info.obj:
-		var m := modell(o[0]); if m == null: continue
-		var mi := MeshInstance3D.new(); mi.mesh = m; mi.set_meta("art", o[0]); mi.position = Vector3(o[1], o[2], o[3]); mi.rotation.y = o[4]; mi.scale = Vector3.ONE * o[5]
-		var g := m.get_aabb().size.length() * float(o[5]); mi.visibility_range_end = clampf(g * 26.0, 55.0, 700.0); mi.visibility_range_end_margin = 4.0; mi.lod_bias = 0.8
-		if g < 0.8: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi); objekte.append(mi)
+		var m := modell(o[0]); if m == null: nr += 1; continue
+		nr += 1; var g := m.get_aabb().size.length() * float(o[5]); var w := g * 26.0; var kl := 0 if w < SICHT[0] else 1 if w < SICHT[1] else 2
+		var k := kl * 10000 + clampi(int((o[3] + W.HALF) / W.ZELLE), 0, W.NZ - 1) * W.NZ + clampi(int((o[1] + W.HALF) / W.ZELLE), 0, W.NZ - 1)
+		if not bauten.has(k): bauten[k] = []
+		bauten[k].append([m, Vector3(o[1], o[2], o[3]), float(o[4]), float(o[5]), clampf(w, 55.0, SICHT[2]), g, o[0], nr])
+func _bau_pruef(p: Vector3) -> void:
+	var a := int(floor((p.x + W.HALF) / W.ZELLE)); var b := int(floor((p.z + W.HALF) / W.ZELLE)); bauw.clear()
+	for kl in 3:
+		var n := ceili((SICHT[kl] + 24.0) / W.ZELLE)
+		for j in range(maxi(0, b - n), mini(W.NZ - 1, b + n) + 1): for i in range(maxi(0, a - n), mini(W.NZ - 1, a + n) + 1):
+			var k: int = kl * 10000 + j * W.NZ + i
+			if bauten.has(k) and not bauk.has(k) and _zelld(k % 10000, p) < SICHT[kl] + 24.0: bauw.append(k)
+	bauw.sort_custom(func(x, y): return _zelld(x % 10000, p) > _zelld(y % 10000, p))
+	for k in bauk.keys():
+		if _zelld(k % 10000, p) > SICHT[k / 10000] + 60.0:
+			for n in bauk[k]: knoten.erase(n.get_meta("nr")); n.queue_free()
+			bauk.erase(k)
+			if baurest and baurest[0] == k: baurest = []
+func _bau_lade(ms: float) -> void:
+	if baurest.is_empty() and bauw.is_empty(): return
+	var ende := Time.get_ticks_usec() + int(ms * 1000.0)
+	while true:
+		if baurest.is_empty():
+			if bauw.is_empty(): return
+			baurest = [bauw.pop_back(), 0]; bauk[baurest[0]] = []
+		var l: Array = bauten[baurest[0]]; var o: Array = l[baurest[1]]; baurest[1] += 1
+		if not weg.has(o[7]): _bau_eins(o, baurest[0])
+		elif ruine.is_valid(): ruine.call(o[7])
+		if baurest[1] >= l.size(): baurest = []
+		if Time.get_ticks_usec() > ende: return
+var knoten := {}               # Objektnummer (Stelle in W.info.obj) -> aufgestellter Knoten
+var weg := {}                  # zerstört: wird nicht mehr aufgestellt
+var ruine := Callable()        # stellt die Reste eines zerstörten Hauses hin
+func nachstellen(nr: int) -> void:
+	for k in bauk: for o in bauten[k]: if o[7] == nr: _bau_eins(o, k); return
+# Fernansicht eines Baums am Ort p ändern
+func fernbaum(p: Vector3, la: Transform3D) -> void:
+	for mi in fernz.values():
+		var mm: MultiMesh = mi.multimesh; if not mi.get_aabb().grow(20.0).has_point(Vector3(p.x, mi.get_aabb().get_center().y, p.z)): continue
+		var b := mm.buffer
+		for i in range(0, b.size(), 16): if absf(b[i + 3] - p.x) < 0.06 and absf(b[i + 11] - p.z) < 0.06: mm.set_instance_transform(i / 16, la); return
+func _bau_eins(o: Array, k: int) -> void:
+	var mi := MeshInstance3D.new(); mi.mesh = o[0]; mi.set_meta("art", o[6]); mi.set_meta("nr", o[7]); mi.position = o[1]; mi.rotation.y = o[2]; mi.scale = Vector3.ONE * o[3]; mi.visibility_range_end = o[4]; mi.visibility_range_end_margin = 4.0; mi.lod_bias = 0.8
+	if o[5] < 0.8: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if o[1].z < W.FROST + 6.0: _schneedecke(mi)
+	bauhaus.add_child(mi); bauk[k].append(mi); knoten[o[7]] = mi
+func _schneedecke(mi: MeshInstance3D) -> void:
+	for s in mi.mesh.get_surface_count():
+		var a := mi.mesh.surface_get_material(s) as BaseMaterial3D; if a == null: continue
+		if not verschneit.has(a):
+			var m := ShaderMaterial.new(); m.shader = load("res://shader/verschneit.gdshader"); m.set_shader_parameter("bild", a.albedo_texture); m.set_shader_parameter("farbe", a.albedo_color); m.set_shader_parameter("schere", 0.0 if a.transparency == 0 else 0.5); m.set_shader_parameter("rausch", rausch); verschneit[a] = m
+		mi.set_surface_override_material(s, verschneit[a])
 
 func stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; mi.visibility_range_end = 160.0; add_child(mi); return mi
@@ -300,11 +346,17 @@ func _lampen() -> void:
 	for w in W.info.wege:
 		var l := 0.0
 		for i in range(1, w.size()):
-			var a := Vector2(w[i - 1][0], w[i - 1][1]); var b := Vector2(w[i][0], w[i][1]); l += a.distance_to(b); var dunkel := b.x < -40 and b.y < -40; var nah := false
+			var a := Vector2(w[i - 1][0], w[i - 1][1]); var b := Vector2(w[i][0], w[i][1]); l += a.distance_to(b); var dunkel := b.x < -40 and b.y < -40 and b.y > W.FROST; var nah := false
 			for z in W.info.zonen: if b.distance_to(Vector2(z.v[0], z.v[1])) < z.r: nah = true
 			if l > (27.0 if dunkel else 21.0) and (dunkel or nah or b.length() < 34):
 				var n := (b - a).normalized().orthogonal() * (2.9 if lampen.size() % 2 else -2.9); var p := b + n
 				if W.frei(p.x, p.y, 0.3): lampen.append(Vector3(p.x, W.HL(p.x, p.y), p.y)); l = 0.0
+	var sl := 0.0; var str: Array = W.info.strasse   # Königsstraße: alle 54 m eine Laterne, auch weitab der Dörfer
+	for i in range(1, str.size()):
+		var a := Vector2(str[i - 1][0], str[i - 1][1]); var b := Vector2(str[i][0], str[i][1]); sl += a.distance_to(b)
+		if sl < 54.0 or (b.x < -40 and b.y < -40 and b.y > W.FROST): continue
+		var p := b + (b - a).normalized().orthogonal() * (4.3 if lampen.size() % 2 else -4.3)
+		if W.frei(p.x, p.y, 0.3) and not lampen.any(func(q): return Vector2(q.x, q.z).distance_to(b) < 24.0): lampen.append(Vector3(p.x, W.HL(p.x, p.y), p.y)); sl = 0.0
 	var it := SurfaceTool.new(); it.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var kasten := func(s: Vector3, p: Vector3, r := Vector3.ZERO) -> void:
 		var b := BoxMesh.new(); b.size = s; it.append_from(b, 0, Transform3D(Basis.from_euler(r), p))
@@ -325,13 +377,15 @@ func _lampen() -> void:
 func _wetter() -> void:
 	regenp = GPUParticles3D.new(); regenp.amount = 700; regenp.lifetime = 0.7; var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(14, 1, 14); pm.direction = Vector3(0.12, -1, 0.05); pm.spread = 1; pm.initial_velocity_min = 19; pm.initial_velocity_max = 23; pm.gravity = Vector3.ZERO; regenp.process_material = pm
 	var q := QuadMesh.new(); q.size = Vector2(0.014, 0.62); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.75, 0.82, 0.95, 0.28); m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = m; regenp.draw_pass_1 = q; regenp.emitting = false; regenp.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(regenp)
+	schneep = GPUParticles3D.new(); schneep.amount = 420; schneep.lifetime = 5.0; schneep.preprocess = 4.0; var sm := ParticleProcessMaterial.new(); sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; sm.emission_box_extents = Vector3(17, 1, 17); sm.direction = Vector3(0.45, -1, 0.2); sm.spread = 14; sm.initial_velocity_min = 1.7; sm.initial_velocity_max = 2.9; sm.gravity = Vector3.ZERO; sm.scale_min = 0.6; sm.scale_max = 1.5; schneep.process_material = sm
+	var sq := QuadMesh.new(); sq.size = Vector2(0.055, 0.055); var sf := StandardMaterial3D.new(); sf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sf.albedo_color = Color(0.92, 0.95, 1.0, 0.85); sf.albedo_texture = _punkt(); sf.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sq.material = sf; schneep.draw_pass_1 = sq; schneep.emitting = false; schneep.visibility_aabb = AABB(Vector3(-22, -22, -22), Vector3(44, 44, 44)); add_child(schneep)
 
 func tag() -> float: return smoothstep(5.2, 7.2, stunde) * (1.0 - smoothstep(18.6, 20.6, stunde))
 func nacht() -> bool: return stunde > 20.2 or stunde < 5.6
 
 func mix4(g: Array, a: Array) -> Variant:
 	var s = a[0] * g[0]
-	for i in range(1, 4): s += a[i] * g[i]
+	for i in range(1, mini(a.size(), g.size())): s += a[i] * g[i]
 	return s
 
 func schritt(dt: float, p: Vector3) -> void:
@@ -340,9 +394,9 @@ func schritt(dt: float, p: Vector3) -> void:
 	var w := (stunde - 6.0) / 13.6 * PI; var hoch := sin(w); var daem := (1.0 - smoothstep(0.02, 0.45, absf(hoch))) if t > 0.01 else 0.0
 	var dir := Vector3(cos(w) * 0.9, maxf(0.16, hoch * 0.62), 0.55).normalized() if tag() > 0.03 and g[2] < 0.6 else Vector3(-0.35, 0.60, -0.4).normalized()
 	sonne.look_at_from_position(Vector3.ZERO, -dir, Vector3.UP)
-	var sf := Color(1.0, 0.90, 0.74).lerp(Color(1.0, 0.56, 0.27), daem); var trueb: float = mix4(g, [0.0, 0.0, 0.62, 0.35]) + regen * 0.3
+	var sf := Color(1.0, 0.90, 0.74).lerp(Color(1.0, 0.56, 0.27), daem); var trueb: float = mix4(g, [0.0, 0.0, 0.62, 0.35, 0.22]) + regen * 0.3
 	var mond := Color(0.50, 0.55, 0.95); sonne.light_color = mond.lerp(sf, smoothstep(0.03, 0.3, t)); sonne.light_energy = lerpf(1.5, 2.5, t) * (1.0 - trueb * 0.72 * t) if absf(t - 0.03) > 0.004 else 0.0
-	var ztag := Color(0.10, 0.26, 0.62); var htag: Color = mix4(g, [Color(0.58, 0.67, 0.76), Color(0.84, 0.72, 0.70), Color(0.25, 0.29, 0.33), Color(0.44, 0.44, 0.47)])
+	var ztag := Color(0.10, 0.26, 0.62); var htag: Color = mix4(g, [Color(0.58, 0.67, 0.76), Color(0.84, 0.72, 0.70), Color(0.25, 0.29, 0.33), Color(0.44, 0.44, 0.47), Color(0.66, 0.74, 0.86)])
 	var hd := htag.lerp(Color(0.95, 0.55, 0.32), daem * 0.75 * (1.0 - trueb)); var hor := (Color(0.050, 0.070, 0.125).lerp(Color(0.17, 0.135, 0.25), g[2])).lerp(hd, t); var zen := (Color(0.012, 0.020, 0.052).lerp(Color(0.026, 0.024, 0.075), g[2])).lerp(ztag.lerp(Color(0.16, 0.18, 0.21), trueb * 0.9), t)
 	if blitz > 0.0: blitz = maxf(0.0, blitz - dt * 3.2); hor += Color(0.3, 0.34, 0.5) * blitz
 	himmel.set_shader_parameter("zenit", zen); himmel.set_shader_parameter("horizont", hor); himmel.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8) + Color(0.05, 0.07, 0.12) * (1.0 - t)); himmel.set_shader_parameter("sterne", (1.0 - t) * (1.0 - trueb)); himmel.set_shader_parameter("blitz", blitz)
@@ -350,25 +404,27 @@ func schritt(dt: float, p: Vector3) -> void:
 	# Wolken streifenweise rechnen: jedes Bild ein Achtel, damit kein einzelnes Bild länger dauert
 	if _streif == 0: m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
 	wolkrect.position.y = _streif * 64.0; m_wolk.set_shader_parameter("ab", _streif / 8.0); kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; _streif = (_streif + 1) % 8
-	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
+	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80, 0.62]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
 	if qual > 0 and not kerk: _kontakt(p)
 	if kontakt: kontakt.visible = qual > 0 and not kerk; kontakt.material_override.set_shader_parameter("kraft", lerpf(0.40, 0.54, t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
 	umg.ambient_light_energy *= lerpf(0.80, 0.66, t); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.54, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
-	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040]) + regen * 0.002 + nebelplus
-	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15, 0.84, t)
+	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040, 0.0034]) + regen * 0.002 + nebelplus
+	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08, 1.06]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.16 * g[4], t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
 	if kerk != ausgeblendet:
-		ausgeblendet = kerk
+		ausgeblendet = kerk; bauhaus.visible = not kerk
 		for c in get_children(): if c is GeometryInstance3D and not (c is MeshInstance3D and c in schein): c.visible = not kerk
 	var wg := p; if kam: wg = kam.global_position
-	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
-	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p)
-	if not kerk: _streu(wg); _lade(1.3)
+	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen * (1.0 - g[4])); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
+	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2, 1.5]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p)
+	if not kerk: _streu(wg); _lade(1.3); _bau_lade(0.5)
 	_licht(p, 1.0 - t, g[2], kerk)
 	if kam: _spiegel(dt, kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))
-	regenp.emitting = regen > 0.15 and not kerk; regenp.global_position = wg + Vector3(0, 8, 0)
+	var sch := g[4] as float > 0.5   # in der Frostkrone fällt Schnee statt Regen, ein wenig immer
+	regenp.emitting = regen > 0.15 and not kerk and not sch; regenp.global_position = wg + Vector3(0, 8, 0)
+	schneep.emitting = sch and not kerk; schneep.global_position = wg + Vector3(0, 7, 0); schneep.speed_scale = 1.0 + regen * 1.4; schneep.amount_ratio = clampf(0.45 + regen, 0.0, 1.0)
 
 var _lt := 0.0
 var traglicht: OmniLight3D

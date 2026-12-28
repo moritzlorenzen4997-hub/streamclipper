@@ -1,0 +1,373 @@
+class_name Zerstoer extends Node3D
+# Zerstörbare Welt: Kisten, Zäune und Möbel zerschlagen, Bäume fällen, Häuser sprengen.
+# Jedes Modell zerfällt in Stücke seines eigenen Netzes; die Stücke fallen als Jolt-Körper.
+#           Stoff, Schläge, zerbricht auch durch Anrempeln (Rolle), Beute, Wert für den Besitzer
+const KLEIN := {"barrel_a": ["holz", 2, false, "fass", 6], "barrel_a_empty_01": ["holz", 2, true, "", 4], "crate_a": ["holz", 2, true, "kiste", 6], "box": ["holz", 1, true, "kiste", 6], "basket_celt_a": ["stroh", 1, true, "korb", 3], "vase": ["ton", 1, true, "vase", 5], "amphorae": ["ton", 1, true, "vase", 8],
+	"bench_1": ["holz", 2, false, "holz", 6], "table1_short": ["holz", 3, false, "holz", 8], "table1_long": ["holz", 3, false, "holz", 10], "table_square": ["holz", 2, false, "holz", 8], "handcart_1": ["holz", 3, false, "holz", 15], "handcart_1_broken": ["holz", 2, false, "holz", 0], "wagon_two_wheel_empty": ["holz", 4, false, "holz", 25], "wagon_four_wheel_empty": ["holz", 5, false, "holz", 30], "hay_cart": ["holz", 4, false, "holz", 25],
+	"hay_small": ["stroh", 1, false, "", 2], "hay_large": ["stroh", 3, false, "", 5], "produce_bin_a": ["holz", 2, false, "korb", 6], "produce_bins": ["holz", 3, false, "korb", 10], "waterbin_a": ["holz", 2, false, "", 6], "woodcord": ["holz", 2, false, "holz2", 6], "wood_pile": ["holz", 2, false, "holz2", 6], "wood_sm_pile_a": ["holz", 2, false, "holz", 4], "plank_pile_big_01": ["holz", 3, false, "holz2", 8], "sword_rack": ["holz", 2, false, "eisen", 20], "wheel_laying": ["holz", 2, false, "holz", 4],
+	"palisade_rocks_short": ["holz", 4, false, "holz", 8], "palisade_rocks_long": ["holz", 5, false, "holz2", 10], "palisade_tall_spikes": ["holz", 4, false, "holz", 8], "palisade_small_spikes": ["holz", 3, false, "holz", 5], "food_sack": ["sack", 2, false, "korb", 5], "sack_1": ["sack", 2, false, "korb", 5], "snowman": ["stroh", 1, true, "schnee", 0], "skeleton": ["knochen", 1, true, "", 0], "skeleton_propped": ["knochen", 1, true, "", 0], "shipwreck_hull": ["holz", 6, false, "holz2", 0],
+	"fence_stone_long": ["stein", 5, false, "", 8], "fence_stone_short": ["stein", 4, false, "", 6], "fence_stone_stub": ["stein", 3, false, "", 4], "fence_rock_long": ["stein", 5, false, "", 8], "stone_pile": ["stein", 4, false, "eisen", 0], "column_doric": ["stein", 7, false, "", 0], "column_doric_fallen": ["stein", 5, false, "", 0], "column_doric_fallen_b": ["stein", 5, false, "", 0], "gravestone": ["stein", 4, false, "grab", 10], "statue_aphrodite_small": ["stein", 5, false, "", 40], "statue_aphrodite_huge": ["stein", 9, false, "", 120], "statues_roman": ["stein", 7, false, "", 80]}
+const HAUS := ["haus_", "taverne", "langhaus", "schmiede", "stall", "tent_", "lager", "holzturm", "werkstatt", "gehege", "markt", "hof"]
+const NACH := {"o": 3, "h": 6, "b": 7}     # nach so vielen Tagen steht es wieder
+const PLATZ := 40                           # höchstens so viele fallende Stücke
+var h
+var stuecke := []            # {n, k: Koerper, t, leg}
+var ruinen := {}             # Objektnummer -> Knoten der stehen gebliebenen Reste
+var staerke := {}            # Objektnummer oder Stamm -> [erlittene Schläge, Zeit]
+var fallend := []            # stürzende Bäume
+var baumweg := {}            # Stamm -> [Typ, Stelle, Tag, Baumstumpf]
+var koll := {}               # Objektnummer -> Hindernisse
+var raster := {}             # 8-m-Feld -> Objektnummern
+var _bruch := {}             # Modell -> fertige Stücke
+var _auftrag := []           # zerlegte Modelle aus dem Nebenfaden: [Faden, Ergebnis, Aufruf]
+var _mat2 := {}
+var _t := 0.0
+var _pruef := 0.0
+var _stumpf: Mesh
+
+func _init(haupt) -> void: h = haupt
+func _ready() -> void:
+	for z in W.gitter.values(): for k in z:
+		if k.size() > 6: var l: Array = koll.get_or_add(int(k[6]), []); if not l.has(k): l.append(k)
+	for i in W.info.obj.size():
+		var a := art(i); if a == "": continue
+		var o: Array = W.info.obj[i]; var q := Vector2i(floori(o[1] / 8.0), floori(o[3] / 8.0))
+		if not raster.has(q): raster[q] = []
+		raster[q].append(i)
+	h.u.ruine = _ruine
+# "o" kleiner Gegenstand, "h" Haus, "" unzerstörbar (Burgen, Mauern, Felsen, Kultstätten)
+func art(nr: int) -> String:
+	var n := String(W.info.obj[nr][0]); var k := n.get_file()
+	if KLEIN.has(k): return "o"
+	if n.begins_with("orte/") and not k.begins_with("destruct"): for x in HAUS: if x in k: return "h"
+	return ""
+func maass(nr: int) -> Vector3: var o: Array = W.info.obj[nr]; return h.u.modell(o[0]).get_aabb().size * float(o[5])
+
+# ── Stand sichern und wiederherstellen ──
+func stand() -> Dictionary: return S.d.get_or_add("zerst", {"n": W.info.obj.size(), "o": {}, "b": {}})
+func laden() -> void:
+	leeren(); var s := stand(); if int(s.n) != W.info.obj.size(): S.d.zerst = {"n": W.info.obj.size(), "o": {}, "b": {}}; s = S.d.zerst
+	var tag := int(S.d.tag)
+	for k in s.o.keys(): if tag - int(s.o[k]) >= NACH.get(art(int(k)), 0): s.o.erase(k)
+	for k in s.b.keys(): if tag - int(s.b[k][2]) >= NACH.b: s.b.erase(k)
+	for k in s.o: var nr := int(k); var da: bool = h.u.knoten.has(nr); _nimm(nr); if da: _ruine(nr)
+	for k in s.b: _baum_weg(int(k), String(s.b[k][0]), int(s.b[k][1]), int(s.b[k][2]))
+# Alles wieder aufbauen (neues Spiel, anderer Spielstand)
+func leeren() -> void:
+	for e in stuecke: _los(e)
+	stuecke.clear(); for f in fallend: f.n.queue_free()
+	fallend.clear(); staerke.clear()
+	for nr in h.u.weg.keys(): _heil(nr)
+	for i in baumweg.keys(): _baum_heil(i)
+func _neuer_tag() -> void:
+	# weit weg vom Helden wird aufgeräumt, neu gebaut und nachgepflanzt
+	var s := stand(); var tag := int(S.d.tag); var p: Vector3 = h.held.position
+	for k in s.o.keys():
+		var nr := int(k); var o: Array = W.info.obj[nr]; if tag - int(s.o[k]) >= NACH[art(nr)] and Vector2(o[1] - p.x, o[3] - p.z).length() > 60.0: s.o.erase(k); _heil(nr)
+	for k in s.b.keys():
+		var i := int(k); if tag - int(s.b[k][2]) >= NACH.b and Vector2(W.stamm[i * 3] - p.x, W.stamm[i * 3 + 1] - p.z).length() > 160.0: s.b.erase(k); _baum_heil(i)
+func _nimm(nr: int) -> void:
+	h.u.weg[nr] = true; for k in koll.get(nr, []): for z in W.gitter.values(): z.erase(k)
+	W.stufen_aus(nr, true); var n = h.u.knoten.get(nr); if n: n.visible = false
+	h.u._kort = Vector3(1e9, 0, 0); if h.lose: h.lose.fort(nr, true)
+func _heil(nr: int) -> void:
+	h.u.weg.erase(nr); for k in koll.get(nr, []): W.hindernis(k)
+	W.stufen_aus(nr, false); var n = h.u.knoten.get(nr); if n: n.visible = true
+	else: h.u.nachstellen(nr)
+	if ruinen.has(nr): ruinen[nr].queue_free(); ruinen.erase(nr)
+	if h.lose: h.lose.fort(nr, false)
+
+# ── Zerlegen ──
+static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int) -> Array:
+	# Dreiecke unterteilen, bis sie klein genug sind, und nach Zellen sammeln. Läuft im Nebenfaden.
+	var zs := {}; var ra := FastNoiseLite.new(); ra.seed = saat; ra.frequency = 0.8 / kante
+	for s in fl.size():
+		var a: Array = fl[s]; var V: PackedVector3Array = a[0]; var N: PackedVector3Array = a[1]; var T: PackedFloat32Array = a[2]; var U: PackedVector2Array = a[4]; var I: PackedInt32Array = a[12]
+		for i in range(0, I.size(), 3):
+			var st := []; var d := []
+			for q in 3: var e := I[i + q]; d.append([V[e], N[e], Plane(T[e * 4], T[e * 4 + 1], T[e * 4 + 2], T[e * 4 + 3]) if T.size() else Plane(1, 0, 0, 1), U[e] if U.size() else Vector2.ZERO])
+			st.append(d); var n := 0
+			while st.size():
+				var t: Array = st.pop_back(); var l := [t[0][0].distance_squared_to(t[1][0]), t[1][0].distance_squared_to(t[2][0]), t[2][0].distance_squared_to(t[0][0])]; var m := 0 if l[0] >= l[1] and l[0] >= l[2] else 1 if l[1] >= l[2] else 2
+				if l[m] > kante * kante and n < 900:
+					n += 1; var x: Array = t[m]; var y: Array = t[(m + 1) % 3]; var z: Array = t[(m + 2) % 3]; var h_ := [(x[0] + y[0]) * 0.5, (x[1] + y[1]).normalized(), x[2], (x[3] + y[3]) * 0.5]; st.append([x, h_, z]); st.append([h_, y, z]); continue
+				var c: Vector3 = (t[0][0] + t[1][0] + t[2][0]) / 3.0; var w := ra.get_noise_3dv(c) * 0.9; var k := Vector3i(((c + Vector3(w, w * 0.35, -w) * kante) / zelle).floor())
+				if not zs.has(k): zs[k] = {}
+				if not zs[k].has(s): zs[k][s] = []
+				zs[k][s].append(t)
+	var aus := []
+	for k in zs:
+		# flacher Kasten in der Ebene des Stücks: Wände und Dachteile sind Platten, keine Klötze
+		var unten := 1e9; var oben := -1e9; var zahl := 0; var no := Vector3.ZERO
+		for s in zs[k]: for t in zs[k][s]:
+			zahl += 1; var kr: Vector3 = (t[1][0] - t[0][0]).cross(t[2][0] - t[0][0]); no += kr if kr.dot(no) >= 0.0 else -kr
+			for e in t: unten = minf(unten, e[0].y); oben = maxf(oben, e[0].y)
+		no = no.normalized() if no.length() > 1e-6 else Vector3.UP; var qx := (Vector3.UP if absf(no.y) < 0.8 else Vector3.RIGHT).cross(no).normalized(); var ba := Basis(qx, no, qx.cross(no)); var inv := ba.transposed()
+		var lo := Vector3.ONE * 1e9; var hi := -lo
+		for s in zs[k]: for t in zs[k][s]: for e in t: var x: Vector3 = inv * e[0]; lo = lo.min(x); hi = hi.max(x)
+		var mi := (lo + hi) * 0.5; var fe := {}
+		for s in zs[k]:
+			var v := PackedVector3Array(); var n := PackedVector3Array(); var g := PackedFloat32Array(); var u := PackedVector2Array()
+			for t in zs[k][s]: for e in t: var tg: Vector3 = inv * Vector3(e[2].x, e[2].y, e[2].z); v.append(inv * e[0] - mi); n.append(inv * e[1]); g.append_array([tg.x, tg.y, tg.z, e[2].d]); u.append(e[3])
+			fe[s] = [v, n, g, u]
+		aus.append({"f": fe, "m": ba * mi, "b": ba, "hb": (hi - lo) * 0.5, "y": unten, "o": oben, "z": zahl})
+	aus.sort_custom(func(a, b): return a.hb.x * a.hb.y + a.hb.z * a.hb.y + a.hb.x * a.hb.z > b.hb.x * b.hb.y + b.hb.z * b.hb.y + b.hb.x * b.hb.z); return aus
+func _beid(m: Material, russ: bool) -> Material:
+	if not m is BaseMaterial3D: return m
+	if not _mat2.has(m):
+		var d: BaseMaterial3D = m.duplicate(); d.cull_mode = BaseMaterial3D.CULL_DISABLED; if russ: d.albedo_color *= Color(0.52, 0.49, 0.47)
+		_mat2[m] = d
+	return _mat2[m]
+# Stücke eines Modells besorgen; ist es neu, rechnet ein Nebenfaden und ruft danach auf
+func zerlege(name: String, haus: bool, dann: Callable) -> void:
+	if _bruch.has(name): dann.call(_bruch[name]); return
+	var m: Mesh = h.u.modell(name); var fl := []
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s); if a[2] == null: a[2] = PackedFloat32Array()
+		if a[4] == null: a[4] = PackedVector2Array()
+		fl.append(a)
+	var g := m.get_aabb().size; var ze := Vector3(maxf(1.9, g.x / 4.0), 1.55, maxf(1.9, g.z / 4.0)) if haus else (g / 2.0).max(Vector3.ONE * 0.28); var ka := 1.1 if haus else maxf(0.22, g.length() * 0.22); var erg := []
+	_auftrag.append([WorkerThreadPool.add_task(func(): erg.append(_teile(fl, ze, ka, hash(name)))), erg, name, m, dann, haus])
+func _fertig() -> void:
+	# Netze der Stücke über mehrere Bilder verteilt anlegen
+	var ende := Time.get_ticks_usec() + 3000
+	for a in _auftrag.duplicate():
+		if a[0] >= 0:
+			if not WorkerThreadPool.is_task_completed(a[0]): continue
+			WorkerThreadPool.wait_for_task_completion(a[0]); a[0] = -1
+		if not _bruch.has(a[2]):
+			for t in a[1][0]:
+				if t.has("mesh"): continue
+				if Time.get_ticks_usec() > ende: return
+				var am := ArrayMesh.new()
+				for s in t.f: var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = t.f[s][0]; f[1] = t.f[s][1]; f[2] = t.f[s][2]; f[4] = t.f[s][3]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); am.surface_set_material(am.get_surface_count() - 1, _beid(a[3].surface_get_material(s), a[5]))
+				t["mesh"] = am; t.erase("f")
+			_bruch[a[2]] = a[1][0]
+		_auftrag.erase(a); a[4].call(_bruch[a[2]]); return
+func _knoten(t: Dictionary, wo: Transform3D, s: float) -> MeshInstance3D:
+	var n := MeshInstance3D.new(); n.mesh = t.mesh; n.transform = wo * Transform3D(t.b, t.m); n.visibility_range_end = 130.0; return n
+func _los(e: Dictionary) -> void:
+	if e.k: e.k.frei(); e.k = null
+	e.n.queue_free()
+# Stück fliegen lassen
+func _flieg(t: Dictionary, wo: Transform3D, s: float, stoff: String, v: Vector3, bleibt: float) -> void:
+	if stuecke.size() >= PLATZ: _los(stuecke.pop_front())
+	var n := _knoten(t, wo, s); add_child(n); var hb: Vector3 = t.hb * s; var k := Koerper.new(hb * 0.86, stoff, Transform3D(n.basis.orthonormalized(), n.position), v, Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * minf(5.0, 1.6 / maxf(0.15, hb.length())), Vector3.ZERO, 60.0 if hb.length() > 0.9 else 0.0)
+	if hb.length() > 0.9: PhysicsServer3D.body_set_collision_mask(k.id, 1)
+	stuecke.append({"n": n, "k": k, "t": 0.0, "leg": bleibt, "s": s, "laut": stoff})
+
+# ── Schläge und Explosionen ──
+# Klingenhieb: q Mitte, r Reichweite. Gibt true zurück, wenn etwas getroffen wurde
+func hieb(q: Vector3, r: float, waffe: String) -> bool:
+	var traf := false; var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var bw = -1; var bd := 1e9; var hammer: bool = waffe in ["hammer", "zweihammer"]; var axt: bool = waffe in ["axt", "grossaxt"]
+	for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []):
+		if h.u.weg.has(nr) or art(nr) != "o": continue
+		var d := _abstand(nr, q); if d < r and d < bd: bd = d; bw = nr
+	if bw >= 0:
+		var a: Array = KLEIN[String(W.info.obj[bw][0]).get_file()]; traf = true
+		schlage(bw, (2.0 if hammer else 0.5) if a[0] == "stein" else 2.0 if axt and a[0] == "holz" else 1.0, q, 2.2, true)
+	if not traf:
+		var b := _baum_bei(q, r * 0.9); if b >= 0: traf = true; _hacke(b, 2.0 if axt else 0.6 if hammer or waffe in ["speer", "stab", "bogen"] else 1.0)
+	return traf
+func _abstand(nr: int, q: Vector3) -> float:
+	var le = h.lose.ort(nr); if le != null: return maxf(0.0, Vector2(le.x - q.x, le.z - q.z).length() - 0.45)
+	var o: Array = W.info.obj[nr]; if absf(float(o[2]) - q.y) > 4.0: return 1e9
+	var a: AABB = h.u.modell(o[0]).get_aabb(); var l := (Vector3(q.x - o[1], 0, q.z - o[3])).rotated(Vector3.UP, -o[4]) / float(o[5]); return Vector2(l.x - clampf(l.x, a.position.x, a.end.x), l.z - clampf(l.z, a.position.z, a.end.z)).length() * float(o[5])
+func schlage(nr: int, n: float, q: Vector3, wucht: float, vom_held: bool) -> void:
+	var name := String(W.info.obj[nr][0]); var hs := art(nr) == "h"; var a: Array = KLEIN.get(name.get_file(), ["holz", 4, false, "", 0]); var e: Array = staerke.get(nr, [0.0, _t]); if _t - e[1] > 40.0: e[0] = 0.0
+	e[0] += n; e[1] = _t; staerke[nr] = e; var o: Array = W.info.obj[nr]; var fest: float = clampf(maass(nr).length() * 0.28, 2.0, 5.0) if hs else float(a[1])
+	if not hs: _klang(a[0], q, 0.7); h.fx("staub" if a[0] != "holz" else "splitter", q)
+	if vom_held and not hs and int(a[4]) > 0 and e[0] == n: _zeuge(o, 0, int(a[4]))
+	if hs and vom_held and e[0] == n: _zeuge(o, 1, 40)
+	if e[0] >= fest: _brich(nr, q, wucht, vom_held)
+func _klang(stoff: String, q: Vector3, l: float) -> void: Ton.bei({"holz": "holzstoss", "stein": "steinschlag", "ton": "klirr", "knochen": "knochen", "stroh": "holzstoss", "sack": "holzstoss"}[stoff], q, l)
+func _brich(nr: int, q: Vector3, wucht: float, vom_held: bool) -> void:
+	if h.u.weg.has(nr): return
+	var o: Array = W.info.obj[nr]; var hs := art(nr) == "h"; var a: Array = KLEIN.get(String(o[0]).get_file(), ["holz", 4, false, "", 0]); var wo := Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3])); var la = h.lose.lage(nr); if la != null: wo = la
+	staerke.erase(nr); stand().o[str(nr)] = int(S.d.tag); h.u.weg[nr] = true; Boden.neu(wo.origin)
+	if vom_held: S.d["zerstoert"] = int(S.d.get("zerstoert", 0)) + 1
+	if hs: _haus_faellt(nr, wo, q, vom_held); return
+	_klang(a[0], wo.origin, 1.0); if a[0] == "holz": Ton.bei("ast", wo.origin, 0.8)
+	h.fx("staub", wo.origin + Vector3(0, 0.4, 0)); if vom_held: _beute(String(a[3]), wo.origin)
+	zerlege(o[0], false, func(ts):
+		_nimm(nr); var z := 0
+		for t in ts:
+			z += 1; if z > (12 if a[0] == "stein" else 9): break
+			var m: Vector3 = wo * t.m; var d := m - q; d.y = maxf(0.1, d.y); _flieg(t, wo, float(o[5]), a[0], d.normalized() * wucht * randf_range(0.7, 1.3) + Vector3(0, wucht * 0.45, 0), 14.0))
+func _haus_faellt(nr: int, wo: Transform3D, q: Vector3, vom_held: bool) -> void:
+	var o: Array = W.info.obj[nr]; var g := maass(nr); var mi := wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter
+	Ton.bei("explosion1", mi, 1.0); Ton.bei("stein_zerfall", mi, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(1.5 - h.held.position.distance_to(mi) / 30.0, 0.0, 1.2)); for i in 3: we._an(we._naechst("s", we.staub), wo * Vector3([-g.x, g.x, 0.0][i] * 0.3 / float(o[5]), 0.6, 0.0))
+	we._an(we._naechst("r", we.rauch), mi); we._an(we._naechst("g", we.glut), mi); we._leuchte(mi, Color(1.0, 0.55, 0.22), 14.0, 0.7)
+	# wer drinnen oder dicht dran steht, bekommt es ab
+	var r := maxf(g.x, g.z) * 0.6 + 1.0
+	for w in h.wesen.duplicate(): if w.lebt() and w.position.distance_to(wo.origin) < r: w.treffer(90.0, wo.origin, vom_held, 1.0)
+	for b in h.leute.values(): if b.lebt() and b.position.distance_to(wo.origin) < r: b.treffer(60.0, wo.origin, vom_held, 1.0)
+	if h.held.position.distance_to(wo.origin) < r and h.kerker == null: h.held.schaden(18.0 * S.max_hp() / 130.0, wo.origin, "")
+	if vom_held: _zeuge(o, 2, 220 if g.length() > 14.0 else 140)
+	zerlege(o[0], true, func(ts):
+		_nimm(nr); var z := 0; _reste(nr, ts, wo)
+		for t in ts:
+			if _bleibt(t, float(o[5])): continue
+			z += 1; if z > 30: break
+			var m: Vector3 = wo * t.m; var d := m - q; d.y = 0; var ab := clampf(1.0 - d.length() / 14.0, 0.25, 1.0); _flieg(t, wo, float(o[5]), "stein" if z % 3 == 0 else "holz", (d.normalized() * 5.5 + Vector3(0, 3.0 + randf() * 3.0, 0)) * ab, 1e9))
+	if h.has_method("haus_zerstoert"): h.haus_zerstoert(nr)
+# untere Mauerreste bleiben stehen: bei jedem Haus dieselben
+func _bleibt(t: Dictionary, s: float) -> bool: return t.o * s < 2.3 and (t.o - t.y) * s > 0.5 and t.y * s < 0.8 and absi(hash(Vector3i(t.m * 10.0))) % 10 < 7
+func _reste(nr: int, ts: Array, wo: Transform3D) -> void:
+	if ruinen.has(nr): return
+	var n := Node3D.new(); add_child(n); ruinen[nr] = n; var s := float(W.info.obj[nr][5]); var r := RandomNumberGenerator.new(); r.seed = nr
+	for t in ts: if _bleibt(t, s): var k := _knoten(t, wo, s); n.add_child(k)
+	for i in 3:
+		var g := maass(nr); var p := wo * (Vector3(r.randf_range(-0.28, 0.28) * g.x, 0, r.randf_range(-0.28, 0.28) * g.z) / s); p.y = W.H(p.x, p.z) - 0.1; var m := MeshInstance3D.new(); m.mesh = h.u.modell(["dinge/stone_pile", "dinge/plank_pile_big_01", "dinge/stone_pile"][i]); m.position = p; m.rotation = Vector3(r.randf_range(-0.12, 0.12), r.randf() * TAU, 0); m.scale = Vector3.ONE * r.randf_range(0.8, 1.2); m.visibility_range_end = 130.0; n.add_child(m)
+	# Qualm und Glut, solange es frisch ist
+	if int(stand().o.get(str(nr), -9)) >= int(S.d.tag) - 1:
+		var c: CPUParticles3D = h.wetter._wolke(14, 5.0, Color(0.13, 0.12, 0.12, 0.42), 3.6, 0.6, 1.6, 0.5, 20.0, 0.0); h.wetter.remove_child(c); n.add_child(c); c.one_shot = false; c.position = wo.origin + Vector3(0, 0.6, 0); c.emission_sphere_radius = 1.8; c.emitting = true; c.visibility_range_end = 120.0
+func _ruine(nr: int) -> void:
+	if art(nr) != "h" or ruinen.has(nr): return
+	var o: Array = W.info.obj[nr]; zerlege(o[0], true, func(ts): if h.u.weg.has(nr): _reste(nr, ts, Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3]))))
+
+# Explosion: zerbricht Kleines, fällt Bäume und beschädigt Häuser. kraft 1 = ein Meteor
+func knall(q: Vector3, r: float, kraft: float, vom_held: bool, haeuser := true) -> void:
+	if W.kerker: return
+	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var n := ceili(r / 8.0) + 1; var klein := 0
+	for j in range(-n, n + 1): for i in range(-n, n + 1): for nr in raster.get(f + Vector2i(i, j), []):
+		if h.u.weg.has(nr): continue
+		var hs := art(nr) == "h"; if (hs and not haeuser) or (not hs and klein > 5) or _abstand(nr, q) > r: continue
+		if hs: schlage(nr, kraft, q, 6.0, vom_held)
+		else: klein += 1; schlage(nr, kraft * 6.0, q, 5.0, vom_held)
+	for i in 3:
+		var b := _baum_bei(q, r); if b < 0: break
+		_hacke(b, kraft * 9.0, q)
+
+# ── Folgen ──
+var _ruf := 0.0
+func _zeuge(o: Array, stufe: int, wert: int) -> void:
+	# nur wer gesehen wird, bekommt Ärger; ein gesprengtes Haus hört jeder
+	var p := Vector3(o[1], o[2], o[3]); var weit: float = [16.0, 45.0, 90.0][stufe]; var b = null; var bd := weit
+	for x in h.leute.values(): if x.lebt() and not x.geist: var d: float = x.position.distance_to(p); if d < bd: bd = d; b = x
+	if b == null: return
+	S.verbrechen(b.b.z, wert, ["Sachbeschädigung", "Angriff auf das Dorf", "Haus zerstört"][stufe])
+	if stufe > 0:
+		h._alarm = h.zeit + [0.0, 60.0, 150.0][stufe]; Ton.bei("glocke_dorf", b.position, 1.0); for x in h.leute.values(): if x.lebt() and x.position.distance_to(p) < 50.0: x.angst()
+	elif _t > _ruf: _ruf = _t + 9.0; S.sag("%s: »%s«" % [b.b.n, ["He! Das gehört jemandem!", "Lass das stehen!", "Wache! Hier wird randaliert!", "Hast du sie noch alle?"].pick_random()], "boese")
+func _beute(was: String, p: Vector3) -> void:
+	var g := randf()
+	match was:
+		"holz": S.nimm("holz", 1)
+		"holz2": S.nimm("holz", 3)
+		"eisen": S.nimm("eisen", 1)
+		"kiste", "fass":
+			if g < 0.34: S.gold(randi_range(2, 9))
+			elif g < 0.62: S.nimm(["leder", "kohle", "eisen", "sehne"].pick_random(), 1)
+			elif g < 0.70: S.nimm("trank", 1); S.sag("In den Trümmern: ein Heiltrank", "fund")
+			else: S.nimm("holz", 1)
+			if randf() < 0.03: h.setze("huhn", p); S.sag("Darin war ein Huhn. Es wirkt gekränkt.", "fund")
+		"korb": if g < 0.5: S.nimm(["fleisch", "fisch", "blume"].pick_random(), 1)
+		"vase":
+			if g < 0.45: S.gold(randi_range(1, 6))
+		"grab": S.ruf(-3); S.sag("Aus der Erde seufzt jemand: »Schon wieder umziehen.«", "boese"); if randf() < 0.35: var w = h.setze("skelett", p + Vector3(1, 0, 1)); w.st = "jagd"; w.zorn = 20.0
+		"schnee": S.sag("Der Schneemann hat dir nichts getan.", "boese"); S.ruf(-1)
+
+# ── Bäume ──
+func _baum_bei(q: Vector3, r: float) -> int:
+	var b := -1; var bd := r
+	for j in range(-1, 2): for i in range(-1, 2):
+		var f := W._feld(Vector2i(floori(q.x / 8.0) + i, floori(q.z / 8.0) + j)); if f < 0: continue
+		for s in range(W.stamm_ab[f], W.stamm_ab[f + 1]):
+			if W.stamm[s * 3 + 2] <= 0.0: continue
+			var d := Vector2(W.stamm[s * 3] - q.x, W.stamm[s * 3 + 1] - q.z).length() - W.stamm[s * 3 + 2]; if d < bd and _baum_typ(s) != null: bd = d; b = s
+	return b
+var _typ := {}
+# Welche Pflanze steht auf diesem Stamm? [Art, Stelle in ihrer Liste, Zelle]
+func _baum_typ(s: int):
+	if _typ.has(s): return _typ[s]
+	var x := W.stamm[s * 3]; var z := W.stamm[s * 3 + 1]; var k := clampi(int((z + W.HALF) / W.ZELLE), 0, W.NZ - 1) * W.NZ + clampi(int((x + W.HALF) / W.ZELLE), 0, W.NZ - 1); _typ[s] = null
+	for t in h.u.zelltyp.get(k, []):
+		if not W.info.bewuchs.baum.has(t.name): continue
+		var a: Array = t.z[k]
+		for i in a[1]: var o: int = t.off + (a[0] + i) * 48; if absf(h.u.bew.decode_float(o + 12) - x) < 0.06 and absf(h.u.bew.decode_float(o + 44) - z) < 0.06: _typ[s] = [t.name, a[0] + i, k]; return _typ[s]
+	return null
+func _lage(t, i: int) -> Transform3D:
+	var o: int = t.off + i * 48; var f := []; for q in 12: f.append(h.u.bew.decode_float(o + q * 4))
+	return Transform3D(Basis(Vector3(f[0], f[4], f[8]), Vector3(f[1], f[5], f[9]), Vector3(f[2], f[6], f[10])), Vector3(f[3], f[7], f[11]))
+func _hacke(s: int, n: float, von = null) -> void:
+	var e: Array = staerke.get(-1 - s, [0.0, _t]); if _t - e[1] > 60.0: e[0] = 0.0
+	e[0] += n; e[1] = _t; staerke[-1 - s] = e; var x := W.stamm[s * 3]; var z := W.stamm[s * 3 + 1]; var r := W.stamm[s * 3 + 2]; var p := Vector3(x, W.H(x, z) + 1.0, z); var v: Vector3 = (p - (von if von != null else h.held.position)); v.y = 0; v = v.normalized() if v.length() > 0.05 else Vector3.FORWARD
+	Ton.bei("holzstoss", p, 1.0); h.fx("splitter", p - v * (r + 0.05)); h.held.wackel = maxf(h.held.wackel, 0.2)
+	if e[0] < clampf(r * 12.0, 3.0, 7.0): return
+	staerke.erase(-1 - s); var ty: Array = _typ[s]; var t = h.u.typen[ty[0]]; var la := _lage(t, ty[1]); stand().b[str(s)] = [ty[0], ty[1], int(S.d.tag)]; _baum_weg(s, ty[0], ty[1], int(S.d.tag)); Boden.neu(p)
+	var a: AABB = t.mesh.get_aabb(); var m := MeshInstance3D.new(); m.mesh = t.mesh; m.transform = la; add_child(m); S.nimm("holz", clampi(roundi(r * 9.0), 2, 5)); Ton.bei("knarren", p, 1.0); Ton.bei("ast", p, 1.0)
+	fallend.append({"n": m, "la": la, "ax": Vector3.UP.cross(v).normalized(), "v": v, "w": 0.0, "g": 0.35, "h": a.end.y * la.basis.get_scale().y, "t": 0.0, "da": false})
+func _baum_zeig(name: String, i: int, la: Transform3D, z: int) -> void:
+	# im geladenen Feld und in der Fernansicht ein- oder ausblenden
+	var t = h.u.typen[name]; if h.u.zellen.has(z) and h.u.zellen[z].has(name): h.u.zellen[z][name].multimesh.set_instance_transform(i - t.z[z][0], la)
+	h.u.fernbaum(_lage(t, i).origin if la.basis.x != Vector3.ZERO else _vorher.origin, la)
+var _vorher: Transform3D
+func _baum_weg(s: int, name: String, i: int, tag: int) -> void:
+	if baumweg.has(s) or not h.u.typen.has(name): return
+	var t = h.u.typen[name]; var la := _lage(t, i); if absf(la.origin.x - W.stamm[s * 3]) > 0.1: return
+	var tx = _baum_typ(s); if tx == null: return
+	var ty: Array = tx
+	_vorher = la; var r := W.stamm[s * 3 + 2]; W.stamm[s * 3 + 2] = -9.0; var o: int = t.off + i * 48; for q in 12: if q % 4 != 3: h.u.bew.encode_float(o + q * 4, 0.0)
+	_baum_zeig(name, i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), la.origin), ty[2])
+	if _stumpf == null: _stumpfbau()
+	var m := MeshInstance3D.new(); m.mesh = _stumpf; m.position = Vector3(la.origin.x, W.H(la.origin.x, la.origin.z) - 0.15, la.origin.z); m.scale = Vector3(r * 1.15, clampf(r * 1.6, 0.45, 0.9), r * 1.15); m.rotation.y = i; m.visibility_range_end = 90.0; m.set_surface_override_material(0, _rinde(t)); add_child(m); baumweg[s] = [name, i, la, ty[2], m, r]; h.u._kort = Vector3(1e9, 0, 0)
+func _baum_heil(s: int) -> void:
+	var b: Array = baumweg[s]; baumweg.erase(s); W.stamm[s * 3 + 2] = b[5]; var t = h.u.typen[b[0]]; var o: int = t.off + b[1] * 48; var l: Transform3D = b[2]; var f := [l.basis.x.x, l.basis.y.x, l.basis.z.x, l.origin.x, l.basis.x.y, l.basis.y.y, l.basis.z.y, l.origin.y, l.basis.x.z, l.basis.y.z, l.basis.z.z, l.origin.z]
+	for q in 12: h.u.bew.encode_float(o + q * 4, f[q])
+	_vorher = l; _baum_zeig(b[0], b[1], l, b[3]); b[4].queue_free()
+var _rinden := {}
+func _rinde(t) -> Material:
+	if not _rinden.has(t.name):
+		var m := StandardMaterial3D.new(); m.roughness = 1.0; m.vertex_color_use_as_albedo = true
+		for x in t.mats: if x.get_shader_parameter("laub") == 0.0: m.albedo_texture = x.get_shader_parameter("bild"); break
+		_rinden[t.name] = m
+	return _rinden[t.name]
+func _stumpfbau() -> void:
+	# Mantel in Rinde, oben eine helle, schräg gehackte Schnittfläche mit Jahresringen
+	var st := SurfaceTool.new(); var am := ArrayMesh.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 14; var ob := []
+	for i in n + 1: var a := TAU * (i % n) / n; ob.append(Vector3(cos(a), 1.0 + 0.16 * cos(a) + 0.07 * sin(a * 5.0), sin(a)))
+	for i in n:
+		var a: Vector3 = ob[i]; var b: Vector3 = ob[i + 1]; var c := Vector3(a.x * 1.35, 0, a.z * 1.35); var d := Vector3(b.x * 1.35, 0, b.z * 1.35)
+		for e in [[c, i, 1.0], [a, i, 0.6], [b, i + 1, 0.6], [c, i, 1.0], [b, i + 1, 0.6], [d, i + 1, 1.0]]: st.set_color(Color.WHITE); st.set_normal(Vector3(e[0].x, 0.2, e[0].z).normalized()); st.set_uv(Vector2(float(e[1]) / n, e[2])); st.add_vertex(e[0])
+	st.commit(am); st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n: for e in [Vector3(0, 1.0, 0), ob[i + 1], ob[i]]: st.set_normal(Vector3.UP); st.set_uv(Vector2(e.x, e.z) * 0.5 + Vector2(0.5, 0.5)); st.add_vertex(e)
+	st.commit(am); var im := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64: for x in 64: var r := Vector2(x - 31.5, y - 31.5).length() / 32.0; var w := 0.82 + 0.13 * sin(r * 46.0 + sin(atan2(y - 31.5, x - 31.5) * 3.0)); im.set_pixel(x, y, Color(0.70, 0.53, 0.34) * w if r < 0.90 else Color(0.30, 0.21, 0.14))
+	im.generate_mipmaps(); var m := StandardMaterial3D.new(); m.albedo_texture = ImageTexture.create_from_image(im); m.roughness = 0.9; am.surface_set_material(1, m); _stumpf = am
+func _sturz(f: Dictionary, dt: float) -> bool:
+	f.t += dt
+	if not f.da:
+		# umkippender Stab: Drehbeschleunigung = 1,5 g / Länge * sin(Winkel)
+		f.w += (1.5 * 9.81 / maxf(4.0, f.h) * sin(f.g * 0.5 + 0.06) + 0.05) * dt; f.g += f.w * dt; var g: float = f.g - 0.35; var sp: Vector3 = f.la.origin + Vector3(f.v.x, 0, f.v.z) * f.h * 0.75; var hang := atan2(W.H(sp.x, sp.z) - f.la.origin.y, f.h * 0.75); var ende := PI / 2.0 - 0.07 - hang
+		if g >= ende:
+			g = ende; f.da = true; f.t = 0.0; var o: Vector3 = f.la.origin; Ton.bei("fall_schwer", sp, 1.0); Ton.bei("ast", sp, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(0.9 - h.held.position.distance_to(sp) / 26.0, 0.0, 0.7))
+			for i in 4: var q: Vector3 = o + f.v * f.h * (0.25 + i * 0.22); q.y = W.H(q.x, q.z); h.fx("staub", q); knall_klein(q, 1.3); h.lose.stoss(q, 1.6, 420.0)
+			for w in h.wesen.duplicate(): if w.lebt() and _unter(w.position, o, f): w.treffer(70.0, o, true, 1.0)
+			for b in h.leute.values(): if b.lebt() and _unter(b.position, o, f): b.treffer(40.0, o, true, 1.0)
+			if _unter(h.held.position, o, f): h.held.schaden(20.0 * S.max_hp() / 130.0, o, "")
+		f.n.transform = Transform3D(Basis(f.ax, g) * f.la.basis, f.la.origin + Vector3(0, 0.35 * sin(g), 0)); return false
+	# liegt kurz, versinkt dann im Gras
+	if f.t > 16.0: f.n.position.y -= dt * 0.5; if f.t > 21.0: f.n.queue_free(); return true
+	return false
+func _unter(p: Vector3, o: Vector3, f: Dictionary) -> bool: var d := p - o; d.y = 0; var l: float = d.dot(f.v); return l > 0.5 and l < f.h * 0.9 and (d - f.v * l).length() < 1.3
+func knall_klein(q: Vector3, r: float) -> void:
+	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []): if not h.u.weg.has(nr) and art(nr) == "o" and _abstand(nr, q) < r: schlage(nr, 3.0, q, 2.5, false)
+
+# ── Takt ──
+func schritt(dt: float) -> void:
+	_t += dt; _fertig()
+	for f in fallend.duplicate(): if _sturz(f, dt): fallend.erase(f)
+	for e in stuecke.duplicate():
+		e.t += dt
+		if e.k:
+			e.k.schau(dt); if e.k.stoss > 2.5 and e.t > 0.15 and randf() < 0.35: _klang(e.laut, e.n.position, clampf(e.k.stoss * 0.08, 0.1, 0.5))
+			var la: Transform3D = e.k.lage(); e.n.transform = la * Transform3D(Basis.from_scale(Vector3.ONE * e.s), Vector3.ZERO)
+			if e.k.ruht and e.t > 0.6 or e.t > 10.0: e.k.frei(); e.k = null
+		elif e.t > e.leg: e.n.position.y -= dt * 0.25; if e.t > e.leg + 4.0: stuecke.erase(e); _los(e)
+		if e.leg > 1e8 and e.n.position.distance_squared_to(h.held.position) > 14400.0: stuecke.erase(e); _los(e)
+	# Rolle und Sprint durch Zerbrechliches
+	if h.held.st == "rolle":
+		var p: Vector3 = h.held.position; var f := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
+		for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []): if not h.u.weg.has(nr) and art(nr) == "o" and KLEIN[String(W.info.obj[nr][0]).get_file()][2] and _abstand(nr, p) < 0.75: schlage(nr, 9.0, p, 3.0, true)
+	_pruef -= dt; if _pruef < 0.0: _pruef = 5.0; if int(S.d.tag) != int(get_meta("tag", -1)): set_meta("tag", int(S.d.tag)); _neuer_tag()

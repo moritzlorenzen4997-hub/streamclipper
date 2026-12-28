@@ -1,6 +1,7 @@
 class_name Haupt extends Node3D
 # Spielablauf: Welt, Bewohner, Gegner, Aufträge, Ereignisse
 var lose: Lose
+var zerst: Zerstoer
 var u                        # Umwelt
 var ui: Ui
 var held: Held
@@ -49,7 +50,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -84,10 +85,10 @@ func _rundgang() -> void:
 		for a in ["blut", "funken", "saft", "staub", "heil", "platsch", "seele", "schatten", "feuer"]: fx(a, p + Vector3(0, 1, 3))
 		for d in [{"art": "truhe", "id": "x"}, {"art": "brett", "id": "x"}, {"art": "eingang", "id": "hoehle"}, {"art": "eingang", "id": "grab"}, {"art": "eingang", "id": "krypta"}, {"art": "eingang", "id": "mine"}, {"art": "mond", "id": "x"}, {"art": "pflanze", "id": "x"}, {"art": "ei", "id": "kreis"}]: d["p"] = p + Vector3(-3, 0, 6); _baue(d); l.append(d.n3)
 		var fn := 0; for d in Fundorte.orte():
-			if d.id.begins_with("ww") and d.id != "ww0": continue
+			if d.id.left(2) in ["ww", "wt", "wm"] and not d.id in ["ww0", "wt0", "wm0"]: continue
 			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
 		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
-		for z in ["E", "B", "D", "S"]: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
+		for z in W.ORD: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
 			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
@@ -118,7 +119,7 @@ func beginne(neu: bool) -> void:
 	var p: Array = S.d.pos; var z = W.dorf("E")
 	if p.size() == 3: held.setz(Vector3(p[0], 0, p[1]), p[2])
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
-	held.position = _platz(held.position); oben = held.position; u.sofort(oben)
+	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben)
 	if S.d.hund: _hund(held.position)
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -189,6 +190,7 @@ func hieb(hd: Held) -> void:
 			var d: Vector3 = q.position - hd.position; d.y = 0
 			if (q.lebt() or q.geist) and d.length() < float(w.r) + 0.3 and d.normalized().dot(v) > maxf(eng, 0.45): q.treffer(n, hd.position); traf = true
 	if kerker: kerker.hieb(hd.position)
+	elif not traf and w.art != "bogen": traf = zerst.hieb(hd.position + v * minf(1.3, float(w.r) * 0.5), 1.0, String(S.waffending().typ))
 	if traf: hd.wackel = maxf(hd.wackel, 0.28 if hd.kombo < 2 else 0.45); S.d.mp = minf(S.max_mp(), S.d.mp + 2.0)
 func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "schatten", zp = null) -> void:
 	if art in ["pfeil", "feuerpfeil"]:
@@ -207,7 +209,7 @@ func ring(p: Vector3, r: float, dauer: float, f := Color(1, 0.2, 0.1), ende := C
 func fx(art: String, p: Vector3) -> void:
 	if p.distance_to(held.position) > 45: return
 	if not _fx.has(art):
-		var o := {"blut": [Color(0.5, 0.02, 0.02), 10, 0.5, 3.0, 0.06, -9.0], "funken": [Color(1, 0.75, 0.3), 12, 0.4, 5.0, 0.04, -9.0], "saft": [Color(0.3, 0.6, 0.1), 12, 0.5, 3.0, 0.08, -9.0], "staub": [Color(0.5, 0.45, 0.4, 0.6), 18, 1.1, 2.6, 0.5, -0.6], "heil": [Color(0.5, 1, 0.5), 18, 1.0, 1.0, 0.08, 1.5], "platsch": [Color(0.8, 0.9, 1, 0.7), 8, 0.4, 2.0, 0.07, -9.0], "seele": [Color(0.5, 0.75, 1), 26, 1.6, 1.4, 0.09, 1.6], "schatten": [Color(0.65, 0.2, 1), 20, 0.6, 4.0, 0.12, 0.0], "feuer": [Color(1, 0.45, 0.1), 26, 0.8, 5.0, 0.22, -3.0]}[art] as Array; _fx[art] = [0, []]
+		var o := {"blut": [Color(0.5, 0.02, 0.02), 10, 0.5, 3.0, 0.06, -9.0], "funken": [Color(1, 0.75, 0.3), 12, 0.4, 5.0, 0.04, -9.0], "saft": [Color(0.3, 0.6, 0.1), 12, 0.5, 3.0, 0.08, -9.0], "splitter": [Color(0.62, 0.45, 0.27), 14, 0.7, 4.5, 0.09, -9.0], "staub": [Color(0.5, 0.45, 0.4, 0.6), 18, 1.1, 2.6, 0.5, -0.6], "heil": [Color(0.5, 1, 0.5), 18, 1.0, 1.0, 0.08, 1.5], "platsch": [Color(0.8, 0.9, 1, 0.7), 8, 0.4, 2.0, 0.07, -9.0], "seele": [Color(0.5, 0.75, 1), 26, 1.6, 1.4, 0.09, 1.6], "schatten": [Color(0.65, 0.2, 1), 20, 0.6, 4.0, 0.12, 0.0], "feuer": [Color(1, 0.45, 0.1), 26, 0.8, 5.0, 0.22, -3.0]}[art] as Array; _fx[art] = [0, []]
 		for i in 3:
 			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 0.95; c.amount = o[1]; c.lifetime = o[2]; c.direction = Vector3.UP; c.spread = 75; c.initial_velocity_min = o[3] * 0.4; c.initial_velocity_max = o[3]; c.gravity = Vector3(0, o[5], 0); c.scale_amount_min = 0.5; c.scale_amount_max = 1.4; var q := QuadMesh.new(); q.size = Vector2(o[4], o[4]); var m := StandardMaterial3D.new(); m.shading_mode = 0; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = 1; m.albedo_color = o[0]; m.albedo_texture = u._punkt(); if art in ["funken", "heil", "seele", "schatten", "feuer"]: m.blend_mode = 1
 			q.material = m; c.mesh = q; c.scale_amount_curve = _kurve(); c.cast_shadow = 0; add_child(c); _fx[art][1].append(c)
@@ -240,7 +242,7 @@ func platz_fuer(b: Dictionary, tun: String) -> Array:
 	if tun == "arbeit" and b.has("tu"): return [_platz(c + Vector3(b.tu[0], 0, b.tu[1])), b.tu[2], null, b.tu[3]]
 	if tun == "mittag" and be != "wache": var a := hh % 12 / 12.0 * TAU; var q := c + Vector3(cos(a), 0, sin(a)) * (3.6 + hh % 3); return [_platz(q, 0.35), ["steh2", "steh3", "steh"][hh % 3] if not b.has("frau") else ["stehf", "stehf2"][hh % 2], c]
 	if tun == "abend" and be not in ["wache", "wirt", "priester"]:
-		var t := _haus(z, "taverne" if b.z in ["E", "H"] else "tempel" if b.z == "B" else "bhalle" if b.z == "S" else "chaus"); var m := Vector3(t.tx, 0, t.tz); var v := (m - Vector3(t.x, 0, t.z)).normalized(); var a := hh % 9 / 9.0 * TAU; var q := m + v * 5.0 + Vector3(cos(a), 0, sin(a)) * 2.6; return [_platz(q, 0.35), ["jubel", "steh2", "steh3", "steh2"][hh % 4] if not b.has("frau") else ["stehf2", "jubel", "stehf"][hh % 3], m + v * 5.0]
+		var t := _haus(z, "taverne" if b.z in ["E", "H", "F"] else "tempel" if b.z == "B" else "bhalle" if b.z == "S" else "chaus"); var m := Vector3(t.tx, 0, t.tz); var v := (m - Vector3(t.x, 0, t.z)).normalized(); var a := hh % 9 / 9.0 * TAU; var q := m + v * 5.0 + Vector3(cos(a), 0, sin(a)) * 2.6; return [_platz(q, 0.35), ["jubel", "steh2", "steh3", "steh2"][hh % 4] if not b.has("frau") else ["stehf2", "jubel", "stehf"][hh % 3], m + v * 5.0]
 	match be:
 		"amt": var t := _haus(z, "halle" if b.z != "B" else "tempel"); var m := Vector3(t.tx, 0, t.tz) + (Vector3(t.tx - t.x, 0, t.tz - t.z)).normalized() * 2.5; return [_platz(m), "stehf" if b.has("frau") else "bet" if b.has("geist") else "steh", null]
 		"wache":
@@ -332,6 +334,7 @@ func _schlafen() -> void:
 	if u.stunde > 7.0: S.d.tag = int(S.d.tag) + 1
 	u.stunde = 7.0; S.d.hp = S.max_hp(); S.d.mp = S.max_mp(); held.fluch = 0; S.sag("Ein neuer Morgen", "gross"); sichern(); _beruhige()
 func _haupt_rede(z: String, n: String, wer: Dictionary) -> void:
+	if z == "F" and int(S.d.q[z]) == 0 and splitter() < 4: ui.rede(n, S.g.rede[S.g.auftrag[z].giver].vor, Callable(), wer); return   # letztes Kapitel erst nach den vier Tälern
 	var s := int(S.d.q[z]); ui.rede(n, S.g.rede[S.g.auftrag[z].giver][str(s)], func(a): if s == 0 and str(a) in ["accept", "accept2"] or s == 3: haupt_schritt(z, str(a) == "accept2"), wer)
 func haupt_schritt(z: String, gierig := false) -> void:
 	var d := S.d
@@ -340,7 +343,7 @@ func haupt_schritt(z: String, gierig := false) -> void:
 		if gierig: S.ruf(-3); S.gold(20)
 		else: S.ruf(2)
 		Ton.spiel("quest"); S.sag(S.g.auftrag[z].name, "gross")
-	elif int(d.q[z]) == 3: d.q[z] = 4; S.gold(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von 4" % splitter(), "gross")
+	elif int(d.q[z]) == 3: d.q[z] = 4; S.gold(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von %d" % [splitter(), S.ZID.size()], "gross"); if S.g.auftrag[z].has("weiter"): S.sag(S.g.auftrag[z].weiter, "auftrag")
 	sichern()
 func _neben_rede(k: String, s: int, a) -> void:
 	if s == 0 and a != null and int(a) == 1: S.d.s[k] = 1; Ton.spiel("quest"); S.sag(S.g.neben[k].n, "gross")
@@ -355,7 +358,7 @@ func gnade(w: Wesen) -> void:
 
 # ── Tod und Beute ──
 func wesen_tot(w: Wesen, vom_held: bool) -> void:
-	var z := "EBDS"[W.zone(oben.x, oben.z)]
+	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
 	if not vom_held: return
 	_beute(w); S.erlegt(w.art)
@@ -366,7 +369,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if w.art in ["gauner", "brand"]: S.haupt_plus("E")
 	if w.art == "skelett": S.neben_plus("wache"); fx("seele", w.position + Vector3(0, 1, 0))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
-	for q in S.ZID: if S.g.auftrag[q].boss[0] == w.art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein"}[q], "gross"); sichern()
+	for q in S.ZID: if S.g.auftrag[q].boss[0] == w.art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); sichern()
 	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); sichern()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
@@ -399,16 +402,17 @@ func _bereite() -> void:
 	var f := func(p: Vector3, d: Dictionary) -> void: d["p"] = p; fest.append(d)
 	var o := func(id: String, dx := 0.0, dz := 0.0) -> Vector3: var q = W.ort(id); return _platz(Vector3(q.x + dx, 0, q.z + dz))
 	for k in Kerker.THEMA: f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
-	for z in ["E", "B", "D", "S", "H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
+	for z in W.ORD + ["H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
 	fest.append_array(Fundorte.orte())
 	var r := RandomNumberGenerator.new(); r.seed = 11; var m = W.dorf("B")
 	for i in 9: var a := i * 0.7 + 0.2; f.call(_platz(Vector3(430 + cos(a) * 120, 0, 440 + sin(a) * 110)), {"art": "mond", "id": "m%d" % i, "txt": "Mondblüte pflücken"})
 	for i in 3: f.call([o.call("hain", 6, 4), o.call("gehoeft", 8, 0), o.call("friedhof", 26, 8)][i], {"art": "laterne", "id": "l%d" % i, "txt": "Seelenlaterne entzünden", "bau": 1})
 	for i in 3: f.call([o.call("blitz", 5, 6), o.call("burg", 0, 32), _platz(Vector3(455, 0, -395))][i], {"art": "sturm", "id": "s%d" % i, "txt": "Sturmstein wecken", "bau": 1})
+	for i in 3: f.call([o.call("mf_kreis", 4, 14), o.call("mf_mann2", 6, 11), o.call("mf_blick", 7, 7)][i], {"art": "feuer", "id": "ff%d" % i, "txt": "Wachfeuer entzünden", "bau": 1})
 	f.call(o.call("gburg", 9, 14), {"art": "puppe", "id": "puppe", "txt": "Puppe aufheben"}); f.call(_platz(Vector3(-225, 0, 372)), {"art": "funke", "id": "funke", "txt": "Funke rufen"}); f.call(_platz(Vector3(250, 0, 250)), {"art": "strauss", "id": "strauss", "txt": "Weißen Strauß aufheben"})
 	for e in [["kreis", "Das Schwert im Stein", "Klinge aus dem Stein ziehen"], ["schnee", "Der einsame Schneemann", "Schneemann ansprechen"], ["wunder", "Der Rat der Steine", "Den Steinen zuhören"], ["blitz", "Blitzaltar", "Hand auf den Altar legen"], ["muehle", "kuchen", "Krümeln folgen"], ["theater", "Freilichtbühne", "Auf die Bühne treten"], ["bucht", "Flaschenpost", "Flasche öffnen"], ["imker", "Bienenkorb", "Am Korb lauschen"], ["hof", "Alter Brunnen", "Münze in den Brunnen werfen"], ["gal", "Letzte Worte", "Inschrift lesen"]]: f.call(o.call(e[0], 2, 2), {"art": "ei", "id": e[0], "n": e[1], "txt": e[2], "bau": 1 if e[0] == "kreis" else 0})
 	for s in ["see", "teich", "moor"]:
-		var q = W.ort(s); var l := Vector3(q.x, 0, q.z); var zd = W.dorf("EBDS"[W.zone(q.x, q.z)])
+		var q = W.ort(s); var l := Vector3(q.x, 0, q.z); var zd = W.dorf(W.ORD[W.zone(q.x, q.z)])
 		for i in 60:
 			if W.HL(l.x, l.z) > 0.35: break
 			l += (Vector3(zd.v[0], 0, zd.v[1]) - l).normalized()
@@ -416,10 +420,13 @@ func _bereite() -> void:
 	for i in 46:
 		for v in 30:
 			var p := Vector3(r.randf_range(-700, 700), 0, r.randf_range(-700, 700)); if W.HL(p.x, p.z) > 0.8 and W.steil(p.x, p.z) > 0.85 and W.frei(p.x, p.z, 1.0) and W.mask(p.x, p.z, 0) < 0.1: f.call(p, {"art": "truhe" if i < 30 else "grab", "id": "w%d" % i, "txt": "Truhe öffnen" if i < 30 else "Graben"}); break
-	for i in 10:
+	for i in 40:   # der neue Ring: eigene Kennungen, damit die alten Truhen bleiben, wo sie waren
+		for v in 40:
+			var p := Vector3(r.randf_range(-W.HALF + 70, W.HALF - 70), 0, r.randf_range(-W.HALF + 70, W.HALF - 70)); if maxf(absf(p.x), absf(p.z)) > 720 and W.HL(p.x, p.z) > 0.8 and W.steil(p.x, p.z) > 0.85 and W.frei(p.x, p.z, 1.0) and W.mask(p.x, p.z, 0) < 0.1: f.call(p, {"art": "truhe" if i < 28 else "grab", "id": "r%d" % i, "txt": "Truhe öffnen" if i < 28 else "Graben"}); break
+	for i in 16:
 		for v in 60:
-			var w: Array = W.info.wege[r.randi() % W.info.wege.size()]; var q: Array = w[r.randi() % w.size()]; var p := Vector3(q[0], 0, q[1]); var gut := W.steil(p.x, p.z) > 0.85
-			for z in ["E", "B", "D", "S", "H"]: if Vector2(_dorfdaten(z).v[0] - p.x, _dorfdaten(z).v[1] - p.z).length() < 90: gut = false
+			var w: Array = W.info.wege[r.randi() % 20 if i < 10 else r.randi_range(20, W.info.wege.size() - 1)]; var q: Array = w[r.randi() % w.size()]; var p := Vector3(q[0], 0, q[1]); var gut := W.steil(p.x, p.z) > 0.85
+			for z in W.ORD + ["H"]: if Vector2(_dorfdaten(z).v[0] - p.x, _dorfdaten(z).v[1] - p.z).length() < 90: gut = false
 			for x in fest: if x.art == "ereignis" and x.p.distance_to(p) < 110: gut = false
 			if gut: f.call(_platz(p + Vector3(3, 0, 2)), {"art": "ereignis", "id": "e%d" % i, "was": ["ueberfall", "verletzt", "haendler"][i % 3], "txt": ""}); break
 func _da(d: Dictionary) -> bool:
@@ -428,6 +435,7 @@ func _da(d: Dictionary) -> bool:
 		"mond": return int(S.d.q.B) == 1 and not d.id in S.d.bluete
 		"laterne": return int(S.d.q.D) >= 1
 		"sturm": return int(S.d.q.S) >= 1
+		"feuer": return int(S.d.q.F) >= 1
 		"puppe": return int(S.d.puppe) == 0
 		"fund": return Fundorte.da(d)
 		"funke": return S.neben("funke") == 1
@@ -437,7 +445,7 @@ func _da(d: Dictionary) -> bool:
 		"ereignis": return int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag)
 		"pflanze", "erz", "holz": return int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag)
 	return true
-const BAU := {"brett": ["dinge/bench_1", 1.0], "laterne": ["dinge/obelisk_b", 0.7], "sturm": ["dinge/obelisk", 0.8], "truhe": ["dinge/crate_a", 0.8], "erz": ["dinge/stone_pile", 0.7], "holz": ["dinge/wood_sm_pile_a", 1.0], "pflanze": ["", 1], "grab": ["dinge/block_granite", 0.6], "strauss": ["dinge/basket_celt_a", 1.0], "puppe": ["dinge/sack_1", 0.6]}
+const BAU := {"brett": ["dinge/bench_1", 1.0], "laterne": ["dinge/obelisk_b", 0.7], "sturm": ["dinge/obelisk", 0.8], "feuer": ["dinge/campfire", 1.3], "truhe": ["dinge/crate_a", 0.8], "erz": ["dinge/stone_pile", 0.7], "holz": ["dinge/wood_sm_pile_a", 1.0], "pflanze": ["", 1], "grab": ["dinge/block_granite", 0.6], "strauss": ["dinge/basket_celt_a", 1.0], "puppe": ["dinge/sack_1", 0.6]}
 func _baue(d: Dictionary) -> void:
 	if d.has("n3"): return
 	var n := Node3D.new(); add_child(n); n.position = d.p; d["n3"] = n; var b: Array = BAU.get(d.art, ["", 1])
@@ -446,9 +454,9 @@ func _baue(d: Dictionary) -> void:
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
 	elif b[0] != "": var m := MeshInstance3D.new(); m.mesh = u.modell(b[0]); m.scale = Vector3.ONE * b[1]; m.rotation.y = hash(d.id) % 6; m.visibility_range_end = 90; n.add_child(m)
-	var c = {"mond": Color(0.3, 0.6, 1), "laterne": Color(0.4, 0.7, 1), "sturm": Color(0.4, 0.8, 1), "strauss": Color(1, 1, 1), "puppe": Color(1, 0.3, 0.3), "pflanze": Color(0.5, 1, 0.5, 0.5), "ei": Color(1, 0.85, 0.4, 0.4), "truhe": Color(1, 0.8, 0.4, 0.35), "eingang": Color(1, 0.5, 0.2, 0.5), "ausgang": null}.get(d.art)
+	var c = {"mond": Color(0.3, 0.6, 1), "laterne": Color(0.4, 0.7, 1), "sturm": Color(0.4, 0.8, 1), "feuer": Color(1, 0.55, 0.2, 0.12 if not d.id in S.d.feuer else 0.9), "strauss": Color(1, 1, 1), "puppe": Color(1, 0.3, 0.3), "pflanze": Color(0.5, 1, 0.5, 0.5), "ei": Color(1, 0.85, 0.4, 0.4), "truhe": Color(1, 0.8, 0.4, 0.35), "eingang": Color(1, 0.5, 0.2, 0.5), "ausgang": null}.get(d.art)
 	if d.art in ["laterne", "sturm"] and not d.id in S.d.lampen + S.d.steine: c = Color(c.r, c.g, c.b, 0.15)
-	if c != null: var l: Node3D = u.leuchtpunkt(c, 1.6 if d.art != "pflanze" else 0.9); l.position.y = {"laterne": 2.2, "sturm": 2.6, "eingang": 3.4}.get(d.art, 0.6); n.add_child(l); d["l"] = l
+	if c != null: var l: Node3D = u.leuchtpunkt(c, 1.6 if d.art != "pflanze" else 0.9); l.position.y = {"laterne": 2.2, "sturm": 2.6, "feuer": 0.9, "eingang": 3.4}.get(d.art, 0.6); n.add_child(l); d["l"] = l
 	if d.art in ["pflanze", "mond"]: var m := MeshInstance3D.new(); m.mesh = _blume(d.art == "mond"); n.add_child(m)
 	if d.art == "ei" and d.id == "kreis": var m := MeshInstance3D.new(); m.mesh = u.modell("dinge/w_langschwert"); m.rotation = Vector3(PI / 2, 0, 0.15); m.position.y = 1.2; m.scale = Vector3.ONE * 1.3; n.add_child(m)
 var _bl := {}
@@ -483,18 +491,18 @@ func _streue() -> void:
 		var k := c + Vector2i(i, j); if _zelle.has(k) or neu > 1: continue
 		var m := Vector2(k.x * 64.0 + 32, k.y * 64.0 + 32); if m.distance_to(Vector2(held.position.x, held.position.z)) > 128: continue
 		neu += 1; _zelle[k] = true; var r := RandomNumberGenerator.new(); r.seed = hash(k) + 3; var weg: Dictionary = S.d.get_or_add("weg", {}); var im_dorf := false; var dorf := ""
-		for z in ["E", "B", "D", "S", "H"]: var q := _dorfdaten(z); if Vector2(q.v[0], q.v[1]).distance_to(m) < float(q.r) + 34: im_dorf = true; dorf = z
+		for z in W.ORD + ["H"]: var q := _dorfdaten(z); if Vector2(q.v[0], q.v[1]).distance_to(m) < float(q.r) + 34: im_dorf = true; dorf = z
 		for w in W.info.get("weiler", []): if Vector2(w.v[0], w.v[1]).distance_to(m) < float(w.r) + 34: im_dorf = true; dorf = w.tal
 		var p := Vector3.ZERO; var ok := false; var zo := W.zone(m.x, m.y)
-		for v in 12: p = Vector3(k.x * 64 + r.randf() * 64, 0, k.y * 64 + r.randf() * 64); if absf(p.x) < 730 and absf(p.z) < 730 and W.HL(p.x, p.z) > 0.7 and W.steil(p.x, p.z) > 0.82 and W.frei(p.x, p.z, 0.8): ok = true; break
+		for v in 12: p = Vector3(k.x * 64 + r.randf() * 64, 0, k.y * 64 + r.randf() * 64); if absf(p.x) < W.HALF - 50 and absf(p.z) < W.HALF - 50 and W.HL(p.x, p.z) > 0.7 and W.steil(p.x, p.z) > 0.82 and W.frei(p.x, p.z, 0.8): ok = true; break
 		if not ok: continue
-		for n in 2: var q := _platz(p + Vector3(r.randf_range(-26, 26), 0, r.randf_range(-26, 26))); if W.HL(q.x, q.z) > 0.4 and not im_dorf: var a: String = [["pflanze", "holz", "erz"], ["pflanze", "pflanze", "holz"], ["holz", "erz", "pflanze"], ["erz", "erz", "holz"]][zo][r.randi() % 3]; ding({"p": q, "art": a, "id": "%s%d_%d_%d" % [a, k.x, k.y, n], "txt": {"pflanze": "Heilkraut pflücken", "holz": "Holz sammeln", "erz": "Erz schlagen"}[a], "z": k})
+		for n in 2: var q := _platz(p + Vector3(r.randf_range(-26, 26), 0, r.randf_range(-26, 26))); if W.HL(q.x, q.z) > 0.4 and not im_dorf: var a: String = [["pflanze", "holz", "erz"], ["pflanze", "pflanze", "holz"], ["holz", "erz", "pflanze"], ["erz", "erz", "holz"], ["holz", "erz", "holz"]][zo][r.randi() % 3]; ding({"p": q, "art": a, "id": "%s%d_%d_%d" % [a, k.x, k.y, n], "txt": {"pflanze": "Heilkraut pflücken", "holz": "Holz sammeln", "erz": "Erz schlagen"}[a], "z": k})
 		if im_dorf:
 			if dorf in ["E", "B"]: for n in 3: _plane(["huhn", "schaf", "kuh", "huhn", "schwein", "ziege", "pferd"][r.randi() % 7], p + Vector3(r.randf_range(-9, 9), 0, r.randf_range(-9, 9)), {"z": k})
 			continue
 		var wuerfel := r.randf(); var art := ""; var anz := 1
-		if wuerfel < 0.52: var l: Array = [["gauner", "wolf", "eber", "gauner", "baer", "brand"], ["ranke", "ranke", "eber", "wolf", "baer"], ["skelett", "skelett", "wolf", "skelett"], ["golem", "brand", "skelett", "wolf", "golem"]][zo]; art = l[r.randi() % l.size()]; anz = {"gauner": r.randi_range(1, 3), "wolf": r.randi_range(2, 3), "skelett": r.randi_range(1, 3), "ranke": r.randi_range(1, 2), "eber": r.randi_range(1, 2)}.get(art, 1)
-		elif wuerfel < 0.85: art = [["reh", "hase", "fuchs", "reh"], ["reh", "hase", "hase"], ["fuchs", "hase"], ["ziege", "fuchs"]][zo][r.randi() % 2]; anz = r.randi_range(1, 3) if art in ["reh", "hase"] else 1
+		if wuerfel < 0.52: var l: Array = [["gauner", "wolf", "eber", "gauner", "baer", "brand"], ["ranke", "ranke", "eber", "wolf", "baer"], ["skelett", "skelett", "wolf", "skelett"], ["golem", "brand", "skelett", "wolf", "golem"], ["wolf", "skelett", "baer", "wolf", "skelett"]][zo]; art = l[r.randi() % l.size()]; anz = {"gauner": r.randi_range(1, 3), "wolf": r.randi_range(2, 3), "skelett": r.randi_range(1, 3), "ranke": r.randi_range(1, 2), "eber": r.randi_range(1, 2)}.get(art, 1)
+		elif wuerfel < 0.85: art = [["reh", "hase", "fuchs", "reh"], ["reh", "hase", "hase"], ["fuchs", "hase"], ["ziege", "fuchs"], ["reh", "hase"]][zo][r.randi() % 2]; anz = r.randi_range(1, 3) if art in ["reh", "hase"] else 1
 		for n in anz: var pl := "f%d_%d_%d" % [k.x, k.y, n]; if art != "" and int(weg.get(pl, 0)) <= int(S.d.tag): _plane(art, p + Vector3(r.randf_range(-6, 6), 0, r.randf_range(-6, 6)), {"z": k, "platz": pl})
 	for o in W.info.poi:
 		var nah := Vector2(o.x - held.position.x, o.z - held.position.z).length()
@@ -506,6 +514,7 @@ func _streue() -> void:
 		if int(S.d.q[z]) != 2: continue
 		var a: String = S.g.auftrag[z].boss[0]; var o = null
 		for q in W.info.poi: if q.get("boss", "") == a: o = q
+		if o == null or not Wesen.ART.has(a): continue
 		if Vector2(o.x - held.position.x, o.z - held.position.z).length() < 90 and not wesen.any(func(w): return w.art == a): setze(a, _platz(Vector3(o.x, 0, o.z + (6 if a != "rankenmutter" else 14)), 1.2))
 	if S.neben("grau") == 1 and held.position.distance_to(GRAU) < 90 and not wesen.any(func(w): return w.art == "graumaul"): setze("graumaul", _platz(GRAU, 1.0)); for i in 3: setze("wolf", _platz(GRAU + Vector3(4 + i * 2, 0, 3)))
 	for w in wesen.duplicate(): if not w.get_meta("k", false) and w.position.distance_to(held.position) > (150.0 if w.art not in ["huhn"] else 110.0): wesen.erase(w); w.queue_free()
@@ -527,9 +536,9 @@ func _leere() -> void:
 func _suche_aktion() -> void:
 	aktion = null; if zustand != "spiel" or held.st == "tod": return
 	var p := held.position; var bd := 1e9
-	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
+	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine and not d.get("id", "") in S.d.feuer: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
 	for b in leute.values(): if (b.lebt() or b.geist) and b.st in ["frei", "rede"]: var l: float = b.position.distance_to(p) - 0.4; if l < 2.6 and l < bd: bd = l; aktion = {"art": "mensch", "b": b, "txt": b.b.n}
-	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == 4 and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
+	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == S.ZID.size() and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
 	if aktion and wesen.any(func(w): return w.lebt() and w.st == "jagd" and w.position.distance_to(p) < 6.0) and aktion.art != "ausgang": aktion = null
 func handle(d: Dictionary) -> void:
 	var s := S.d; Ton.spiel("ui"); var weg: Dictionary = s.get_or_add("weg", {})
@@ -543,6 +552,7 @@ func handle(d: Dictionary) -> void:
 		"mond": s.bluete.append(d.id); _weg(d); fx("heil", d.p); S.haupt_plus("B"); if randf() < 0.6: var w := setze("ranke", _platz(d.p + Vector3(4, 0, 2))); w.st = "jagd"; w.zorn = 9
 		"laterne": if not d.id in s.lampen: s.lampen.append(d.id); d.l.queue_free(); d.n3.queue_free(); d.erase("n3"); fx("seele", d.p + Vector3(0, 2, 0)); Ton.spiel("bell", 0.5); S.haupt_plus("D"); for i in 2: var w := setze("skelett", _platz(d.p + Vector3(6 - i * 11, 0, 5))); w.st = "jagd"; w.zorn = 14
 		"sturm": if not d.id in s.steine: s.steine.append(d.id); d.n3.queue_free(); d.erase("n3"); u.blitz = 1.0; Ton.spiel("thunder"); held.wackel = 1.0; S.haupt_plus("S")
+		"feuer": if not d.id in s.feuer: s.feuer.append(d.id); d.n3.queue_free(); d.erase("n3"); _baue(d); fx("feuer", d.p + Vector3(0, 0.8, 0)); Ton.spiel("cast"); S.haupt_plus("F"); for i in 3: var w := setze("wolf" if i else "skelett", _platz(d.p + Vector3(8 - i * 8, 0, 7))); w.st = "jagd"; w.zorn = 14
 		"puppe": s.puppe = 1; _weg(d); Ton.spiel("quest"); S.sag("Eine Puppe mit rotem Kleid. Auf dem Fuß steht »Mina«.", "auftrag")
 		"funke": _weg(d); Ton.spiel("bark"); S.neben_plus("funke"); fx("staub", d.p); S.sag("Funke bellt und rennt nach Hause.")
 		"strauss": _weg(d); S.neben_plus("strauss"); S.sag("Im Gras daneben liegt ein alter Mantel.")
@@ -615,7 +625,7 @@ func _raus() -> void:
 	W.kerker = null; kerker.queue_free(); kerker = null; held.setz(oben); u.sofort(oben); Ton.spiel("tuer")
 	if hund: hund.position = _platz(oben + Vector3(1, 0, 1))
 func finale() -> void:
-	partner = null; ui.rede("Die Schattenklinge", ["Endlich. Vier Splitter, ein Herz. MEIN Herz.", "Du hast mich weit getragen, Wanderer. Leg es zusammen, und ich zahle dir jede Meile zurück.", ["Der Altar bebt. Vier Lichter kreisen um dich.", ["Das Herz zerschlagen und die Täler befreien", 1], ["Das Herz in die Klinge legen und ihre Macht nehmen", 2]]], func(a):
+	partner = null; ui.rede("Die Schattenklinge", ["Endlich. Fünf Splitter, ein Herz. MEIN Herz.", "Du hast mich weit getragen, Wanderer. Leg es zusammen, und ich zahle dir jede Meile zurück.", ["Der Altar bebt. Fünf Lichter kreisen um dich.", ["Das Herz zerschlagen und die Täler befreien", 1], ["Das Herz in die Klinge legen und ihre Macht nehmen", 2]]], func(a):
 		S.d.ende = int(a); u.blitz = 1.0; held.wackel = 1.2; Ton.spiel("thunder"); for i in 3: fx("schatten", held.position + Vector3(0, 1.5, 0))
 		if int(a) == 1: S.ruf(60)
 		else:
@@ -660,7 +670,7 @@ func _spuk(dt: float) -> void:
 		if gebiet != "D" or kerker or zustand != "spiel" or not ruhig: return
 		spukt -= dt * (2.0 if u.nacht() else 1.0); if spukt > 0: return
 		spukt = randf_range(16, 38); var kand := []
-		for i in range(int(floor((p.x - 28) / 8)), int(floor((p.x + 28) / 8)) + 1): for j in range(int(floor((p.z - 28) / 8)), int(floor((p.z + 28) / 8)) + 1): for k in W.gitter.get(Vector2i(i, j), []): var v := Vector3(k[0] - p.x, 0, k[1] - p.z); if v.length() > 9 and v.length() < 27 and v.normalized().dot(Vector3(sin(held.kyaw + PI), 0, cos(held.kyaw + PI))) > 0.45 and (k[2] > 0.35): kand.append(k)
+		for i in range(int(floor((p.x - 28) / 8)), int(floor((p.x + 28) / 8)) + 1): for j in range(int(floor((p.z - 28) / 8)), int(floor((p.z + 28) / 8)) + 1): for k in W.hind(Vector2i(i, j)): var v := Vector3(k[0] - p.x, 0, k[1] - p.z); if v.length() > 9 and v.length() < 27 and v.normalized().dot(Vector3(sin(held.kyaw + PI), 0, cos(held.kyaw + PI))) > 0.45 and (k[2] > 0.35): kand.append(k)
 		if kand.is_empty(): return
 		var k = kand[randi() % kand.size()]; var m := Vector3(k[0], 0, k[1]); var v := (m - p).normalized(); var r: float = maxf(k[2], k[3]) + 0.5; var s := 1.0 if randf() < 0.5 else -1.0; var f := Figur.neu("menschen/" + ["f_7", "k_4", "m_priester", "f_3", "m_alter"][randi() % 5]); f.geist(Color(0.55, 0.75, 1)); add_child(f); f.spiel("steh"); f.geist_a(0)
 		var jagd: bool = S.d.opt.schreck and randf() < 0.24; spuk = {"n": f, "a": m + v * r * 0.6, "b": m + v * r * 0.2 + v.cross(Vector3.UP) * s * r * 1.15, "t": 0.0, "jagd": jagd, "x": 0}; Ton.bei("fluester", m, 0.9); return
@@ -684,7 +694,7 @@ func _spuk(dt: float) -> void:
 func _kata(dt: float) -> void:
 	W.flut = move_toward(W.flut, 0.0 if katart != 4 or gebiet != "S" else 5.2 * maxf(0.0, sin(clampf((30.0 - katas) / 24.0, 0, 1) * PI)), dt * 0.7)
 	if gebiet != "S" or kerker:
-		u.regen = move_toward(u.regen, 0.45 if gebiet == "D" and int(S.d.tag) % 3 == 0 else 0.0, dt * 0.1)
+		u.regen = move_toward(u.regen, 0.45 if gebiet == "D" and int(S.d.tag) % 3 == 0 else 0.55 if gebiet == "F" and int(S.d.tag) % 3 != 1 else 0.0, dt * 0.1)
 		if tornado: tornado.queue_free(); tornado = null
 		return
 	u.regen = move_toward(u.regen, 0.6 if katart in [0, 3] else 0.1, dt * 0.15); katas -= dt; var p := held.position; if zustand != "spiel": return
@@ -703,7 +713,7 @@ func _kata(dt: float) -> void:
 		4: if W.wasser(p.x, p.z) - W.HL(p.x, p.z) > 1.3 and randf() < dt: held.schaden(9, p)
 func _wirkung(q: Vector3, r: float, n: float, art: String) -> void:
 	if n <= 0.0: return
-	n *= S.max_hp() / 130.0; if kerker == null and lose: lose.stoss(q, r * 1.3, 55.0 * n)
+	n *= S.max_hp() / 130.0; if kerker == null and lose: lose.stoss(q, r * 1.3, 55.0 * n); zerst.knall(q, r, 0.5, false, false)
 	var v := Vector3(held.position.x - q.x, 0, held.position.z - q.z)
 	if v.length() < r: held.schaden(n, q, art); held.stoss = (v.normalized() if v.length() > 0.2 else -Vector3(sin(held.yaw), 0, cos(held.yaw))) * 7.0
 	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false, 1.0)
@@ -719,9 +729,9 @@ func _tornado() -> Node3D:
 func _auftrag() -> void:
 	var d := S.d; var best := {}; var bd := 1e9
 	if kerker: auftrag = {"n": kerker.th.n, "t": "Finde den Schlüssel zum Tor" if kerker.boss_da and is_instance_valid(kerker.boss_da) and not kerker.schluessel else "Besiege den Herrn dieses Ortes" if not kerker.id in d.kerker else "Geschafft. Zurück ans Tageslicht"}; return
-	if splitter() == 4 and int(d.ende) == 0: auftrag = {"n": "Kreuzweg", "p": Vector3.ZERO, "t": "Bring die vier Herzsplitter zum Kreuzweg in der Mitte"}; return
+	if splitter() == S.ZID.size() and int(d.ende) == 0: auftrag = {"n": "Kreuzweg", "p": Vector3.ZERO, "t": "Bring die fünf Herzsplitter zum Kreuzweg in der Mitte"}; return
 	for z in S.ZID:
-		var s := int(d.q[z]); if s >= 4: continue
+		var s := int(d.q[z]); if s >= 4 or (z == "F" and s == 0 and splitter() < 4): continue
 		var ziele := []; var q: Dictionary = S.g.auftrag[z]
 		if s in [0, 3]: ziele = [leute[q.giver].position if leute.has(q.giver) else Vector3(W.dorf(z).v[0], 0, W.dorf(z).v[1])]
 		elif s == 1: match z:
@@ -729,8 +739,9 @@ func _auftrag() -> void:
 			"B": ziele = fest.filter(func(x): return x.art == "mond" and _da(x)).map(func(x): return x.p)
 			"D": ziele = fest.filter(func(x): return x.art == "laterne" and not x.id in d.lampen).map(func(x): return x.p)
 			"S": ziele = fest.filter(func(x): return x.art == "sturm" and not x.id in d.steine).map(func(x): return x.p)
+			"F": ziele = fest.filter(func(x): return x.art == "feuer" and not x.id in d.feuer).map(func(x): return x.p)
 		else: for o in W.info.poi: if o.get("boss", "") == q.boss[0]: ziele = [Vector3(o.x, 0, o.z)]
-		for v in ziele: var l := Vector2(v.x - held.position.x, v.z - held.position.z).length() - (600 if s > 0 else 0); if l < bd: bd = l; best = {"n": q.name, "p": v, "t": S.haupt_text(z)}
+		for v in ziele: var l := Vector2(v.x - held.position.x, v.z - held.position.z).length() + (0 if s > 0 else 3000 * int(q.get("kapitel", 1))); if l < bd: bd = l; best = {"n": q.name, "p": v, "t": S.haupt_text(z)}
 	auftrag = best
 func _orte() -> void:
 	var p := held.position; var neu := ""
@@ -738,7 +749,7 @@ func _orte() -> void:
 		var x: float = z.v[0] if z.has("v") else z.x; var y: float = z.v[1] if z.has("v") else z.z
 		if not z.id in S.d.orte and Vector2(p.x - x, p.z - y).length() < maxf(28.0, float(z.r) * 1.1): S.d.orte.append(z.id); neu = z.get("dorf", z.name)
 	if neu != "": S.sag(neu, "gross"); S.erfahrung(10); Ton.stinger("fund"); sichern()
-	gebiet = "EBDS"[W.zone(p.x, p.z)] if Vector2(p.x, p.z).length() > 60 else "H"
+	gebiet = W.ORD[W.zone(p.x, p.z)] if Vector2(p.x, p.z).length() > 60 else "H"
 	if S.sterne(gebiet) >= 3 and ruhig and randf() < 0.012 and not wesen.any(func(w): return w.art == "jaeger"): for i in 2: var w := setze("jaeger", _platz(p + Vector3(20, 0, i * 3 - 14))); w.st = "jagd"; w.zorn = 60
 	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and b.position.distance_to(p) < (80.0 if zeit < _alarm else 18.0): b.st = "kampf"; b.opfer = null
 
@@ -750,7 +761,7 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
-	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt)
+	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
 	for w in wesen.duplicate():
@@ -840,14 +851,14 @@ func _klang(dt: float) -> void:
 				if W.HL(p.x + o.x, p.z + o.y) < W.wasser(p.x + o.x, p.z + o.y): _ufer += 0.34
 				_lava += W.mask(p.x + o.x, p.z + o.y, 3) * 0.3
 	var leben: float = float(S.d.hp) / S.max_hp()
-	Ton.lage({"gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
+	Ton.lage({"gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null and gebiet != "F" else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
 var _ufer := 0.0
 var _ufer_t := 0.0
 var _lava := 0.0
 var _indorf := false
 var rand: ColorRect
 func _kamwisch(dt: float) -> void:
-	rand.material.set_shader_parameter("staerke", u.mix4(W.gewichte(held.position.x, held.position.z), [0.48, 0.45, 0.85, 0.70]))
+	rand.material.set_shader_parameter("staerke", u.mix4(W.gewichte(held.position.x, held.position.z), [0.48, 0.45, 0.85, 0.70, 0.60]))
 	var k := held.kam; var n := k.global_transform; if not S.d.opt.unschaerfe or u.qual == 0 or zustand != "spiel": unsch.visible = false; _alt = n; return
 	var d := _alt.basis.inverse() * n.basis; var e := d.get_euler(); var f := 0.55 * minf(1.0, 0.0167 / maxf(dt, 0.004)); var v := Vector2(e.y / 1.9, e.x / 1.1) * f * 1.5; var z := clampf((n.origin - _alt.origin).dot(-n.basis.z) * f * 0.55, 0.0, 0.10); if held.st == "rolle": z += 0.05
 	v = v.limit_length(0.06); unsch.visible = v.length() > 0.003 or z > 0.045; unsch.material.set_shader_parameter("dreh", v); unsch.material.set_shader_parameter("vor", z); _alt = n

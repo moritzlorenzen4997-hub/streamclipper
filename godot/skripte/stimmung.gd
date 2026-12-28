@@ -51,7 +51,7 @@ func schritt(dt: float) -> void:
 	var p := h.held.position; var u = h.u; var k := h.kerker != null; var tag: float = u.tag(); var nacht := 1.0 - tag; var g: Array = W.gewichte(p.x, p.z); _t -= dt
 	# Morgennebel und Dunkeltal: Dichte nach Stunde, Ort, Regen
 	var st: float = u.stunde; var morgen := smoothstep(4.0, 5.8, st) * (1.0 - smoothstep(7.5, 9.5, st)); var abend := smoothstep(19.0, 21.0, st)
-	var di: float = u.mix4(g, [0.34 * morgen + 0.12 * abend, 0.40 * morgen + 0.12 * abend, 0.62, 0.10 + 0.25 * u.regen]); u.nebelplus = move_toward(u.nebelplus, u.mix4(g, [0.0045 * morgen + 0.001 * abend, 0.0050 * morgen + 0.001 * abend, 0.0025 * sin(st * 1.7), 0.0015]), dt * 0.0008)
+	var di: float = u.mix4(g, [0.34 * morgen + 0.12 * abend, 0.40 * morgen + 0.12 * abend, 0.62, 0.10 + 0.25 * u.regen, 0.16 + 0.2 * morgen]); u.nebelplus = move_toward(u.nebelplus, u.mix4(g, [0.0045 * morgen + 0.001 * abend, 0.0050 * morgen + 0.001 * abend, 0.0025 * sin(st * 1.7), 0.0015, 0.0012 + 0.006 * u.regen]), dt * 0.0008)
 	dunst.visible = di > 0.03 and not k and u.qual > 0; m_dunst.set_shader_parameter("dichte", di)
 	if dunst.visible:
 		var f: Color = u.umg.fog_light_color; m_dunst.set_shader_parameter("farbe", Vector3(f.r, f.g, f.b) * 1.25 + Vector3(0.02, 0.025, 0.04)); var i := _z % 22; _z += 1; var s: Vector3 = schwaden[i]

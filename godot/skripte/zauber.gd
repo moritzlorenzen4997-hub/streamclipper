@@ -77,6 +77,7 @@ func treff(p: Vector3, r: float, n: float, wucht := 0.0, art := "", halb := Vect
 		if halb != Vector3.ZERO and d.length() > 1.2 and d.normalized().dot(halb) < 0.35: continue
 		z += 1; w.zauber(art); h.schlag(w, n * randf_range(0.92, 1.08), p, wucht)
 	if h.kerker and h.kerker.has_method("hieb"): h.kerker.hieb(p)
+	elif h.kerker == null and art == "feuer" and halb == Vector3.ZERO: h.zerst.knall(p, r * (0.8 if wucht >= 0.6 else 0.6), 1.0 if wucht >= 1.0 else 0.35 if wucht >= 0.6 else 0.12, true, wucht >= 0.6)
 	return z
 func rest(k: String) -> float: return h.held.cd.get(k, 0.0)
 
@@ -133,6 +134,8 @@ func loese(k: String) -> void:
 		"erdschlag":
 			var ls := []; for i in 18: var d := 1.4 + i * 0.42; var s := randf_range(-0.5, 0.5) * (0.4 + d * 0.16); var q := v * d + Vector3(v.z, 0, -v.x) * s; q.y = W.H(p.x + q.x, p.z + q.z) - p.y; ls.append([q, randf_range(0.7, 1.4), Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(), d])
 			_stosse(brocken[_nr % 2], p, ls, 2.0, 0.5); Ton.bei("boom", p, 1.0); he.wackel = 0.9; h.fx("staub", p + v * 2.0); h.fx("staub", p + v * 5.0)
+			if h.kerker == null:
+				for i in 3: h.zerst.knall(p + v * (2.0 + i * 3.0), 1.5, 0.45, true)
 			for w in h.wesen.duplicate(): if w.lebt() and not w.a.has("zahm"): var d: Vector3 = w.position - p; d.y = 0; var l := d.dot(v); if l > -0.5 and l < 9.0 and (d - v * l).length() < 1.7 + w.rad: h.schlag(w, S.schaden() * (1.6 + 0.3 * S.rang(k)), p, 1.0)
 		"heilung":
 			S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * (0.22 + 0.08 * S.rang(k)) * (1.0 + 0.005 * int(S.att.geist))); he.fluch = 0.0; he.brand = 0.0; _kranz(p, 2.6, 1.0, HEIL, 1.5); h.fx("heil", p + Vector3(0, 1, 0)); _hell(p + Vector3(0, 1.6, 0), HEIL[1], 3.0, 0.9); Ton.spiel("potion")

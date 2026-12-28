@@ -21,6 +21,7 @@ const ZUFALL := {
 	"Btag": ["biene", "kuckuck", "specht", "frosch", "biene"], "Bnacht": ["frosch", "kauz", "uhu", "frosch"],
 	"D": ["knarren", "rabe", "uhu", "kauz", "wolf_fern", "ast", "kette", "knarren", "schritte_hinter", "rabe"],
 	"S": ["steinschlag", "rabe", "ast", "vulkan", "vulkan", "donner_fern1", "donner_fern2", "donner_fern3"],
+	"F": ["ast", "rabe", "wolf_fern", "knarren", "uhu", "steinschlag"],
 	"Htag": ["rabe", "specht", "kuckuck", "huf", "ast"], "Hnacht": ["uhu", "kauz", "wolf_fern", "knarren"],
 	"dorf": ["hahn", "hammer_fern", "lachen_dorf", "hammer_fern", "lachen_dorf", "glocke_dorf", "huf"], "kerker": ["kette", "knarren", "steinschlag", "kette", "knarren"]}
 
@@ -130,7 +131,7 @@ func lage(l: Dictionary, dt: float) -> void:
 	var regen: float = l.get("regen", 0.0); var sturm: float = l.get("sturm", 0.0); var feuer: float = l.get("feuer", 0.0); var wasser: float = l.get("wasser", 0.0)
 	gefahr = l.get("gefahr", 0.0); kampf = l.get("kampf", false) and not titel
 	_wo.gebiet = g; _wo.tag = tag; _wo.kerker = kerker; _wo.dorf = dorf; _wo.wasser = wasser; _wo.pos = l.get("pos", Vector3.ZERO); _wo.titel = titel; _frisch = 0.5
-	var neu: String = "E" if titel else "K" if kerker else g if g in GEBIETE else "E"
+	var neu: String = "E" if titel else "K" if kerker else "H" if g == "F" else g if g in GEBIETE else "E"
 	if neu != stueck: stueck = neu; _neu_an()
 	ruhen = not titel
 	if titel: ziel.amb_wiese = 0.5; ziel.amb_wald = 0.3; return
@@ -138,6 +139,7 @@ func lage(l: Dictionary, dt: float) -> void:
 		ziel.hoehle = 0.75; ziel.amb_dunkel = 0.25; ziel.feuer = feuer * 0.45; ziel.unheil = gefahr * 0.55
 	else:
 		match g:
+			"F": ziel.wind = 0.45; ziel.amb_sturm = 0.16; ziel.amb_nacht = 0.10 * nacht
 			"E": ziel.amb_wald = 0.6 * tag; ziel.amb_wiese = 0.25 * tag; ziel.amb_nacht = 0.65 * nacht
 			"B": ziel.amb_wiese = 0.7 * tag; ziel.voegel = 0.2 * tag; ziel.amb_nacht = 0.6 * nacht
 			"D": ziel.amb_dunkel = 0.7; ziel.amb_nacht = 0.15 * nacht
@@ -218,7 +220,7 @@ func _zufall(dt: float) -> void:
 	_zt = randf_range(6.0, 20.0)
 	if _wo.titel or kampf_rest > 0.0 or stich.playing: return
 	var g: String = _wo.gebiet; var schreck: bool = S.d.opt.get("schreck", true)
-	var k: String = "kerker" if _wo.kerker else "dorf" if _wo.dorf else g if g in ["D", "S"] else (g if g in ["E", "B"] else "H") + ("tag" if _wo.tag > 0.4 else "nacht")
+	var k: String = "kerker" if _wo.kerker else "dorf" if _wo.dorf else g if g in ["D", "S", "F"] else (g if g in ["E", "B"] else "H") + ("tag" if _wo.tag > 0.4 else "nacht")
 	var n: String = ZUFALL[k].pick_random()
 	if not _wo.kerker and _wo.wasser > 0.4 and randf() < 0.3: n = "frosch" if randf() < 0.7 else "platsch"
 	if (_wo.kerker or (g == "D" and not _wo.dorf)) and randf() < 0.07: n = "kichern" if randf() < 0.6 else "atmen"

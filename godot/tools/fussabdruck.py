@@ -84,16 +84,16 @@ if __name__ == '__main__':
     P = 'assets/welt/welt.json'; w = json.load(open(P))
     if 'tritte' in w: sys.exit('schon angepasst; erst tools/welt.py laufen lassen')
     M = {}; frei = {i: k for i, k in enumerate(w['koll'])}; neu = []; tr = []; r2 = lambda *a: [round(float(x), 3) for x in a]; ers = 0
-    for name, x, y, z, rot, s in [o[:6] for o in w['obj']]:
+    for nr, (name, x, y, z, rot, s) in enumerate([o[:6] for o in w['obj']]):
         if name not in M:
             try: M[name] = modell(name)
             except FileNotFoundError: M[name] = None
         if M[name] is None: continue
         mi, ka, st = M[name]; c, q = math.cos(rot), math.sin(rot); ort = lambda a, b: (x + (a * c + b * q) * s, z + (-a * q + b * c) * s); cx, cz = ort(*mi)
-        for a in st: X, Z = ort(a[0], a[1]); tr.append(r2(X, Z, a[2] * s, a[3] * s, a[4] + rot, y + a[5] * s))
+        for a in st: X, Z = ort(a[0], a[1]); tr.append(r2(X, Z, a[2] * s, a[3] * s, a[4] + rot, y + a[5] * s) + [nr])
         i = next((i for i, k in frei.items() if min(math.hypot(k[0] - cx, k[1] - cz), math.hypot(k[0] - x, k[1] - z)) < .06), None)
         if i is None or not ka: continue
         del frei[i]; ers += 1
-        for a in ka: X, Z = ort(a[0], a[1]); neu.append(r2(X, Z, a[2] * s, a[3] * s, a[4] + rot, a[5] * s))
+        for a in ka: X, Z = ort(a[0], a[1]); neu.append(r2(X, Z, a[2] * s, a[3] * s, a[4] + rot, a[5] * s) + [nr])   # letzte Zahl: zu welchem Objekt
     print(len(M), 'Modelle;', ers, 'von', len(w['koll']), 'groben Formen ersetzt durch', len(neu), '; übrig', len(frei), '; Stufen', len(tr))
     w['koll'] = list(frei.values()) + neu; w['tritte'] = tr; json.dump(w, open(P, 'w'), separators=(',', ':'), ensure_ascii=False)

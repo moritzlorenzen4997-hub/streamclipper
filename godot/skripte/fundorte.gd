@@ -34,7 +34,16 @@ static func orte() -> Array:
 	for k in F: if W.ort(F[k][0]).size(): o.append({"p": _p(F[k][0], F[k][1], F[k][2]), "art": "fund", "id": k, "txt": F[k][3], "t0": F[k][3], "r": F[k][4]})
 	var kr: Array = W.info.get("kreuz", [])
 	for i in kr.size(): o.append({"p": Vector3(kr[i][0], W.HL(kr[i][0], kr[i][1]), kr[i][1]), "art": "fund", "id": "ww%d" % i, "txt": "Wegweiser lesen", "t0": "Wegweiser lesen", "r": 2.6})
+	# Tafeln an den Gebietsgrenzen und Meilensteine der Königsstraße
+	var ta: Array = W.info.get("tafeln", [])
+	for i in ta.size(): o.append({"p": Vector3(ta[i][0], W.HL(ta[i][0], ta[i][1]), ta[i][1]), "art": "fund", "id": "wt%d" % i, "txt": "Tafel lesen", "t0": "Tafel lesen", "r": 2.8})
+	var me: Array = W.info.get("meilen", [])
+	for i in me.size(): o.append({"p": Vector3(me[i][0], W.HL(me[i][0], me[i][1]), me[i][1]), "art": "fund", "id": "wm%d" % i, "txt": "Meilenstein lesen", "t0": "Meilenstein lesen", "r": 2.6})
 	return o
+static func _tafel(k: String) -> Array:
+	# [Überschrift, Zeile, Rede]
+	var z: String = W.info.tafeln[int(k.substr(2))][3]; var s: Array = W.info.stufen[z]; var n: String = W.dorf(z).name
+	return [n, "empfohlen: Stufe %d bis %d" % [int(s[0]), int(s[1])], "%s. Empfohlen für Reisende der Stufe %d bis %d. %s" % [n, int(s[0]), int(s[1]), {"E": "Darunter gekritzelt: »Hier fängt jeder an. Auch die Wölfe.«", "B": "Darunter gekritzelt: »Bienen haben Vorfahrt.«", "D": "Darunter gekritzelt: »Umkehren kostet nichts. Weitergehen schon.«", "S": "Darunter gekritzelt: »Bäume sind hier kein Unterstand.«", "F": "Darunter gekritzelt: »Warm anziehen. Letzter Hinweis.«"}[z]]]
 static func _hat(k: String) -> bool: return k in S.d.eier
 static func da(d: Dictionary) -> bool:
 	# setzt auch die Aufschrift: leer = steht noch da, lässt sich aber nicht mehr benutzen
@@ -59,6 +68,8 @@ static func _feind(h, art: String, p: Vector3) -> void: var w = h.setze(art, h._
 static func nutze(h, d: Dictionary) -> void:
 	var k: String = d.id; var p: Vector3 = d.p; var s := S.d; var g := func(n: String, z: Array, e := Callable()) -> void: h.ui.rede(n, z, e)
 	if k.begins_with("ww"): g.call("Wegweiser", [_schild(p)]); return
+	if k.begins_with("wt"): g.call("Grenztafel", [_tafel(k)[2]]); return
+	if k.begins_with("wm"): var m: Array = W.info.meilen[int(k.substr(2))]; g.call("Meilenstein", ["Königsstraße. %s: %d Schritte.%s" % [m[3], int(m[4]), ["", " Darunter: »Der letzte Meilenstein hat gelogen.«", "", " Jemand hat »ungefähr« dazugeritzt."][int(k.substr(2)) % 4]]]); return
 	match k:
 		"sing0", "sing1", "sing2", "sing3":
 			# vom größten (tiefsten) zum kleinsten Stein
@@ -316,6 +327,13 @@ static func _schild(p: Vector3) -> String:
 
 static func baue(h, n: Node3D, d: Dictionary) -> void:
 	var k: String = d.id; var u = h.u; var holz := Color(0.27, 0.19, 0.12); var stein := Color(0.5, 0.48, 0.45); var bein := Color(0.78, 0.73, 0.62); var schein := func(c: Color, g: float, p: Vector3) -> void: var l: Node3D = u.leuchtpunkt(c, g); l.position = p; n.add_child(l)
+	if k.begins_with("wm"):
+		var m: Array = W.info.meilen[int(k.substr(2))]; var l := Label3D.new(); l.text = "%s\n%d" % [m[3], int(m[4])]; l.font = h.ui.f2; l.font_size = 40; l.pixel_size = 0.0032; l.outline_size = 0; l.modulate = Color(0.08, 0.07, 0.06); l.double_sided = false; l.shaded = true; l.visibility_range_end = 14.0; var b := Basis(Vector3.UP, float(m[2])); l.position = b * Vector3(0, 1.05, 0.56); l.basis = b; n.add_child(l); return
+	if k.begins_with("wt"):
+		var t: Array = _tafel(k); var b := Basis(Vector3.UP, float(W.info.tafeln[int(k.substr(2))][2]))
+		_an(n, netz("tafel", [["k", holz, Vector3(0.14, 2.5, 0.14), Vector3(-1.0, 1.25, 0)], ["k", holz, Vector3(0.14, 2.5, 0.14), Vector3(1.0, 1.25, 0)], ["k", Color(0.42, 0.31, 0.2), Vector3(2.3, 1.05, 0.07), Vector3(0, 1.75, 0)], ["k", holz * 0.8, Vector3(2.6, 0.1, 0.5), Vector3(0, 2.52, 0)]]), Vector3.ZERO, b.get_euler().y, 1.0, 120.0)
+		for z in [[t[0], 1.95, 60, 0.0052], [t[1], 1.52, 40, 0.0050]]: var l := Label3D.new(); l.text = z[0]; l.font = h.ui.f2; l.font_size = z[2]; l.pixel_size = minf(z[3], 2.1 / maxf(1.0, h.ui.f2.get_string_size(z[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z[2]).x)); l.outline_size = 0; l.modulate = Color(0.10, 0.06, 0.03); l.double_sided = false; l.shaded = true; l.visibility_range_end = 34.0; l.position = b * Vector3(0, z[1], 0.045); l.basis = b; n.add_child(l)
+		return
 	if k.begins_with("ww"):
 		var t := [["k", holz, Vector3(0.13, 2.5, 0.13), Vector3(0, 1.25, 0)], ["c", holz * 0.8, Vector3(0.26, 0.2, 0.26), Vector3(0, 2.58, 0)]]; var y := 2.28; var z := _ziele(d.p)
 		for e in z: var w: float = -e[1].angle(); var b := Basis(Vector3.UP, w); t.append(["k", Color(0.42, 0.31, 0.2), Vector3(1.3, 0.24, 0.05), Vector3(0, y, 0) + b * Vector3(0.6, 0, 0.09), Vector3(0, w, 0)]); t.append(["k", Color(0.42, 0.31, 0.2), Vector3(0.17, 0.17, 0.05), Vector3(0, y, 0) + b * Vector3(1.25, 0, 0.09), (b * Basis(Vector3.BACK, PI / 4)).get_euler()]); y -= 0.31
@@ -414,7 +432,7 @@ static func _teich(n: Node3D, _h, ort: String, r: float) -> void:
 	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = 0.02; c.radial_segments = 28; c.rings = 0; c.material = _wasser; var tief: float = W.HL(o.x, o.z); var m := _an(n, c, Vector3(o.x, tief + (0.5 if r > 3.0 else 0.32), o.z) - n.position, 0.0, 1.0, 120.0); m.cast_shadow = 0
 
 # ── Höhlenmund ──
-const EINGANG := {"hoehle": "fels", "grab": "wurzel", "krypta": "gruft", "mine": "stollen", "keller": "stollen", "stock": "wurzel", "beinhaus": "gruft", "schmelze": "stollen"}
+const EINGANG := {"hoehle": "fels", "grab": "wurzel", "krypta": "gruft", "mine": "stollen", "keller": "stollen", "stock": "wurzel", "beinhaus": "gruft", "schmelze": "stollen", "wolfsbau": "fels", "glashaus": "wurzel", "eisgruft": "fels", "thron": "gruft"}
 static func _mund(name: String, breit: float, hoch: float, tiefe: float, rau: float, eckig: bool) -> Mesh:
 	# Kragen aus Fels plus Gang, der nach hinten schwarz wird
 	if _gitter.has(name): return _gitter[name]
