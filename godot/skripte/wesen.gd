@@ -54,9 +54,15 @@ var blitzt := 0.0
 var brennt := 0.0
 var knie := false
 var opfer = null            # anderes Ziel als der Held
+var leiche: Tod = null      # treibt die Figur nach dem Tod
+var starr := 0.0            # Trefferstopp
+var taumel := 0.36
+var modell := ""
+var _von = null
+var _wucht := 0.0
 
 func _init(haupt: Haupt, k: String, p: Vector3) -> void:
-	h = haupt; art = k; a = ART[k]; var gr: float = a.get("gr", 1.0); fig = Figur.neu(a.m[randi() % a.m.size()], gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
+	h = haupt; art = k; a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[randi() % a.m.size()]; fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
 	mhp = float(a.hp) * (1.7 if boss() else 1.0) * (1.0 + 0.07 * (int(S.d.stufe) - 1)); hp = mhp; cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): fig.gib(a.waffe[randi() % a.waffe.size()])
 	if randf() < a.get("schild", 0.0): fig.gib("schild_%d" % (randi() % 8), "shield")
@@ -72,20 +78,29 @@ func _steh() -> String: return "kampf" if a.has("mensch") and st == "jagd" else 
 func boss() -> bool: return a.has("boss")
 func lebt() -> bool: return not tot and not knie
 
-func treffer(n: float, von: Vector3, vom_held := true) -> void:
+# wucht: 0 = gewöhnlich, 0.5 = schwerer Hieb, 1.0 = Explosion oder Blitz (schleudert)
+func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if tot or knie: return
+	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
+	_von = von; _wucht = wucht
 	if art == "koloss" and vom_held and (von - position).dot(Vector3(sin(yaw), 0, cos(yaw))) < 0: n *= 1.5
 	if vom_held and art in S.waffe().get("gut", []): n *= 1.35
 	hp -= n; blitzt = 0.09; fig.blitz(true); zorn = 12.0; Ton.bei("klirr" if art in ["skelett", "gloeckner", "alter", "golem", "koloss"] else "hit", position, 1.0); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(roundi(n)), Color(1, 0.92, 0.6) if vom_held else Color(0.7, 0.8, 1)); h.fx("funken" if art in ["skelett", "golem", "koloss", "gloeckner", "alter"] else "saft" if art in ["ranke", "rankenmutter"] else "blut", position + Vector3(0, hoch * 0.6, 0))
 	var r := (position - von); r.y = 0; r = r.normalized()
-	if not boss() and art != "golem": stoss = r * 5.5; if st != "angriff" or t < 0.3: st = "getroffen" if not a.has("tier") else "flucht"; t = 0.0; fig.in_zeit("treffer", 0.35)
+	if not boss() and art != "golem": stoss = r * 5.5 * (1.0 + wucht * 1.1); if st != "angriff" or t < 0.3 or wucht >= 0.4: st = "getroffen" if not a.has("tier") else "flucht"; t = 0.0; taumel = 0.42 + 0.5 * minf(wucht, 1.0); fig.in_zeit(fig.treffclip(r), taumel)
+	if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r, (1.0 + 1.3 * wucht) * (0.35 if boss() or art == "golem" else 1.0))
 	if a.has("tier") or (a.has("friedlich") and st == "ruhe"): st = "flucht" if a.has("tier") else "jagd"; t = 0.0
 	if art == "einauge" and hp < mhp * 0.14: hp = 1.0; knie = true; fig.spiel("bet"); h.gnade(self); return
 	if hp <= 0.0: sterben(vom_held)
 	else: for q in h.wesen: if q != self and q.art == art and not q.a.has("tier") and q.st == "ruhe" and q.position.distance_to(position) < 16: q.st = "jagd"; q.zorn = 10
 
-func sterben(vom_held: bool) -> void:
-	tot = true; st = "tod"; t = 0.0; fig.spiel("tod2" if a.has("mensch") and randf() < 0.5 else "tod"); fig.blitz(false); h.wesen_tot(self, vom_held)
+const ZERFALL := {"skelett": "knochen", "alter": "knochen", "golem": "stein", "koloss": "stein", "ranke": "ranke", "rankenmutter": "ranke", "wurzel": "ranke", "gloeckner": "asche", "graf": "asche"}
+func sterben(vom_held: bool, wucht := -1.0) -> void:
+	if wucht < 0.0: wucht = _wucht
+	tot = true; st = "tod"; t = 0.0; fig.blitz(false); h.wesen_tot(self, vom_held)
+	leiche = Tod.neu(h, self, fig, {"art": ZERFALL.get(art, "mensch" if a.has("mensch") else "tier"), "yaw": yaw, "von": _von if _von != null else position - Vector3(sin(yaw), 0, cos(yaw)), "wucht": wucht, "tempo": tempo, "boss": boss(), "gr": a.get("gr", 1.0), "hoch": hoch, "modell": modell})
+# haupt.gd: darf das Wesen jetzt gelöscht werden?
+func fertig() -> bool: return tot and (leiche == null or leiche.fertig() or position.distance_squared_to(h.held.position) > 7225.0)
 
 func _geh(dt: float, nach: Vector3, v: float) -> float:
 	var r := nach - position; r.y = 0; var l := r.length(); if l < 0.05: return l
@@ -97,9 +112,10 @@ func schritt(dt: float) -> void:
 	t += dt; cd -= dt; var p: Vector3 = h.held.position; var o = opfer if opfer != null and is_instance_valid(opfer) and opfer.lebt() else null; var zp: Vector3 = o.position if o else p; var d := position.distance_to(p); var dz := position.distance_to(zp)
 	if blitzt > 0.0: blitzt -= dt; if blitzt <= 0.0: fig.blitz(false)
 	if tot:
-		if t > 3.5: position.y -= dt * 0.35
-		fig.schritt(dt, d); return
-	if brennt > 0.0: brennt -= dt; hp -= dt * 9.0; if hp <= 0.0: sterben(true); return
+		if leiche: leiche.schritt(dt)
+		return
+	if starr > 0.0: starr -= dt; return
+	if brennt > 0.0: brennt -= dt; hp -= dt * 9.0; if hp <= 0.0: _von = null; _wucht = 0.0; sterben(true); return
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, rad); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9))
 	tempo = 0.0
 	if knie: fig.schritt(dt, d); return
@@ -155,7 +171,7 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 				for i in n: h.geschoss(position + Vector3(sin(yaw) * rad, hoch * 0.7, cos(yaw) * rad), yaw + (i - (n - 1) / 2.0) * 0.28, null, a.d * 0.9, false, "gift" if art in ["ranke", "rankenmutter"] else "feuer", zp)
 			if t > 1.0: st = "jagd"; t = 0.0; cd = randf_range(1.8, 3.2)
 		"getroffen":
-			if t > 0.36: st = "jagd"; t = 0.0
+			if t > taumel + 0.01: st = "jagd"; t = 0.0
 		"heim":
 			fig.spiel("geh", 1.6); hp = minf(mhp, hp + dt * mhp * 0.1); if _geh(dt, heim, 2.4) < 1.5 or t > 25.0: st = "ruhe"; t = 0.0
 			if zorn > 0.0 or dz < 6.0: st = "jagd"
