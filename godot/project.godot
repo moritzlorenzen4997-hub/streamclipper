@@ -55,6 +55,7 @@ texture={
 W="*res://skripte/welt.gd"
 S="*res://skripte/spiel.gd"
 Ton="*res://skripte/ton.gd"
+Netz="*res://skripte/netz.gd"
 
 [shader_globals]
 windf={

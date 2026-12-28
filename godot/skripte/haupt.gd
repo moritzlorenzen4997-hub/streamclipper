@@ -47,7 +47,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -118,6 +118,7 @@ func beginne(neu: bool) -> void:
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
 	held.position = _platz(held.position); oben = held.position; u.sofort(oben)
 	if S.d.hund: _hund(held.position)
+	Netz.los()
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func sichern() -> void:
@@ -338,7 +339,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z := "EBDS"[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
 	if not vom_held: return
-	S.erfahrung(int(w.a.get("xp", 2))); S.erlegt(w.art)
+	S.erfahrung(int(w.a.get("xp", 2))); S.erlegt(w.art); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
 	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]): S.nimm(k, 1 if not w.boss() else 3)
 	if w.a.has("tier"):
 		if w.a.has("zahm"): S.verbrechen(z, 12, "Viehdiebstahl"); if w.art == "huhn": _huehner()
@@ -410,6 +411,7 @@ func _baue(d: Dictionary) -> void:
 	if d.has("n3"): return
 	var n := Node3D.new(); add_child(n); n.position = d.p; d["n3"] = n; var b: Array = BAU.get(d.art, ["", 1])
 	if d.art == "fund": Fundorte.baue(self, n, d); return
+	if d.art == "arena": Arena.baue_tor(self, n, d.id); return
 	if d.art == "eingang": Fundorte.eingang(self, n, d.id); return
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
@@ -498,11 +500,14 @@ func _suche_aktion() -> void:
 	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
 	for b in leute.values(): if (b.lebt() or b.geist) and b.st in ["frei", "rede"]: var l: float = b.position.distance_to(p) - 0.4; if l < 2.6 and l < bd: bd = l; aktion = {"art": "mensch", "b": b, "txt": b.b.n}
 	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == 4 and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
+	if aktion == null: aktion = Netz.aktion(p)
 	if aktion and wesen.any(func(w): return w.lebt() and w.st == "jagd" and w.position.distance_to(p) < 6.0) and aktion.art != "ausgang": aktion = null
 func handle(d: Dictionary) -> void:
 	var s := S.d; Ton.spiel("ui"); var weg: Dictionary = s.get_or_add("weg", {})
 	match d.art:
 		"begegnung": beg.nutze(d)
+		"arena": Arena.nutze(self)
+		"spieler": GildeUi.new(self).spieler(d.pid)
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
 		"fund": Fundorte.nutze(self, d)
@@ -684,6 +689,7 @@ func _tornado() -> Node3D:
 # ── Auftragsanzeige ──
 func _auftrag() -> void:
 	var d := S.d; var best := {}; var bd := 1e9
+	if kerker is Arena: auftrag = {"n": kerker.th.n, "t": kerker.auftragstext()}; return
 	if kerker: auftrag = {"n": kerker.th.n, "t": "Finde den Schlüssel zum Tor" if kerker.boss_da and is_instance_valid(kerker.boss_da) and not kerker.schluessel else "Besiege den Herrn dieses Ortes" if not kerker.id in d.kerker else "Geschafft. Zurück ans Tageslicht"}; return
 	if splitter() == 4 and int(d.ende) == 0: auftrag = {"n": "Kreuzweg", "p": Vector3.ZERO, "t": "Bring die vier Herzsplitter zum Kreuzweg in der Mitte"}; return
 	for z in S.ZID:
