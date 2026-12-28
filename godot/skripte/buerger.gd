@@ -139,8 +139,8 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 	if phase > 0:
 		if phase == 1 and t > 0.45:
 			phase = 2
-			if dz < 2.6: if o: o.treffer(16.0, position, false)
-			else: h.held.schaden(12.0 + 1.0 * int(S.d.stufe), position)
+			if dz < 2.6: if o: o.treffer(16.0 * (1.0 + 0.2 * (o.stufe - 1) if o is Wesen else 1.0), position, false)
+			else: h.held.schaden(12.0 * (1.0 + 0.13 * (int(S.d.stufe) - 1)), position)
 		if t > 0.9: phase = 0; cd = randf_range(0.6, 1.4)
 	elif dz < 2.1:
 		yaw = lerp_angle(yaw, atan2(zp.x - position.x, zp.z - position.z), minf(1, dt * 8))

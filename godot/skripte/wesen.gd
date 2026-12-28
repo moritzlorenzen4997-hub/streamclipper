@@ -5,10 +5,10 @@ const ART := {
 	"brand": {"n": "Brandwerfer", "m": ["menschen/m_gauner4", "menschen/m_gauner3"], "hp": 38, "d": 11, "v": 3.4, "r": 2.0, "au": 0.95, "xp": 17, "mensch": 1, "waffe": ["w_stab"], "wurf": 1, "beute": {"kohle": 0.7, "glut": 0.12}},
 	"skelett": {"n": "Skelett", "m": ["alt/skelett", "alt/skelett2", "alt/skelett3"], "hp": 42, "d": 10, "v": 3.0, "r": 2.2, "au": 0.9, "xp": 15, "fluch": 0.3, "beute": {"essenz": 0.3, "eisen": 0.25}},
 	"ranke": {"n": "Rankenmonster", "m": ["alt/ranke"], "hp": 55, "d": 11, "v": 0.0, "r": 3.2, "au": 1.0, "xp": 16, "wurf": 1, "h": 1.6, "gr": 1.25, "beute": {"ranke": 0.9, "blume": 0.4}},
-	"wolf": {"n": "Wolf", "m": ["tiere/wolf"], "hp": 36, "d": 8, "v": 5.6, "r": 1.9, "au": 0.75, "xp": 13, "h": 1.0, "beute": {"leder": 0.7, "fleisch": 0.5}},
+	"wolf": {"n": "Wolf", "m": ["tiere/wolf"], "hp": 36, "d": 8, "v": 5.6, "r": 1.9, "au": 0.75, "xp": 13, "h": 1.0, "beute": {"leder": 0.7, "fleisch": 0.5, "sehne": 0.4}},
 	"eber": {"n": "Wildschwein", "m": ["tiere/eber"], "hp": 46, "d": 10, "v": 5.0, "r": 1.8, "au": 0.8, "xp": 12, "h": 1.0, "friedlich": 1, "beute": {"leder": 0.5, "fleisch": 1.0}},
 	"baer": {"n": "Bär", "m": ["tiere/baer"], "hp": 130, "d": 18, "v": 5.0, "r": 2.5, "au": 1.1, "xp": 40, "h": 1.5, "rad": 0.7, "beute": {"leder": 1.0, "fleisch": 1.0}},
-	"golem": {"n": "Glutgolem", "m": ["alt/golem"], "hp": 100, "d": 18, "v": 2.4, "r": 2.8, "au": 1.3, "xp": 30, "gr": 1.35, "h": 2.6, "rad": 0.8, "stampf": 1, "beute": {"glut": 0.55, "eisen": 0.8, "kohle": 0.6}},
+	"golem": {"n": "Glutgolem", "m": ["alt/golem"], "hp": 100, "d": 18, "v": 2.4, "r": 2.8, "au": 1.3, "xp": 30, "gr": 1.35, "h": 2.6, "rad": 0.8, "stampf": 1, "beute": {"glut": 0.4, "eisen": 0.8, "kohle": 0.6, "sturm": 0.15}},
 	"graumaul": {"n": "Graumaul", "m": ["tiere/wolf"], "hp": 260, "d": 15, "v": 5.8, "r": 2.6, "au": 0.8, "xp": 90, "gr": 1.8, "h": 1.8, "rad": 0.8, "boss": 1, "beute": {"leder": 1.0}},
 	"einauge": {"n": "Einauge Rolf", "m": ["menschen/m_einauge"], "hp": 240, "d": 15, "v": 4.0, "r": 2.7, "au": 0.95, "xp": 90, "gr": 1.2, "h": 2.2, "mensch": 1, "waffe": ["w_doppelaxt"], "boss": 1, "beute": {"silber": 1.0}},
 	"rankenmutter": {"n": "Die Rankenmutter", "m": ["alt/rankenmutter"], "hp": 360, "d": 17, "v": 0.0, "r": 7.4, "au": 1.15, "xp": 120, "gr": 3.0, "h": 4.2, "rad": 2.0, "wurf": 3, "boss": 1, "beute": {"ranke": 1.0, "silber": 1.0}},
@@ -19,7 +19,8 @@ const ART := {
 	"wurzel": {"n": "Die Wurzelbrut", "m": ["alt/rankenmutter"], "hp": 260, "d": 15, "v": 0.0, "r": 5.6, "au": 1.1, "xp": 90, "gr": 2.0, "h": 3.0, "rad": 1.4, "wurf": 3, "boss": 1, "beute": {"ranke": 1.0, "silber": 1.0}},
 	"graf": {"n": "Graf Ohnegrab", "m": ["alt/skelett2"], "hp": 270, "d": 17, "v": 3.4, "r": 3.0, "au": 0.95, "xp": 95, "gr": 1.5, "h": 2.8, "rad": 0.6, "fluch": 0.35, "glocke": 1, "boss": 1, "beute": {"essenz": 1.0, "silber": 1.0}},
 	"jaeger": {"n": "Kopfgeldjäger", "m": ["menschen/m_hauptmann", "menschen/m_gauner1"], "hp": 95, "d": 14, "v": 4.4, "r": 2.3, "au": 0.85, "xp": 35, "mensch": 1, "waffe": ["w_langschwert", "w_breitschwert"], "schild": 0.5, "beute": {"eisen": 1.0, "trank": 0.5}},
-	"reh": {"n": "Reh", "m": ["tiere/reh"], "hp": 22, "v": 6.6, "tier": 1, "scheu": 14.0, "h": 1.2, "beute": {"leder": 0.8, "fleisch": 1.0}},
+	"frostkoenig": {"n": "Der Frostkönig", "m": ["alt/skelett3"], "hp": 620, "d": 26, "v": 3.2, "r": 4.0, "au": 1.1, "xp": 260, "gr": 2.1, "h": 3.9, "rad": 0.9, "wurf": 3, "glocke": 1, "stampf": 1, "boss": 1, "beute": {"frost": 1.0, "stern": 1.0}},
+	"reh": {"n": "Reh", "m": ["tiere/reh"], "hp": 22, "v": 6.6, "tier": 1, "scheu": 14.0, "h": 1.2, "beute": {"leder": 0.8, "fleisch": 1.0, "sehne": 0.7}},
 	"hase": {"n": "Hase", "m": ["tiere/hase"], "hp": 6, "v": 6.0, "tier": 1, "scheu": 8.0, "h": 0.4, "beute": {"fleisch": 1.0}},
 	"fuchs": {"n": "Fuchs", "m": ["tiere/fuchs"], "hp": 14, "v": 5.6, "tier": 1, "scheu": 10.0, "h": 0.6, "beute": {"leder": 1.0}},
 	"kuh": {"n": "Kuh", "m": ["tiere/kuh"], "hp": 50, "v": 3.0, "tier": 1, "zahm": 1, "h": 1.5, "beute": {"fleisch": 1.0, "leder": 1.0}, "laut": "moo"},
@@ -60,10 +61,14 @@ var taumel := 0.36
 var modell := ""
 var _von = null
 var _wucht := 0.0
+var stufe := 1
+var elite := false
+var langsam := 0.0
+var name_ := ""
 
 func _init(haupt: Haupt, k: String, p: Vector3) -> void:
 	h = haupt; art = k; a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[randi() % a.m.size()]; fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
-	mhp = float(a.hp) * (1.7 if boss() else 1.0) * (1.0 + 0.07 * (int(S.d.stufe) - 1)); hp = mhp; cd = randf_range(0.8, 2.0)
+	mhp = float(a.hp) * (1.7 if boss() else 1.0); hp = mhp; setz_stufe(int(h.kerker.th.get("st", 1)) + randi_range(-2, 0) if h.kerker and "th" in h.kerker else W.stufe(p.x, p.z) + (randi_range(-1, 1) if not boss() else 1)); cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): fig.gib(a.waffe[randi() % a.waffe.size()])
 	if randf() < a.get("schild", 0.0): fig.gib("schild_%d" % (randi() % 8), "shield")
 	for m in fig.netze:
@@ -74,7 +79,16 @@ func _init(haupt: Haupt, k: String, p: Vector3) -> void:
 				if q is BaseMaterial3D and q.resource_name == "M_glut": q.emission_energy_multiplier = 2.4
 	fig.spiel(_steh())
 
+func setz_stufe(s: int, e := false) -> void:
+	stufe = clampi(s, 1, 60); elite = e and not boss() and not a.has("tier"); mhp = float(a.hp) * (1.7 if boss() else 1.0) * (1.0 + 0.22 * (stufe - 1)) * (2.2 if elite else 1.0) * (0.65 + 0.12 * stufe if stufe < 4 else 1.0); hp = mhp; name_ = a.n
+	if elite: name_ = {"gauner": "Bandenführer", "wolf": "Leittier", "skelett": "Ahnherr", "ranke": "Alte Ranke", "golem": "Urgolem", "brand": "Brandmeister"}.get(art, a.n + ", uralt"); fig.scale = Vector3.ONE * 1.16
+func kraft() -> float: return float(a.get("d", 5)) * (1.0 + 0.13 * (stufe - 1)) * (1.3 if elite else 1.0) * Rpg.einsteck(stufe, int(S.d.stufe))
+# Nebenwirkung von Zaubern und Klingen
+func zauber(w: String) -> void:
+	if w == "feuer" or w == "brand": brennt = maxf(brennt, 2.5)
+	if w == "frost": langsam = 4.0 if not boss() else 2.0
 func _steh() -> String: return "kampf" if a.has("mensch") and st == "jagd" else "steh"
+var krit_ := false
 func boss() -> bool: return a.has("boss")
 func lebt() -> bool: return not tot and not knie
 
@@ -84,8 +98,8 @@ func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
 	_von = von; _wucht = wucht
 	if art == "koloss" and vom_held and (von - position).dot(Vector3(sin(yaw), 0, cos(yaw))) < 0: n *= 1.5
-	if vom_held and art in S.waffe().get("gut", []): n *= 1.35
-	hp -= n; blitzt = 0.09; fig.blitz(true); zorn = 12.0; Ton.bei("klirr" if art in ["skelett", "gloeckner", "alter", "golem", "koloss"] else "hit", position, 1.0); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(roundi(n)), Color(1, 0.92, 0.6) if vom_held else Color(0.7, 0.8, 1)); h.fx("funken" if art in ["skelett", "golem", "koloss", "gloeckner", "alter"] else "saft" if art in ["ranke", "rankenmutter"] else "blut", position + Vector3(0, hoch * 0.6, 0))
+	if vom_held: n *= Rpg.austeil(stufe, int(S.d.stufe))
+	hp -= n; blitzt = 0.09; fig.blitz(true); zorn = 12.0; Ton.bei("klirr" if art in ["skelett", "gloeckner", "alter", "golem", "koloss"] else "hit", position, 1.0); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(roundi(n)) + ("!" if krit_ else ""), (Color(1, 0.55, 0.15) if krit_ else Color(1, 0.92, 0.6)) if vom_held else Color(0.7, 0.8, 1)); h.fx("funken" if art in ["skelett", "golem", "koloss", "gloeckner", "alter"] else "saft" if art in ["ranke", "rankenmutter"] else "blut", position + Vector3(0, hoch * 0.6, 0))
 	var r := (position - von); r.y = 0; r = r.normalized()
 	if not boss() and art != "golem": stoss = r * 5.5 * (1.0 + wucht * 1.1); if st != "angriff" or t < 0.3 or wucht >= 0.4: st = "getroffen" if not a.has("tier") else "flucht"; t = 0.0; taumel = 0.42 + 0.5 * minf(wucht, 1.0); fig.in_zeit(fig.treffclip(r), taumel)
 	if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r, (1.0 + 1.3 * wucht) * (0.35 if boss() or art == "golem" else 1.0))
@@ -104,7 +118,7 @@ func fertig() -> bool: return tot and (leiche == null or leiche.fertig() or posi
 
 func _geh(dt: float, nach: Vector3, v: float) -> float:
 	var r := nach - position; r.y = 0; var l := r.length(); if l < 0.05: return l
-	var w := atan2(r.x, r.z); var alt := position; yaw = lerp_angle(yaw, w, minf(1, dt * 7.0)); position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * minf(v * dt, l), rad)
+	var w := atan2(r.x, r.z); var alt := position; yaw = lerp_angle(yaw, w, minf(1, dt * 7.0)); position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * minf(v * dt * (0.45 if langsam > 0.0 else 1.0), l), rad)
 	if position.distance_to(alt) < v * dt * 0.3 and l > 1.0: yaw += (1.2 if int(heim.x) % 2 else -1.2) * dt * 9.0
 	tempo = v; return l
 
@@ -115,9 +129,9 @@ func schritt(dt: float) -> void:
 		if leiche: leiche.schritt(dt)
 		return
 	if starr > 0.0: starr -= dt; return
-	if brennt > 0.0: brennt -= dt; hp -= dt * 9.0; if hp <= 0.0: _von = null; _wucht = 0.0; sterben(true); return
+	if brennt > 0.0: brennt -= dt; hp -= dt * S.schaden() * 0.28; if hp <= 0.0: _von = null; _wucht = 0.0; sterben(true); return
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, rad); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9))
-	tempo = 0.0
+	tempo = 0.0; if langsam > 0.0: langsam -= dt; cd += dt * 0.5
 	if knie: fig.schritt(dt, d); return
 	if a.has("tier"): _tier(dt, d, p)
 	else: _feind(dt, d, dz, zp, o)
@@ -162,13 +176,13 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 				phase = 1; var v := Vector3(sin(yaw), 0, cos(yaw)); var r2 := zp - position; r2.y = 0
 				if a.has("stampf"): Ton.bei("boom", position, 0.7); h.fx("staub", position + v * a.r * 0.5); h.held.wackel = maxf(h.held.wackel, clampf(1.0 - d / 14.0, 0, 0.7))
 				if r2.length() < a.r + 0.5 and (r2.normalized().dot(v) > 0.35 or r2.length() < 1.0):
-					if o: o.treffer(a.d * 1.4, position, false)
-					else: h.held.schaden(a.d * (1.0 + 0.05 * (int(S.d.stufe) - 1)), position, "fluch" if randf() < a.get("fluch", 0.0) else "")
+					if o: o.treffer(kraft() * 1.4, position, false)
+					else: h.held.schaden(kraft(), position, "fluch" if randf() < a.get("fluch", 0.0) else "")
 			if t > a.au: st = "jagd"; t = 0.0; cd = randf_range(0.7, 1.7) * (0.75 if boss() else 1.0)
 		"wurf":
 			if phase == 0 and t > 0.5:
 				phase = 1; var n: int = int(a.wurf); Ton.bei("cast", position, 0.6)
-				for i in n: h.geschoss(position + Vector3(sin(yaw) * rad, hoch * 0.7, cos(yaw) * rad), yaw + (i - (n - 1) / 2.0) * 0.28, null, a.d * 0.9, false, "gift" if art in ["ranke", "rankenmutter"] else "feuer", zp)
+				for i in n: h.geschoss(position + Vector3(sin(yaw) * rad, hoch * 0.7, cos(yaw) * rad), yaw + (i - (n - 1) / 2.0) * 0.28, null, kraft() * 0.9, false, "gift" if art in ["ranke", "rankenmutter"] else "feuer", zp)
 			if t > 1.0: st = "jagd"; t = 0.0; cd = randf_range(1.8, 3.2)
 		"getroffen":
 			if t > taumel + 0.01: st = "jagd"; t = 0.0

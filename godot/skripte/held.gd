@@ -32,6 +32,10 @@ var bar := 0.0
 var schwimmt := false
 var spur: MeshInstance3D
 var h: Haupt
+var cd := {}                 # Zauber -> Restsekunden
+var wirkt := ""              # laufender Zauber
+var dreh := 0.0             # Körperdrehung beim Rundumschlag
+var huelle: MeshInstance3D   # Flammen an fremden Klingen
 
 func _init(haupt: Haupt) -> void:
 	h = haupt; fig = Figur.neu("alt/held"); add_child(fig); kam = Camera3D.new(); kam.fov = 64; kam.near = 0.1; kam.far = 2400; h.add_child(kam)
@@ -53,20 +57,22 @@ func ruest() -> void:
 	if waffe: waffe.get_meta("halter").queue_free(); waffe = null
 	var w: Dictionary = S.waffe(); klinge.visible = w.m == ""
 	flm.scale = Vector3.ONE if w.m == "" else Vector3(1, 1, 0.8)
-	if w.m != "": waffe = fig.gib(w.m, "b7", Vector3(PI / 2, 0, 0), Vector3(0, -0.075, 0.03), 1.2)
-	var f: Array = {"glut": [Color(1, 0.8, 0.4), Color(1.0, 0.25, 0.03)], "dornen": [Color(0.8, 1, 0.6), Color(0.15, 0.6, 0.1)], "geist": [Color(0.8, 1, 1), Color(0.1, 0.5, 0.8)], "koenig": [Color(1, 0.95, 0.7), Color(0.9, 0.6, 0.1)]}.get(S.waffending().get("id", ""), [Color(0.72, 0.28, 1), Color(0.30, 0.04, 0.70)]); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
+	var bo: bool = w.art == "bogen"; if w.m != "": waffe = fig.gib(w.m, "b7", Vector3(PI / 2, 0, 0) if not bo else Vector3(0, PI, 0), Vector3(0, -0.075, 0.03 if w.art != "stab" else 0.18), 1.2 if w.art != "stab" else 0.85)
+	flm.visible = not bo; var fi: Dictionary = S.d.figur; umhang.set_shader_parameter("ton", UMHANG[clampi(int(fi.get("umhang", 0)), 0, UMHANG.size() - 1)]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
+	var f: Array = Zauber.farben(); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
 
 func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO
 
 func schaden(n: float, von: Vector3, art := "") -> void:
 	if schutz > 0.0 or S.d.hp <= 0.0 or h.zustand != "spiel": return
 	if st == "rolle" and t < 0.42: h.ui.zahl(position + Vector3(0, 1.9, 0), "Ausgewichen", Color(0.75, 0.9, 1)); return
+	h.held_getroffen.emit(n, von)
 	n *= (1.0 - S.abwehr()) * (0.9 if S.hat("marke") else 1.0); S.d.hp = maxf(0.0, S.d.hp - n); wackel = maxf(wackel, 0.25 + n * 0.012); h.ui.zahl(position + Vector3(0, 1.8, 0), str(roundi(n)), Color(1, 0.35, 0.3)); h.ui.rot = 1.0; Ton.spiel("hurt"); schutz = 0.35
 	if art == "fluch": fluch = 8.0 * (0.5 if S.hat("ring") else 1.0)
 	if art == "brand": brand = 3.0
 	h.fx("blut", position + Vector3(0, 1.2, 0))
 	if S.d.hp <= 0.0: st = "tod"; t = 0.0; leiche = Tod.neu(h, self, fig, {"art": "held", "yaw": yaw, "von": von, "wucht": clampf(n / 60.0, 0.0, 1.0)}); h.held_tot()
-	elif n > 5.0 and st != "schlag": st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
+	elif n > S.max_hp() * 0.04 and st not in ["schlag", "zauber"] and randf() > 0.2 * S.rang("standfest"): st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
 
 func schritt(dt: float, e: Dictionary) -> void:
 	if leiche and st == "tod": leiche.schritt(dt); _kamera(dt, e); return
@@ -74,8 +80,9 @@ func schritt(dt: float, e: Dictionary) -> void:
 	t += dt; letzter += dt; schutz = maxf(0.0, schutz - dt); rampe = maxf(0.0, rampe - dt * 2.0); var d := S.d
 	if fluch > 0.0: fluch -= dt; d.hp = maxf(1.0, d.hp - dt * 1.6)
 	if brand > 0.0: brand -= dt; d.hp = maxf(1.0, d.hp - dt * 4.0)
-	if st != "tod": d.mp = minf(S.max_mp(), d.mp + dt * (3.2 if fluch <= 0.0 else 0.8))
-	if st != "tod" and h.ruhig: d.hp = minf(S.max_hp(), d.hp + dt * 1.1)
+	if st != "tod": d.mp = minf(S.max_mp(), d.mp + dt * (3.2 if fluch <= 0.0 else 0.8) * (1.0 + 0.2 * S.rang("quelle")) * (1.0 + 0.012 * int(S.att.geist)))
+	for k in cd: cd[k] = maxf(0.0, cd[k] - dt)
+	if st != "tod" and h.ruhig: d.hp = minf(S.max_hp(), d.hp + dt * S.max_hp() * 0.011)
 	var v: Vector2 = e.lauf; var l := minf(1.0, v.length()); var w := kyaw + PI
 	var b := Vector3(sin(w), 0, cos(w)) * v.y + Vector3(-cos(w), 0, sin(w)) * v.x
 	var frei := st == "frei"; var tief := W.wasser(position.x, position.z) - position.y; schwimmt = tief > 0.9
@@ -85,14 +92,19 @@ func schritt(dt: float, e: Dictionary) -> void:
 			st = "rolle"; t = 0.0; Ton.spiel("roll"); fig.in_zeit("rolle", 0.6)
 			if l > 0.15: yaw = atan2(b.x, b.z)
 		elif e.schlag and (frei or (st == "schlag" and t / dauer > 0.6)):
-			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < 0.55 or st == "schlag" else 0; st = "schlag"; t = 0.0; dauer = (0.68 if kombo == 2 else 0.5) / float(wf.t); getroffen = false; gewirkt = false; fig.in_zeit(["hieb", "hieb2", "hieb3"][kombo], dauer); var z = h.naechster(position, 5.0, yaw if l < 0.15 else atan2(b.x, b.z), -0.2)
+			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < (0.8 if wf.art in ["bogen", "stab"] else 0.6) or st == "schlag" else 0; st = "schlag"; t = 0.0; dauer = ((0.95 if wf.art != "bogen" else 0.7) if kombo == 2 else 0.5 if wf.art != "bogen" else 0.58) / (float(wf.t) * (1.0 + 0.004 * int(S.att.geschick))); getroffen = false; gewirkt = false; var weit: bool = wf.art in ["bogen", "stab"]; fig.in_zeit("magie" if weit and kombo < 2 or wf.art == "bogen" else "hieb" if wf.art == "stich" and kombo < 2 else ["hieb", "hieb2", "hieb3"][kombo], dauer); var z = h.naechster(position, 28.0 if weit else 5.0, (kyaw + PI if weit else yaw) if l < 0.15 or weit else atan2(b.x, b.z), 0.55 if weit else -0.2)
 			if z: yaw = atan2(z.position.x - position.x, z.position.z - position.z)
+			elif weit: yaw = kyaw + PI
 			elif l > 0.15: yaw = atan2(b.x, b.z)
-		elif e.magie and frei:
-			var ko := 18.0 * (0.67 if S.hat("glas") else 1.0)
-			if d.mp >= ko:
-				d.mp -= ko; st = "magie"; t = 0.0; gewirkt = false; fig.in_zeit("magie", 0.75); Ton.spiel("cast"); var z = h.naechster(position, 24.0, kyaw + PI, 0.3); yaw = atan2(z.position.x - position.x, z.position.z - position.z) if z else kyaw + PI
-			else: S.sag("Zu wenig Schattenkraft")
+		elif _zauberwahl(e) != "" and frei:
+			var k := _zauberwahl(e)
+			if h.zauber.wirke(k):
+				wirkt = k; st = "magie"; t = 0.0; gewirkt = false; Ton.spiel("cast")
+				if k == "wirbel": fig.in_zeit("hieb3", 0.8)
+				elif k == "erdschlag": fig.in_zeit("slam", 0.8)
+				else: fig.in_zeit("magie", 0.75)
+				if k == "schritt": _sprung(b if l > 0.15 else Vector3(sin(yaw), 0, cos(yaw)))
+				var z = h.naechster(position, 24.0, kyaw + PI, 0.3); yaw = atan2(z.position.x - position.x, z.position.z - position.z) if z else kyaw + PI
 		elif e.trank and frei: trink()
 	var g := 0.0; var laufart := "steh"
 	match st:
@@ -106,13 +118,16 @@ func schritt(dt: float, e: Dictionary) -> void:
 			g = lerpf(9.4, 3.6, t / 0.6)
 			if t > 0.6: st = "frei"; tempo = 3.0
 		"schlag":
-			var q := t / dauer; g = 4.4 if q > 0.15 and q < 0.45 else 0.2; if h.naechster(position, 1.3, yaw, 0.0): g *= 0.1
-			if q > 0.26 and not gewirkt: gewirkt = true; Ton.spiel("swing", 0.8); rampe = 1.0
-			if q > 0.36 and not getroffen: getroffen = true; h.hieb(self)
-			if q >= 1.0: st = "frei"; letzter = 0.0; tempo = 0.0
+			var q := t / dauer; var ar: String = S.waffe().art; g = 4.4 if q > 0.15 and q < 0.45 and ar in ["hieb", "stich"] else 0.2
+			if kombo == 2 and ar != "bogen": dreh = TAU * smoothstep(0.16, 0.72, q); g = 1.6 if q < 0.7 else 0.0
+			if h.naechster(position, 1.3, yaw, 0.0): g *= 0.1
+			if q > 0.26 and not gewirkt: gewirkt = true; Ton.spiel("swing" if ar != "bogen" else "bogen", 0.8); rampe = [0.7, 1.3, 2.2][kombo]
+			if q > 0.36 and not getroffen: getroffen = true; _angriff(ar)
+			if q >= 1.0: st = "frei"; letzter = 0.0; tempo = 0.0; dreh = 0.0
 		"magie":
-			if t > 0.32 and not gewirkt: gewirkt = true; h.geschoss(position + Vector3(sin(yaw) * 0.7, 1.35, cos(yaw) * 0.7), yaw, h.naechster(position, 24.0, yaw, 0.5), S.schaden() * 1.35, true)
-			if t > 0.75: st = "frei"
+			if t > 0.32 and not gewirkt: gewirkt = true; h.zauber.loese(wirkt)
+			if wirkt == "wirbel": dreh = TAU * 3.0 * smoothstep(0.05, 0.8, t)
+			if t > (0.8 if wirkt in ["wirbel", "erdschlag"] else 0.35 if wirkt == "schritt" else 0.75): st = "frei"; dreh = 0.0
 		"treffer": if t > 0.4: st = "frei"
 		"trink":
 			if t > 0.9: st = "frei"
@@ -122,13 +137,51 @@ func schritt(dt: float, e: Dictionary) -> void:
 	if st != "tod" and h.zustand == "spiel": _ausweichen(dt)
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, 0.38); stoss = stoss.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15)
-	var echt := (position - alt).length() / maxf(dt, 0.001); fig.rotation.y = yaw
+	var echt := (position - alt).length() / maxf(dt, 0.001); if st not in ["schlag", "magie"]: dreh = 0.0
+	fig.rotation.y = yaw + dreh
 	schritt_t += minf(echt, 9.0) * dt
 	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.schritt("wasser" if tief > 0.02 else "stein" if h.kerker or W.mask(position.x, position.z, 1) > 0.4 else "erde" if W.mask(position.x, position.z, 0) > 0.4 else "gras", laufart == "renn"); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
-	fig.schritt(dt, 0.0)
+	fig.schritt(dt, 0.0); _arme(dt)
 	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
 	flamme.set_shader_parameter("kraft", (0.55 if S.waffe().m == "" else 0.25) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
+
+const UMHANG := [Color(1, 1, 1), Color(0.55, 0.62, 1.15), Color(1.25, 0.50, 0.45), Color(0.62, 1.05, 0.60), Color(1.15, 0.95, 0.50), Color(0.85, 0.55, 1.10), Color(0.45, 0.45, 0.48), Color(1.35, 1.32, 1.28)]
+func _zauberwahl(e: Dictionary) -> String:
+	var n := int(e.get("zauber", -1)); if n < 0 and e.magie: n = 0
+	return S.d.zauber[n] if n >= 0 else ""
+# Schattenschritt: ein Satz, solange unverwundbar
+func _sprung(r: Vector3) -> void:
+	r.y = 0; r = r.normalized(); yaw = atan2(r.x, r.z); schutz = maxf(schutz, 0.55); h.fx("schatten", position + Vector3(0, 1, 0)); stoss = Vector3.ZERO
+	for i in 14 + 3 * S.rang("schritt"): position = W.geh(position, r * 0.5, 0.38)
+	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15); h.fx("schatten", position + Vector3(0, 1, 0))
+func _angriff(ar: String) -> void:
+	var v := Vector3(sin(yaw), 0, cos(yaw)); var o := position + v * 0.6 + Vector3(0, 1.42, 0)
+	if ar == "bogen":
+		var z = h.naechster(position, 28.0, yaw, 0.7); if kombo < 2: h.geschoss(o, yaw, z, S.schaden() * randf_range(0.92, 1.1), true, "pfeil"); return
+		for i in 5: h.geschoss(o, yaw + (i - 2) * 0.13, z if i == 2 else null, S.schaden() * (0.95 + 0.1 * S.rang("feuersturm")) * (1.0 if i == 2 else 0.7), true, "feuerpfeil")
+		wackel = maxf(wackel, 0.25); return
+	if kombo == 2: h.zauber.sturm(S.schaden()); h.hieb(self); return
+	if ar == "stab": h.geschoss(o, yaw, h.naechster(position, 24.0, yaw, 0.6), S.zauberkraft() * 0.75, true); return
+	h.hieb(self)
+
+# Speerstoß und Bogenspannen: beide Arme gezielt führen (Zweigelenk im Raum der Figur)
+var _aw := 0.0
+var _bone := {}
+func _arme(dt: float) -> void:
+	var ar: String = S.waffe().art; var q := t / maxf(0.05, dauer); var an := st == "schlag" and (ar == "bogen" or ar == "stich" and kombo < 2); _aw = move_toward(_aw, 1.0 if an else 0.0, dt * 9.0)
+	if _aw <= 0.01: return
+	if ar == "bogen":
+		var zieh := smoothstep(0.02, 0.34, q) * (1.0 - smoothstep(0.36, 0.42, q)); _arm(["b5", "b6", "b7"], Vector3(0.10, 1.42, 0.60), Vector3(1, -0.4, 0), Basis(), _aw); _arm(["b8", "b9", "b10"], Vector3(-0.02, 1.42, 0.45 - 0.42 * zieh), Vector3(-1, 0.1, -0.2), Basis(), _aw)
+	else:
+		var s := smoothstep(0.0, 0.24, q) * (1.0 - smoothstep(0.26, 0.40, q)); var vor := smoothstep(0.26, 0.40, q) * (1.0 - smoothstep(0.62, 1.0, q)); var z := 0.18 - 0.36 * s + 0.44 * vor; var y := 1.22 + 0.06 * kombo; var b := Basis(Vector3.RIGHT, 0.04 + 0.10 * s); _arm(["b5", "b6", "b7"], Vector3(0.17, y, z), Vector3(1, -0.7, -0.5), b, _aw); _arm(["b8", "b9", "b10"], Vector3(0.10, y + 0.02, z + 0.34), Vector3(-1, -0.6, 0), b, _aw)
+func _arm(k: Array, ziel: Vector3, knick: Vector3, hand: Basis, g: float) -> void:
+	if _bone.is_empty(): for n in ["b2", "b5", "b6", "b7", "b8", "b9", "b10"]: _bone[n] = fig.sk.find_bone(n)
+	var sk := fig.sk; var a: int = _bone[k[0]]; var b: int = _bone[k[1]]; var c: int = _bone[k[2]]; var eltern := sk.get_bone_global_pose(_bone.b2).orthonormalized(); var s := eltern * sk.get_bone_rest(a).origin; var l1 := 0.30; var l2 := 0.27
+	var d := ziel - s; var l := clampf(d.length(), 0.08, l1 + l2 - 0.005); d = d.normalized(); var seite_ := (knick - d * knick.dot(d)).normalized(); var x := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l); var el := s + d * x + seite_ * sqrt(maxf(0.0, l1 * l1 - x * x)); var ha := s + d * l
+	var alt := [sk.get_bone_pose_rotation(a), sk.get_bone_pose_rotation(b), sk.get_bone_pose_rotation(c)]
+	var u1 := Basis(Quaternion(Vector3.DOWN, (el - s).normalized())); var u2 := Basis(Quaternion(Vector3.DOWN, (ha - el).normalized())); var r1 := eltern.basis.inverse() * u1; var r2 := u1.inverse() * u2; var r3 := u2.inverse() * hand
+	sk.set_bone_pose_rotation(a, alt[0].slerp(r1.get_rotation_quaternion(), g)); sk.set_bone_pose_rotation(b, alt[1].slerp(r2.get_rotation_quaternion(), g)); sk.set_bone_pose_rotation(c, alt[2].slerp(r3.get_rotation_quaternion(), g))
 
 var seite := 1.0
 var leiche: Tod = null

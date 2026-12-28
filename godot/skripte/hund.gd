@@ -12,7 +12,7 @@ func schritt(dt: float) -> void:
 		ziel = f.position
 		if position.distance_to(ziel) < 1.5 + f.rad:
 			ziel = position; yaw = atan2(f.position.x - position.x, f.position.z - position.z)
-			if cd < 0: cd = 1.4; fig.in_zeit("angriff" if fig.hat("angriff") else "steh", 0.6); f.treffer(5.0 + int(S.d.stufe) * 1.5, position, true); Ton.bei("bark", position, 0.7)
+			if cd < 0: cd = 1.4; fig.in_zeit("angriff" if fig.hat("angriff") else "steh", 0.6); f.treffer(S.schaden() * 0.35, position, true); Ton.bei("bark", position, 0.7)
 	var r := ziel - position; r.y = 0; var l := r.length()
 	if l > 32.0: position = h._platz(p); return
 	if l > 0.7 or (l > 0.3 and fig.akt == "lauf"): v = minf(7.6, l * 2.4); yaw = lerp_angle(yaw, atan2(r.x, r.z), minf(1, dt * 9)); position = W.geh(position, r / l * v * dt, 0.25)

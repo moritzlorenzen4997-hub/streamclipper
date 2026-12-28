@@ -39,6 +39,7 @@ var auto_qual := true
 var wetter: Wetter
 var stimmung: Stimmung
 var zeit := 0.0
+var zauber: Zauber
 
 func _ready() -> void:
 	randomize(); get_tree().set_auto_accept_quit(true); get_tree().quit_on_go_back = false
@@ -47,7 +48,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -84,14 +85,14 @@ func _rundgang() -> void:
 		var fn := 0; for d in Fundorte.orte():
 			if d.id.begins_with("ww") and d.id != "ww0": continue
 			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
-		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
+		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
 		for z in ["E", "B", "D", "S"]: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
 			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
 			bal.value += 7.0
 		unsch.visible = false; for f in l: f.queue_free()
-		wetter.raeumen(); for c in stimmung.luft.values(): c.emitting = false
+		wetter.raeumen(); zauber.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
 	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
@@ -150,7 +151,8 @@ func _platz(p: Vector3, r := 0.6) -> Vector3:
 	for i in 60: var a := i * 2.4; var d := sqrt(float(i)) * 1.1; var q := Vector3(p.x + cos(a) * d, 0, p.z + sin(a) * d); if W.frei(q.x, q.z, r) and W.steil(q.x, q.z) > 0.8: q.y = W.H(q.x, q.z); return q
 	return Vector3(p.x, W.H(p.x, p.z), p.z)
 func setze(k: String, p: Vector3, im_kerker := false) -> Wesen:
-	var w := Wesen.new(self, k, p); add_child(w); wesen.append(w); w.set_meta("k", im_kerker); return w
+	var w := Wesen.new(self, k, p); if randf() < 0.05 and w.a.has("xp") and w.stufe > 2: w.setz_stufe(w.stufe + 2, true)
+	add_child(w); wesen.append(w); w.set_meta("k", im_kerker); return w
 func ding(d: Dictionary) -> Dictionary: dinge.append(d); return d
 func naechster(p: Vector3, r: float, yaw: float, dot: float):
 	var b = null; var bd := 1e9; var v := Vector3(sin(yaw), 0, cos(yaw))
@@ -159,24 +161,40 @@ func naechster(p: Vector3, r: float, yaw: float, dot: float):
 		var q: Vector3 = w.position - p; q.y = 0; var d: float = q.length() - w.rad
 		if d < r and (d < 0.6 or q.normalized().dot(v) > dot): var s: float = d * (1.4 - q.normalized().dot(v)) + (4.0 if w.st in ["ruhe", "geh"] else 0.0); if s < bd: bd = s; b = w
 	return b
+signal held_getroffen(n: float, von: Vector3)
+# Ein Treffer des Helden: Kritisches, Wirkungen der Klinge, Fähigkeiten
+func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
+	var kr := randf() < S.krit(); if kr: n *= 1.8
+	if S.rang("hinrichten") > 0 and q.hp < q.mhp * 0.25: n *= 1.0 + 0.15 * S.rang("hinrichten")
+	q.krit_ = kr; q.treffer(n, von, true, wucht); q.krit_ = false; if kr: held.wackel = maxf(held.wackel, 0.4)
+	if not klinge: return
+	match S.effekt():
+		"brand", "drache": q.zauber("brand")
+		"frost": q.zauber("frost")
+		"saug": S.d.hp = minf(S.max_hp(), S.d.hp + minf(n * 0.10, S.max_hp() * 0.05))
+		"mana": S.d.mp = minf(S.max_mp(), S.d.mp + 5.0)
+		"blitz":
+			for w in wesen: if w != q and w.lebt() and not w.a.has("tier") and w.position.distance_to(q.position) < 6.0: zauber._bogen(0, q.position + Vector3(0, q.hoch * 0.6, 0), w.position + Vector3(0, w.hoch * 0.6, 0)); w.treffer(n * 0.4, q.position); break
 func hieb(hd: Held) -> void:
-	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n := S.schaden() * (1.55 if hd.kombo == 2 else 1.0) * randf_range(0.9, 1.12); var traf := false; var feind := false
+	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (1.3 if hd.kombo == 2 else 1.0) * randf_range(0.9, 1.12); var traf := false; var feind := false; var eng := 0.82 if w.art == "stich" else 0.25
 	for q in wesen.duplicate():
 		if not q.lebt(): continue
 		var d: Vector3 = q.position - hd.position; d.y = 0
 		if q.st == "jagd" and d.length() < 8: feind = true
-		if d.length() < float(w.r) + q.rad and (d.normalized().dot(v) > 0.25 or d.length() < 0.9 + q.rad):
-			traf = true; q.treffer(n, hd.position)
-			if w.has("brand"): q.brennt = 2.5
-			if w.has("saug"): S.d.hp = minf(S.max_hp(), S.d.hp + n * w.saug)
-			if w.has("mana"): S.d.mp = minf(S.max_mp(), S.d.mp + w.mana)
+		if d.length() < float(w.r) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.0, true)
 	if not feind:
 		for q in leute.values():
 			var d: Vector3 = q.position - hd.position; d.y = 0
-			if (q.lebt() or q.geist) and d.length() < float(w.r) + 0.3 and d.normalized().dot(v) > 0.45: q.treffer(n, hd.position); traf = true
+			if (q.lebt() or q.geist) and d.length() < float(w.r) + 0.3 and d.normalized().dot(v) > maxf(eng, 0.45): q.treffer(n, hd.position); traf = true
 	if kerker: kerker.hieb(hd.position)
 	if traf: hd.wackel = maxf(hd.wackel, 0.28 if hd.kombo < 2 else 0.45); S.d.mp = minf(S.max_mp(), S.d.mp + 2.0)
 func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "schatten", zp = null) -> void:
+	if art in ["pfeil", "feuerpfeil"]:
+		var pf := MeshInstance3D.new(); pf.mesh = zauber.pfeilmesh; pf.scale = Vector3.ONE * 1.25; var kn := Node3D.new(); kn.add_child(pf); pf.rotation.x = -PI / 2; add_child(kn); kn.position = p; var vv := Vector3(sin(yaw), 0, cos(yaw)) * 34.0
+		if art == "feuerpfeil": kn.add_child(u.leuchtpunkt(Zauber.farben()[1], 1.1))
+		if ziel: var r: Vector3 = ziel.position + Vector3(0, ziel.hoch * 0.6, 0) - p; vv = r.normalized() * 34.0 if absf(angle_difference(atan2(r.x, r.z), yaw)) < 0.5 else vv
+		else: vv.y = clampf(held.kpitch + 0.1, -0.5, 0.5) * 20.0
+		kn.look_at(p - vv); geschosse.append({"n": kn, "v": vv, "t": 0.0, "z": null, "d": n, "h": true, "art": art}); return
 	var c: Color = {"schatten": Color(0.7, 0.25, 1), "feuer": Color(1, 0.45, 0.1), "gift": Color(0.45, 0.9, 0.2)}[art]; var l: Node3D = u.leuchtpunkt(c, 1.5); add_child(l); l.position = p; var k: Node3D = u.leuchtpunkt(Color(1, 1, 1, 0.9), 0.5); l.add_child(k); var v := Vector3(sin(yaw), 0, cos(yaw)) * (21.0 if vom_held else 11.5)
 	if zp != null: v.y = (zp.y + 1.2 - p.y) / maxf(0.3, p.distance_to(zp) / 11.5)
 	geschosse.append({"n": l, "v": v, "t": 0.0, "z": ziel, "d": n, "h": vom_held, "art": art})
@@ -338,18 +356,30 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z := "EBDS"[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
 	if not vom_held: return
-	S.erfahrung(int(w.a.get("xp", 2))); S.erlegt(w.art)
-	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]): S.nimm(k, 1 if not w.boss() else 3)
+	_beute(w); S.erlegt(w.art)
 	if w.a.has("tier"):
 		if w.a.has("zahm"): S.verbrechen(z, 12, "Viehdiebstahl"); if w.art == "huhn": _huehner()
 		return
-	S.gold(roundi(randi_range(3, 9) * (12 if w.boss() else 1) * (1.5 if S.hat("klee") else 1.0)))
+	S.gold(roundi(randi_range(3, 9) * (1.0 + 0.09 * w.stufe) * (2.5 if w.elite else 1.0) * (1.0 + 0.01 * int(S.att.glueck)) * (12 if w.boss() else 1) * (1.5 if S.hat("klee") else 1.0)))
 	if w.art in ["gauner", "brand"]: S.haupt_plus("E")
 	if w.art == "skelett": S.neben_plus("wache"); fx("seele", w.position + Vector3(0, 1, 0))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
 	for q in S.ZID: if S.g.auftrag[q].boss[0] == w.art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein"}[q], "gross"); sichern()
 	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); sichern()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
+# Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
+func _beute(w: Wesen) -> void:
+	var u_ := w.stufe - int(S.d.stufe); var x: float = int(w.a.get("xp", 2)) * (1.0 + 0.10 * (w.stufe - 1)) * (2.4 if w.elite else 1.0) * (0.12 if u_ <= -8 else 0.45 if u_ <= -5 else 1.0 + 0.06 * clampi(u_, 0, 5)); S.erfahrung(maxi(1, roundi(x)), true)
+	if S.rang("blutdurst") > 0 and not w.a.has("tier"): S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * 0.03 * S.rang("blutdurst"))
+	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]) * (1.0 + 0.01 * int(S.att.glueck)): S.nimm(k, 1 if not w.boss() else 3)
+	if w.a.has("tier") or not w.a.has("xp"): return
+	var gl := int(S.att.glueck); if randf() < 0.10: S.nimm(_erz(w.stufe), 1)
+	if w.boss(): S.gib_item(Rpg.zufall(w.stufe, gl, 2)); if randf() < 0.5: S.gib_item(Rpg.zufall(w.stufe, gl, 1))
+	elif randf() < (0.6 if w.elite else 0.07 + 0.002 * gl): S.gib_item(Rpg.zufall(w.stufe, gl, 1 if w.elite else 0))
+	if w.boss() and w.stufe >= 16: S.nimm("rune", 1)
+	if w.boss() and randf() < 0.03 + 0.006 * w.stufe: S.nimm("drache", 1)
+func _erz(st: int) -> String:
+	var x := st + randi_range(-5, 3); return "stern" if x > 32 else "schwarz" if x > 21 else "silber" if x > 11 else "eisen"
 func beschwoer(w: Wesen) -> void:
 	if wesen.filter(func(q): return q.lebt() and q.art == "skelett").size() > 4: return
 	for i in 2: var s := setze("skelett", _platz(w.position + Vector3(randf_range(-5, 5), 0, randf_range(-5, 5))), w.get_meta("k", false)); s.st = "jagd"; s.zorn = 20; fx("seele", s.position)
@@ -514,13 +544,13 @@ func handle(d: Dictionary) -> void:
 		"puppe": s.puppe = 1; _weg(d); Ton.spiel("quest"); S.sag("Eine Puppe mit rotem Kleid. Auf dem Fuß steht »Mina«.", "auftrag")
 		"funke": _weg(d); Ton.spiel("bark"); S.neben_plus("funke"); fx("staub", d.p); S.sag("Funke bellt und rennt nach Hause.")
 		"strauss": _weg(d); S.neben_plus("strauss"); S.sag("Im Gras daneben liegt ein alter Mantel.")
-		"pflanze": weg[d.id] = int(s.tag) + 1; _weg(d); S.nimm("blume", randi_range(1, 2)); Ton.spiel("dig", 0.5)
+		"pflanze": weg[d.id] = int(s.tag) + 1; _weg(d); S.nimm("blume", randi_range(1, 2) + S.rang("sammler")); Ton.spiel("dig", 0.5)
 		"holz":
 			weg[d.id] = int(s.tag) + 1; _weg(d); S.nimm("holz", randi_range(1, 3))
 			if randf() < 0.3: S.nimm("kohle")
 			Ton.spiel("hit", 0.6)
 		"erz":
-			weg[d.id] = int(s.tag) + 1; _weg(d); S.nimm("eisen", randi_range(1, 2))
+			weg[d.id] = int(s.tag) + 1; _weg(d); S.nimm(_erz(W.stufe(d.p.x, d.p.z)), randi_range(1, 2) + S.rang("sammler"))
 			if randf() < 0.25: S.nimm("kohle")
 			if randf() < 0.05: S.nimm("silber")
 			Ton.spiel("amboss", 0.7)
@@ -538,7 +568,8 @@ func handle(d: Dictionary) -> void:
 		"haendler": ui.laden("Fahrender Händler", "h2")
 	aktion = null
 func _oeffne_truhe(d: Dictionary) -> void:
-	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.gold(randi_range(15, 45) * (4 if d.has("gross") or d.has("gold") else 1)); S.erfahrung(12)
+	var ts := int(kerker.th.st) if kerker and "th" in kerker else W.stufe(d.p.x, d.p.z); if d.has("gold") or randf() < 0.3: S.gib_item(Rpg.zufall(ts, S.att.glueck, 1 if d.has("gold") else 0))
+	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.gold(roundi(randi_range(15, 45) * (1.0 + 0.06 * ts)) * (4 if d.has("gross") or d.has("gold") else 1)); S.erfahrung(12)
 	if d.get("key", 0) == 1 and kerker: kerker.schluessel = true; S.sag("Ein schwerer Schlüssel!", "gross"); Ton.spiel("quest")
 	if d.get("geheim", 0) == 1: S.nimm("silber", 2); S.nimm("essenz", 2)
 	if d.has("gross"): kerker.lohn()
@@ -670,6 +701,7 @@ func _kata(dt: float) -> void:
 		4: if W.wasser(p.x, p.z) - W.HL(p.x, p.z) > 1.3 and randf() < dt: held.schaden(9, p)
 func _wirkung(q: Vector3, r: float, n: float, art: String) -> void:
 	if n <= 0.0: return
+	n *= S.max_hp() / 130.0
 	var v := Vector3(held.position.x - q.x, 0, held.position.z - q.z)
 	if v.length() < r: held.schaden(n, q, art); held.stoss = (v.normalized() if v.length() > 0.2 else -Vector3(sin(held.yaw), 0, cos(held.yaw))) * 7.0
 	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false, 1.0)
@@ -727,7 +759,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
+	_flieg(dt); zauber.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
 	if _takt > 0.33:
 		_takt = 0.0; ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion(); _auftrag()
 		if kerker == null: _bewohner(); _streue(); _ev_takt(); _orte(); Fundorte.takt(self)
@@ -736,16 +768,29 @@ func _process(dt: float) -> void:
 	for l in _stueck.values(): for x in l: if x is Figur: x.schritt(dt, x.position.distance_to(held.position))
 	if _sich > 45.0 and ruhig and zustand == "spiel": _sich = 0.0; sichern()
 	_klang(dt); _kamwisch(dt); _leistung(dt)
+func _trifft(g: Dictionary, p: Vector3) -> bool:
+	if p.y < W.H(p.x, p.z) + 0.05 or (kerker != null and kerker.wand(p)): return true
+	if kerker == null and g.art != "gift" and g.t > 0.08 and W.strahl(p - g.v.normalized() * 0.18, g.v.normalized(), 0.36) < 0.3: return true
+	if g.h:
+		for w in wesen:
+			if absf(w.position.x - p.x) > 3.0 or absf(w.position.z - p.z) > 3.0 or not w.lebt(): continue
+			if Vector2(w.position.x - p.x, w.position.z - p.z).length() < w.rad + (0.45 if g.v.length_squared() > 900.0 else 0.6) and absf(p.y - w.position.y - w.hoch * 0.5) < w.hoch * 0.7 + 0.2:
+				if g.art == "feuerpfeil": w.zauber("feuer")
+				schlag(w, g.d, p, 0.0, g.art == "pfeil" or g.art == "feuerpfeil"); return true
+		for b in leute.values(): if b.lebt() and b.position.distance_to(p - Vector3(0, 1, 0)) < 0.9: b.treffer(g.d, p); return true
+	elif Vector2(held.position.x - p.x, held.position.z - p.z).length() < 0.7 and absf(p.y - held.position.y - 1.0) < 1.3: held.schaden(g.d, p, "brand" if g.art == "feuer" and randf() < 0.4 else ""); return true
+	return false
 func _flieg(dt: float) -> void:
 	for g in geschosse.duplicate():
 		g.t += dt; var n: Node3D = g.n
-		if g.z != null and is_instance_valid(g.z) and g.z.lebt(): var r: Vector3 = g.z.position + Vector3(0, g.z.hoch * 0.55, 0) - n.position; g.v = g.v.lerp(r.normalized() * 21.0, minf(1, dt * 7))
-		n.position += g.v * dt; var aus: bool = g.t > 2.6 or n.position.y < W.H(n.position.x, n.position.z) + 0.05 or (kerker != null and kerker.wand(n.position))
-		if g.h:
-			for w in wesen: if w.lebt() and Vector2(w.position.x - n.position.x, w.position.z - n.position.z).length() < w.rad + 0.6 and absf(n.position.y - w.position.y - w.hoch * 0.5) < w.hoch: w.treffer(g.d, n.position); aus = true; break
-			if not aus: for b in leute.values(): if b.lebt() and b.position.distance_to(n.position - Vector3(0, 1, 0)) < 0.9: b.treffer(g.d, n.position); aus = true; break
-		elif Vector2(held.position.x - n.position.x, held.position.z - n.position.z).length() < 0.7 and absf(n.position.y - held.position.y - 1.0) < 1.3: held.schaden(g.d, n.position, "brand" if g.art == "feuer" and randf() < 0.4 else ""); aus = true
-		if aus: fx({"schatten": "schatten", "feuer": "feuer", "gift": "saft"}[g.art], n.position); n.queue_free(); geschosse.erase(g)
+		if g.z != null and is_instance_valid(g.z) and g.z.lebt(): var r: Vector3 = g.z.position + Vector3(0, g.z.hoch * 0.55, 0) - n.position; g.v = g.v.lerp(r.normalized() * (21.0 if g.h else 11.5), minf(1, dt * 7))
+		if g.art == "pfeil" or g.art == "feuerpfeil": g.v.y -= 6.0 * dt; n.look_at(n.position - g.v)
+		# schnelle Geschosse in Teilschritten von höchstens 35 cm prüfen, damit sie nichts Dünnes durchdringen
+		var aus: bool = g.t > 2.6; var weg: Vector3 = g.v * dt; var teile := maxi(1, ceili(weg.length() / 0.35))
+		for i in teile:
+			if aus: break
+			n.position += weg / teile; aus = _trifft(g, n.position)
+		if aus: fx({"schatten": "schatten", "feuer": "feuer", "gift": "saft", "pfeil": "funken", "feuerpfeil": "schatten"}[g.art], n.position); n.queue_free(); geschosse.erase(g)
 	for r in ringe.duplicate():
 		r.t += dt; r.m.set_shader_parameter("anteil", r.t / r.d)
 		if r.t >= r.d: r.n.queue_free(); ringe.erase(r); if r.e.is_valid(): r.e.call()
