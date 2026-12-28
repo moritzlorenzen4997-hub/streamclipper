@@ -63,9 +63,9 @@ func ruf(n: int) -> void: d.ruf = clampi(int(d.ruf) + n, -100, 100); geaendert.e
 func rufname() -> String:
 	var r := int(d.ruf); return "Legende" if r > 70 else "Held" if r > 35 else "Beliebt" if r > 12 else "Schrecken der Täler" if r < -70 else "Mörder" if r < -35 else "Gefürchtet" if r < -12 else "Unbekannter"
 func sterne(z: String) -> int:
-	var k := int(d.kopfgeld[z]); return 0 if k <= 0 else 1 if k < 60 else 2 if k < 160 else 3 if k < 350 else 4 if k < 700 else 5
+	var k := int(d.kopfgeld[Leute.tal(z)]); return 0 if k <= 0 else 1 if k < 60 else 2 if k < 160 else 3 if k < 350 else 4 if k < 700 else 5
 func verbrechen(z: String, n: int, was: String) -> void:
-	var alt := sterne(z); d.kopfgeld[z] = int(d.kopfgeld[z]) + n; ruf(-int(ceil(n / 14.0)))
+	z = Leute.tal(z); var alt := sterne(z); d.kopfgeld[z] = int(d.kopfgeld[z]) + n; ruf(-int(ceil(n / 14.0)))
 	if sterne(z) > alt: sag("%s: Kopfgeld %d Gold" % [was, d.kopfgeld[z]], "boese")
 	geaendert.emit()
 func preis(k: String, kauf: bool) -> int:
@@ -98,7 +98,7 @@ func neben_plus(k: String) -> void:
 # Aushänge: kleine wechselnde Aufträge
 func aushang_neu(z: String) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = hash(z) + int(d.tag) * 77; var o := []
-	var jagd: Array = {"E": [["wolf", "Wölfe", 4], ["gauner", "Gauner", 3], ["eber", "Wildschweine", 3], ["baer", "Bären", 1]], "B": [["ranke", "Rankenmonster", 3], ["wolf", "Wölfe", 3], ["eber", "Wildschweine", 4]], "D": [["skelett", "Skelette", 5], ["wolf", "Wölfe", 4]], "S": [["golem", "Glutgolems", 2], ["brand", "Brandwerfer", 3], ["skelett", "Skelette", 4]]}[z]
+	var jagd: Array = {"E": [["wolf", "Wölfe", 4], ["gauner", "Gauner", 3], ["eber", "Wildschweine", 3], ["baer", "Bären", 1]], "B": [["ranke", "Rankenmonster", 3], ["wolf", "Wölfe", 3], ["eber", "Wildschweine", 4]], "D": [["skelett", "Skelette", 5], ["wolf", "Wölfe", 4]], "S": [["golem", "Glutgolems", 2], ["brand", "Brandwerfer", 3], ["skelett", "Skelette", 4]]}["E" if z == "H" else z]
 	var j: Array = jagd[r.randi() % jagd.size()]; o.append({"id": "j%s%d" % [z, d.tag], "z": z, "art": "jagd", "was": j[0], "need": j[2], "n": 0, "t": "Erlege %d %s" % [j[2], j[1]], "gold": 22 + int(j[2]) * 9})
 	var ks := ["eisen", "holz", "leder", "blume", "fisch", "fleisch", "kohle"]; var k: String = ks[r.randi() % ks.size()]; var m := r.randi_range(3, 6); o.append({"id": "l%s%d" % [z, d.tag], "z": z, "art": "liefer", "was": k, "need": m, "n": 0, "t": "Bring %d × %s" % [m, STOFF[k][0]], "gold": 14 + int(STOFF[k][1]) * m * 2})
 	var zz: String = ZID[(ZID.find(z) + 1 + r.randi() % 3) % 4]; o.append({"id": "b%s%d" % [z, d.tag], "z": z, "art": "brief", "was": zz, "need": 1, "n": 0, "t": "Bring einen Brief zum Aushang in %s" % W.dorf(zz).dorf, "gold": 55})

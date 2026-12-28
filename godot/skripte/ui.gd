@@ -227,7 +227,7 @@ func buch() -> void:
 	text(v, "Herzsplitter: %d von 4" % h.splitter())
 	for k in S.g.neben: if S.neben(k) in [1, 2]: text(v, S.g.neben[k].n, 23, GOLD); text(v, S.g.neben[k].r if S.neben(k) == 2 else "%s%s" % [S.g.neben[k].t, " (%d/%d)" % [d.sn.get(k, 0), S.g.neben[k].need] if S.g.neben[k].has("need") else ""])
 	for a in d.aushang: text(v, "Aushang: %s (%d/%d), %d Gold" % [a.t, S.hab(a.was) if a.art == "liefer" else a.n, a.need, a.gold])
-	text(v, "Entdeckt: %d Orte, %d Geheimnisse, %d Truhen, %d von 4 Dungeons bezwungen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size()], 19)
+	text(v, "Entdeckt: %d Orte, %d Geheimnisse, %d Truhen, %d von %d Dungeons bezwungen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size(), Kerker.THEMA.size()], 19)
 	var k := 0; for z in d.kopfgeld: k += int(d.kopfgeld[z])
 	if k > 0: text(v, "Kopfgeld insgesamt: %d Gold. Wachen verhaften dich. Zahlen kannst du bei ihnen oder bei einem Priester." % k, 20, Color(1, 0.5, 0.4))
 func tasche() -> void:
@@ -308,11 +308,19 @@ class Karte extends Control:
 		return o + W.info.poi
 	func _draw() -> void:
 		draw_texture_rect(ui.karte, Rect2(0, 0, 1100, 1100), false)
-		for o in orte():
-			var p := q(o.x, o.z); if o.id in S.d.orte: draw_circle(p, 8 if o.has("dorf") else 6, Color(0.08, 0.05, 0.1)); draw_circle(p, 5 if o.has("dorf") else 3.5, Color(0.93, 0.8, 0.52)); ui_t(p + Vector2(0, -13), o.name, 24 if o.has("dorf") else 18)
+		var voll := []; var alle := orte(); alle.sort_custom(func(a, b): return _rang(a) < _rang(b))
+		for o in alle:
+			var p := q(o.x, o.z); if o.id in S.d.orte: draw_circle(p, 8 if o.has("dorf") else 6, Color(0.08, 0.05, 0.1)); draw_circle(p, 5 if o.has("dorf") else 3.5, Color(0.93, 0.8, 0.52)); _name(p, o, voll)
 			else: ui_t(p, "?", 20)
 		if h.auftrag.has("p"): var p := q(h.auftrag.p.x, h.auftrag.p.z); draw_arc(p, 14, 0, TAU, 24, Color(1, 0.75, 0.2), 4)
 		var hp: Vector3 = h.oben; var p := q(hp.x, hp.z); draw_set_transform(p, -h.held.yaw); draw_colored_polygon(PackedVector2Array([Vector2(0, 15), Vector2(-9, -9), Vector2(9, -9)]), Color(0.75, 0.4, 1)); draw_set_transform(Vector2.ZERO)
+	func _rang(o: Dictionary) -> int: return 0 if o.has("dorf") else 2 if o.has("klein") else 1
+	func _name(p: Vector2, o: Dictionary, voll: Array) -> void:
+		# Namen, die sich überdecken würden, rutschen unter den Punkt oder entfallen
+		var g := 24 if o.has("dorf") else 18 if not o.has("klein") else 15; var b: float = ui.f1.get_string_size(o.name, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
+		for dy in [-13.0, 11.0 + g * 0.7]:
+			var r := Rect2(p.x - b * 0.5, p.y + dy - g * 0.8, b, g); if voll.any(func(v): return v.intersects(r)): continue
+			voll.append(r); ui_t(p + Vector2(0, dy), o.name, g); return
 	func ui_t(p: Vector2, t: String, g: int) -> void: var f: Font = ui.f1; p.x -= f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x * 0.5; draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, g, 6, Color(0.05, 0.03, 0.08, 0.85)); draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, g, Color(1, 0.95, 0.85))
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:

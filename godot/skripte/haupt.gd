@@ -69,7 +69,8 @@ func _laden(c: Node) -> void:
 
 func _rundgang() -> void:
 	# Hinter dem Ladebild einmal alles zeichnen: So übersetzt der Grafiktreiber jeden Shader jetzt und nicht mitten im Kampf
-	var g := W.netz_bauen(); Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: ProgressBar = _lade.get_child(0).get_child(1); var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
+	for z in W.orte_(): W._netz(z); await get_tree().process_frame
+	Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: ProgressBar = _lade.get_child(0).get_child(1); var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
 	if not kopf:
 		held.setz(_platz(Vector3(14, 0, 26))); var p := held.position; var i := 0
 		for x in n:
@@ -79,7 +80,10 @@ func _rundgang() -> void:
 		var vb := Node3D.new(); schau.add_child(vb); vb.position = p + Vector3(-5, 0, 4); Tod.vorwaermen(vb)
 		for k in _TREFF: k.call(l)
 		for a in ["blut", "funken", "saft", "staub", "heil", "platsch", "seele", "schatten", "feuer"]: fx(a, p + Vector3(0, 1, 3))
-		for d in [{"art": "truhe", "id": "x"}, {"art": "brett", "id": "x"}, {"art": "eingang", "id": "x"}, {"art": "mond", "id": "x"}, {"art": "pflanze", "id": "x"}, {"art": "ei", "id": "kreis"}]: d["p"] = p + Vector3(-3, 0, 6); _baue(d); l.append(d.n3)
+		for d in [{"art": "truhe", "id": "x"}, {"art": "brett", "id": "x"}, {"art": "eingang", "id": "hoehle"}, {"art": "eingang", "id": "grab"}, {"art": "eingang", "id": "krypta"}, {"art": "eingang", "id": "mine"}, {"art": "mond", "id": "x"}, {"art": "pflanze", "id": "x"}, {"art": "ei", "id": "kreis"}]: d["p"] = p + Vector3(-3, 0, 6); _baue(d); l.append(d.n3)
+		var fn := 0; for d in Fundorte.orte():
+			if d.id.begins_with("ww") and d.id != "ww0": continue
+			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
 		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
 		for z in ["E", "B", "D", "S"]: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
@@ -90,8 +94,7 @@ func _rundgang() -> void:
 		wetter.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
-	schau.queue_free(); while not WorkerThreadPool.is_group_task_completed(g): await get_tree().process_frame
-	WorkerThreadPool.wait_for_group_task_completion(g); W._gruppe = -1; await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
+	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
 var _TREFF := [func(l: Array): l[0].blitz(true), func(l: Array): l[1].geist(), func(l: Array): for f in l: if f.mensch: f.gib("w_schwert"); f.gib("schild_0", "shield"); return]
 
 func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
@@ -204,6 +207,7 @@ func _finde(z: Dictionary, namen: Array) -> Array:
 	_stellen[k] = o; return o
 func _dorfdaten(k: String) -> Dictionary:
 	if k == "H": var p = W.ort("hub"); return {"id": "H", "v": [0, 0], "r": 34, "haus": p.haus, "dorf": "Kreuzweg", "name": "Kreuzweg"}
+	for w in W.info.get("weiler", []): if w.id == k: return w
 	return W.dorf(k)
 func tuer(b: Dictionary) -> Vector3: var z := _dorfdaten(b.z); var hs: Array = z.haus.filter(func(x): return x.has("tx")); var i: Dictionary = hs[absi(hash(b.id)) % hs.size()]; return Vector3(i.tx, 0, i.tz)
 func _haus(z: Dictionary, t: String) -> Dictionary:
@@ -213,6 +217,7 @@ func platz_fuer(b: Dictionary, tun: String) -> Array:
 	# -> [Ort, Bewegung, Blickziel, Werkzeug]
 	var z := _dorfdaten(b.z); var c := Vector3(z.v[0], 0, z.v[1]); var hh: int = absi(hash(b.id)); var be: String = b.get("beruf", "")
 	if tun == "schlaf": return [tuer(b), "steh", null]
+	if tun == "arbeit" and b.has("tu"): return [_platz(c + Vector3(b.tu[0], 0, b.tu[1])), b.tu[2], null, b.tu[3]]
 	if tun == "mittag" and be != "wache": var a := hh % 12 / 12.0 * TAU; var q := c + Vector3(cos(a), 0, sin(a)) * (3.6 + hh % 3); return [_platz(q, 0.35), ["steh2", "steh3", "steh"][hh % 3] if not b.has("frau") else ["stehf", "stehf2"][hh % 2], c]
 	if tun == "abend" and be not in ["wache", "wirt", "priester"]:
 		var t := _haus(z, "taverne" if b.z in ["E", "H"] else "tempel" if b.z == "B" else "bhalle" if b.z == "S" else "chaus"); var m := Vector3(t.tx, 0, t.tz); var v := (m - Vector3(t.x, 0, t.z)).normalized(); var a := hh % 9 / 9.0 * TAU; var q := m + v * 5.0 + Vector3(cos(a), 0, sin(a)) * 2.6; return [_platz(q, 0.35), ["jubel", "steh2", "steh3", "steh2"][hh % 4] if not b.has("frau") else ["stehf2", "jubel", "stehf"][hh % 3], m + v * 5.0]
@@ -260,12 +265,12 @@ func untat(b: Buerger, was: String) -> void:
 	for q in leute.values(): if q != b and q.position.distance_to(b.position) < 26: q.angst()
 func verhaftung(b: Buerger, d: float) -> bool:
 	if zeit < _verh or d > 3.4 or held.st == "schlag" or zustand != "spiel" or b.hp < b.mhp: return false
-	var k := int(S.d.kopfgeld[b.b.z]); if k <= 0: return false
+	var k := int(S.d.kopfgeld[Leute.tal(b.b.z)]); if k <= 0: return false
 	_verh = zeit + 40.0; partner = b
 	ui.rede(b.b.n, [["Halt! Auf dich sind %d Gold ausgesetzt. Kommst du freiwillig mit?" % k, ["%d Gold zahlen" % k if int(S.d.gold) >= k else "Alles geben, was ich habe (%d Gold)" % S.d.gold, func():
-		var g := mini(k, int(S.d.gold)); S.d.gold = int(S.d.gold) - g; S.d.kopfgeld[b.b.z] = 0 if g >= k * 0.6 else k - g; S.sag("Du hast %d Gold gezahlt." % g); _beruhige()], ["Ins Gefängnis gehen (zwei Tage, die Hälfte der Beute weg)", func():
+		var g := mini(k, int(S.d.gold)); S.d.gold = int(S.d.gold) - g; S.d.kopfgeld[Leute.tal(b.b.z)] = 0 if g >= k * 0.6 else k - g; S.sag("Du hast %d Gold gezahlt." % g); _beruhige()], ["Ins Gefängnis gehen (zwei Tage, die Hälfte der Beute weg)", func():
 		for s in S.d.stoff: S.d.stoff[s] = int(int(S.d.stoff[s]) * 0.5)
-		S.d.tag = int(S.d.tag) + 2; S.d.kopfgeld[b.b.z] = 0; S.ruf(4); u.stunde = 8.0; S.sag("Zwei Tage später. Die Suppe war dünn.", "gross"); _beruhige()], ["Dann hol mich doch.", func(): pass]]]); return true
+		S.d.tag = int(S.d.tag) + 2; S.d.kopfgeld[Leute.tal(b.b.z)] = 0; S.ruf(4); u.stunde = 8.0; S.sag("Zwei Tage später. Die Suppe war dünn.", "gross"); _beruhige()], ["Dann hol mich doch.", func(): pass]]]); return true
 func _beruhige() -> void:
 	for q in leute.values(): if q.lebt(): q.st = "frei"; q.hp = q.mhp; q.plan()
 
@@ -363,6 +368,7 @@ func _bereite() -> void:
 	var o := func(id: String, dx := 0.0, dz := 0.0) -> Vector3: var q = W.ort(id); return _platz(Vector3(q.x + dx, 0, q.z + dz))
 	for k in Kerker.THEMA: f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
 	for z in ["E", "B", "D", "S", "H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
+	fest.append_array(Fundorte.orte())
 	var r := RandomNumberGenerator.new(); r.seed = 11; var m = W.dorf("B")
 	for i in 9: var a := i * 0.7 + 0.2; f.call(_platz(Vector3(430 + cos(a) * 120, 0, 440 + sin(a) * 110)), {"art": "mond", "id": "m%d" % i, "txt": "Mondblüte pflücken"})
 	for i in 3: f.call([o.call("hain", 6, 4), o.call("gehoeft", 8, 0), o.call("friedhof", 26, 8)][i], {"art": "laterne", "id": "l%d" % i, "txt": "Seelenlaterne entzünden", "bau": 1})
@@ -391,6 +397,7 @@ func _da(d: Dictionary) -> bool:
 		"laterne": return int(S.d.q.D) >= 1
 		"sturm": return int(S.d.q.S) >= 1
 		"puppe": return int(S.d.puppe) == 0
+		"fund": return Fundorte.da(d)
 		"funke": return S.neben("funke") == 1
 		"strauss": return S.neben("strauss") == 1
 		"truhe", "grab": return not d.id in S.d.truhen
@@ -398,14 +405,15 @@ func _da(d: Dictionary) -> bool:
 		"ereignis": return int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag)
 		"pflanze", "erz", "holz": return int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag)
 	return true
-const BAU := {"eingang": ["dinge/megalith_a", 1.5], "brett": ["dinge/bench_1", 1.0], "laterne": ["dinge/obelisk_b", 0.7], "sturm": ["dinge/obelisk", 0.8], "truhe": ["dinge/crate_a", 0.8], "erz": ["dinge/stone_pile", 0.7], "holz": ["dinge/wood_sm_pile_a", 1.0], "pflanze": ["", 1], "grab": ["dinge/block_granite", 0.6], "strauss": ["dinge/basket_celt_a", 1.0], "puppe": ["dinge/sack_1", 0.6]}
+const BAU := {"brett": ["dinge/bench_1", 1.0], "laterne": ["dinge/obelisk_b", 0.7], "sturm": ["dinge/obelisk", 0.8], "truhe": ["dinge/crate_a", 0.8], "erz": ["dinge/stone_pile", 0.7], "holz": ["dinge/wood_sm_pile_a", 1.0], "pflanze": ["", 1], "grab": ["dinge/block_granite", 0.6], "strauss": ["dinge/basket_celt_a", 1.0], "puppe": ["dinge/sack_1", 0.6]}
 func _baue(d: Dictionary) -> void:
 	if d.has("n3"): return
 	var n := Node3D.new(); add_child(n); n.position = d.p; d["n3"] = n; var b: Array = BAU.get(d.art, ["", 1])
+	if d.art == "fund": Fundorte.baue(self, n, d); return
+	if d.art == "eingang": Fundorte.eingang(self, n, d.id); return
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
 	elif b[0] != "": var m := MeshInstance3D.new(); m.mesh = u.modell(b[0]); m.scale = Vector3.ONE * b[1]; m.rotation.y = hash(d.id) % 6; m.visibility_range_end = 90; n.add_child(m)
-	if d.art == "eingang": var t := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2.6, 3.0); var mt := StandardMaterial3D.new(); mt.albedo_color = Color.BLACK; mt.shading_mode = 0; mt.cull_mode = 2; q.material = mt; t.mesh = q; t.position.y = 1.4; n.add_child(t); for s in [-1.7, 1.7]: var m := MeshInstance3D.new(); m.mesh = u.modell("dinge/megalith_b1"); m.position.x = s; n.add_child(m)
 	var c = {"mond": Color(0.3, 0.6, 1), "laterne": Color(0.4, 0.7, 1), "sturm": Color(0.4, 0.8, 1), "strauss": Color(1, 1, 1), "puppe": Color(1, 0.3, 0.3), "pflanze": Color(0.5, 1, 0.5, 0.5), "ei": Color(1, 0.85, 0.4, 0.4), "truhe": Color(1, 0.8, 0.4, 0.35), "eingang": Color(1, 0.5, 0.2, 0.5), "ausgang": null}.get(d.art)
 	if d.art in ["laterne", "sturm"] and not d.id in S.d.lampen + S.d.steine: c = Color(c.r, c.g, c.b, 0.15)
 	if c != null: var l: Node3D = u.leuchtpunkt(c, 1.6 if d.art != "pflanze" else 0.9); l.position.y = {"laterne": 2.2, "sturm": 2.6, "eingang": 3.4}.get(d.art, 0.6); n.add_child(l); d["l"] = l
@@ -444,6 +452,7 @@ func _streue() -> void:
 		var m := Vector2(k.x * 64.0 + 32, k.y * 64.0 + 32); if m.distance_to(Vector2(held.position.x, held.position.z)) > 128: continue
 		neu += 1; _zelle[k] = true; var r := RandomNumberGenerator.new(); r.seed = hash(k) + 3; var weg: Dictionary = S.d.get_or_add("weg", {}); var im_dorf := false; var dorf := ""
 		for z in ["E", "B", "D", "S", "H"]: var q := _dorfdaten(z); if Vector2(q.v[0], q.v[1]).distance_to(m) < float(q.r) + 34: im_dorf = true; dorf = z
+		for w in W.info.get("weiler", []): if Vector2(w.v[0], w.v[1]).distance_to(m) < float(w.r) + 34: im_dorf = true; dorf = w.tal
 		var p := Vector3.ZERO; var ok := false; var zo := W.zone(m.x, m.y)
 		for v in 12: p = Vector3(k.x * 64 + r.randf() * 64, 0, k.y * 64 + r.randf() * 64); if absf(p.x) < 730 and absf(p.z) < 730 and W.HL(p.x, p.z) > 0.7 and W.steil(p.x, p.z) > 0.82 and W.frei(p.x, p.z, 0.8): ok = true; break
 		if not ok: continue
@@ -496,6 +505,7 @@ func handle(d: Dictionary) -> void:
 		"begegnung": beg.nutze(d)
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
+		"fund": Fundorte.nutze(self, d)
 		"eingang": _rein(d.id)
 		"ausgang": _raus()
 		"mond": s.bluete.append(d.id); _weg(d); fx("heil", d.p); S.haupt_plus("B"); if randf() < 0.6: var w := setze("ranke", _platz(d.p + Vector3(4, 0, 2))); w.st = "jagd"; w.zorn = 9
@@ -528,10 +538,10 @@ func handle(d: Dictionary) -> void:
 		"haendler": ui.laden("Fahrender Händler", "h2")
 	aktion = null
 func _oeffne_truhe(d: Dictionary) -> void:
-	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.gold(randi_range(15, 45) * (4 if d.has("gross") else 1)); S.erfahrung(12)
+	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.gold(randi_range(15, 45) * (4 if d.has("gross") or d.has("gold") else 1)); S.erfahrung(12)
 	if d.get("key", 0) == 1 and kerker: kerker.schluessel = true; S.sag("Ein schwerer Schlüssel!", "gross"); Ton.spiel("quest")
 	if d.get("geheim", 0) == 1: S.nimm("silber", 2); S.nimm("essenz", 2)
-	if d.has("gross"): for w in {"hoehle": ["breit"], "grab": ["dornen"], "krypta": ["geist"], "mine": ["glut"]}[kerker.id]: if not S.d.waffen.has(w): S.d.waffen[w] = 0; S.sag("%s gefunden!" % S.WAFFEN[w].n, "gross"); Ton.spiel("level")
+	if d.has("gross"): kerker.lohn()
 	for i in randi_range(1, 3): S.nimm(["eisen", "leder", "kohle", "trank", "holz", "essenz"][randi() % 6])
 	sichern()
 func _ei(k: String, n: String) -> void: if not k in S.d.eier: S.d.eier.append(k); S.erfahrung(35); Ton.stinger("fund"); S.sag("Geheimnis entdeckt: " + n, "gross")
@@ -717,7 +727,7 @@ func _process(dt: float) -> void:
 	_flieg(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
 	if _takt > 0.33:
 		_takt = 0.0; ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion(); _auftrag()
-		if kerker == null: _bewohner(); _streue(); _ev_takt(); _orte()
+		if kerker == null: _bewohner(); _streue(); _ev_takt(); _orte(); Fundorte.takt(self)
 		else: for d in dinge: if not d.has("n3"): _baue(d)
 	elif aktion and aktion.art == "mensch" and not is_instance_valid(aktion.b): aktion = null
 	for l in _stueck.values(): for x in l: if x is Figur: x.schritt(dt, x.position.distance_to(held.position))

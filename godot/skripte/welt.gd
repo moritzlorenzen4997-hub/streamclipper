@@ -133,19 +133,16 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 		t += 0.35
 	return l
 
-# Wegsuche im Umkreis der Dörfer. Die Netze entstehen beim Laden in einem Nebenfaden, sonst hakt es beim Betreten eines Dorfs
+# Wegsuche im Umkreis der Dörfer. Die Netze entstehen beim Laden, eins je Bild, sonst hakt es beim Betreten eines Dorfs.
+# Nicht in einem Nebenfaden: _netz liest Hindernisse, die das Laden gleichzeitig ändert.
 func orte_() -> Array: return info.zonen + info.get("weiler", []) + [{"id": "H", "v": [0, 0], "r": 40}]
-var _gruppe := -1
-func _exit_tree() -> void: if _gruppe >= 0: WorkerThreadPool.wait_for_group_task_completion(_gruppe); _gruppe = -1
-func netz_bauen() -> int:
-	_gruppe = WorkerThreadPool.add_group_task(_netz.bind(orte_()), orte_().size(), 2); return _gruppe
-func _netz(nr: int, l: Array) -> void:
-	var z: Dictionary = l[nr]; var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
+func _netz(z: Dictionary) -> void:
+	var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
 	for j in n: for i in n:
 		var x: float = g.offset.x + i * 1.5; var y: float = g.offset.y + j * 1.5
 		if not frei(x, y, 0.35) or steil(x, y) < 0.75: g.set_point_solid(Vector2i(i, j))
 		elif mask(x, y, 0) < 0.3: g.set_point_weight_scale(Vector2i(i, j), 1.7)
-	_netz_da.call_deferred(z.id, g, c, n * 0.75 - 1.0)
+	_netz_da(z.id, g, c, n * 0.75 - 1.0)
 func _netz_da(id: String, g: AStarGrid2D, c: Vector2, r: float) -> void: netze[id] = [g, c, r, g.region.size.x]
 func weg(a: Vector3, b: Vector3) -> PackedVector2Array:
 	if kerker: return PackedVector2Array([Vector2(b.x, b.z)])

@@ -131,7 +131,7 @@ func ziel(nah: float, weit: float) -> Vector3:
 func gewitter(dt: float) -> void:
 	if randf() < dt * 0.16: fernblitz()
 	if randf() > dt * 0.42: return
-	var q := ziel(4.5, 34.0); if q.distance_to(h.held.position) < 0.5: knistern()
+	var q := ziel(4.5, 8.5 if S.neben("blitz") == 1 and randf() < 0.45 else 34.0); if q.distance_to(h.held.position) < 0.5: knistern()
 	else: einschlag(q)
 func knistern() -> void:
 	# Vorwarnung ohne Kreis: die Luft lädt sich auf, wer jetzt läuft, entkommt

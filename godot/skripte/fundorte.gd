@@ -69,7 +69,7 @@ static func nutze(h, d: Dictionary) -> void:
 			else: S.sag("Ein Ton. Er bleibt in der Luft stehen.")
 		"singtafel": g.call("Verwitterte Tafel", ["»Chorprobe jeden Vollmond. Die Tiefen fangen an, wie immer. Die Hohen warten, bis sie dran sind, WIE ABGESPROCHEN.«", "*Je größer der Stein, desto tiefer der Ton.*"])
 		"karte1", "karte2", "karte3":
-			s.truhen.append(k); Ton.spiel("quest", 0.7); var n := ["karte1", "karte2", "karte3"].filter(func(x): return x in s.truhen).size(); var t: String = {"karte1": "»… vom Wagen, der auf der Straße nach Honighag umfiel …«", "karte2": "»… vierzig Schritte. Große Schritte. Ich habe lange Beine …«", "karte3": "»… dorthin, wo abends die Sonne untergeht. Grüße, der Kapitän. PS: Bei Flut bitte Boot abholen.«"}[k]
+			s.truhen.append(k); Ton.stinger("fund"); var n := ["karte1", "karte2", "karte3"].filter(func(x): return x in s.truhen).size(); var t: String = {"karte1": "»… vom Wagen, der auf der Straße nach Honighag umfiel …«", "karte2": "»… vierzig Schritte. Große Schritte. Ich habe lange Beine …«", "karte3": "»… dorthin, wo abends die Sonne untergeht. Grüße, der Kapitän. PS: Bei Flut bitte Boot abholen.«"}[k]
 			g.call("Schatzkarte, Teil %d von 3" % n, [t, "*Das ist nur ein Stück. Irgendwo haben ein Jäger, ein Einsiedler und ein sehr verirrter Kapitän je einen Teil.*" if n < 3 else "*Drei Teile, ein Bild: der umgestürzte Wagen, vierzig Schritte nach Westen, ein X.*"], func(_a): S.erfahrung(10); h.sichern())
 		"schatzx":
 			Ton.spiel("dig"); h.fx("staub", p); g.call("Unter dem X", ["*Die Schaufel trifft auf Holz. Du öffnest die Kiste.*", "»Glückwunsch! Der wahre Schatz waren die Wege, die du unterwegs …«", "*Du drehst den Zettel um.* »… Scherz. Er liegt darunter.«"], func(_a):
@@ -101,7 +101,7 @@ static func nutze(h, d: Dictionary) -> void:
 		"karton":
 			var n: int = _gelesen.get(k, 0); _gelesen[k] = n + 1
 			if n < 2: g.call("Eine Kiste", [["*Eine gewöhnliche Kiste. Sie atmet flach.*", "*Du könntest schwören, sie stand eben noch woanders.*"][n]])
-			else: Ton.spiel("quest", 0.8, 0.4); h.fx("staub", p); g.call("Eine Kiste", ["»Verdammt.« *Unter der Kiste kommt ein Mann mit Stirnband hervor.* »Vierzehn Jahre bin ich so durch die Lager geschlichen. Vierzehn!«", "»Du hast nichts gesehen. Hier, fürs Nichtssehen.«"], func(_a): _lohn(h, k, "Nur eine Kiste", 75, {"trank": 2}))
+			else: Ton.stinger("fund"); h.fx("staub", p); g.call("Eine Kiste", ["»Verdammt.« *Unter der Kiste kommt ein Mann mit Stirnband hervor.* »Vierzehn Jahre bin ich so durch die Lager geschlichen. Vierzehn!«", "»Du hast nichts gesehen. Hier, fürs Nichtssehen.«"], func(_a): _lohn(h, k, "Nur eine Kiste", 75, {"trank": 2}))
 		"rohr":
 			g.call("Ein grünes Rohr", ["*Es ragt mitten im Pilzkreis aus der Erde. Von unten kommt Musik, sehr fröhlich, sehr kurz, immer wieder von vorn.*", ["*Am Rand klebt ein einzelnes Schnurrbarthaar.*", ["Hineinklettern", 1], ["Eine Münze einwerfen", 2], ["Lieber nicht", 0]]], func(a):
 				if int(a) == 1: S.sag("Du passt nicht hinein. Es war wohl für jemand Kleineren."); Ton.spiel("roll"); _lohn(h, k, "Falsche Rohrgröße", 8, {"blume": 2})
@@ -228,7 +228,7 @@ static func takt(h) -> void:
 static func gesicht(h, figur := "menschen/k_4") -> void:
 	# ein Geistergesicht direkt vor der Kamera, wie bei den Geistern im Dunkeltal
 	if not S.d.opt.schreck or h.spuk != null: return
-	var f := Figur.neu(figur); f.geist(Color(0.55, 0.75, 1)); h.add_child(f); f.spiel("steh"); f.geist_a(0); f.position = h.held.position; h.spuk = {"n": f, "a": f.position, "b": f.position, "t": 0.0, "jagd": true, "x": 3}; h.ui.schreck = 1.0; h.held.wackel = 1.1; Ton.spiel("schrei", 0.9, 0.2); Input.vibrate_handheld(300)
+	var f := Figur.neu(figur); f.geist(Color(0.55, 0.75, 1)); h.add_child(f); f.spiel("steh"); f.geist_a(0); f.position = h.held.position; h.spuk = {"n": f, "a": f.position, "b": f.position, "t": 0.0, "jagd": true, "x": 3}; h.ui.schreck = 1.0; h.held.wackel = 1.1; Ton.stinger("schreck1"); Input.vibrate_handheld(300)
 static func schreck(h, k: Kerker, art: String, p: Vector3) -> void:
 	# "dunkel": Fackeln gehen aus, dann steht etwas vor dir; "wand": ein Skelett bricht aus der Wand bei p
 	if not S.d.opt.schreck: return
@@ -245,7 +245,7 @@ static func schreck(h, k: Kerker, art: String, p: Vector3) -> void:
 	for i in 8: if k.wand(q + Vector3(0, 1, 0)): q = hd.position + v.rotated(Vector3.UP, i * 0.8) * 2.2
 	k.licht = licht; k.fackeln.assign(fk)
 	for s in k.scheine: s.visible = true
-	var w = h.setze("skelett", q, true); w.yaw = atan2(hd.position.x - q.x, hd.position.z - q.z); w.st = "jagd"; w.zorn = 20.0; w.cd = 1.4; Ton.spiel("schrei", 0.9, -0.1); h.ui.schreck = 0.8; hd.wackel = 1.1; Input.vibrate_handheld(250)
+	var w = h.setze("skelett", q, true); w.yaw = atan2(hd.position.x - q.x, hd.position.z - q.z); w.st = "jagd"; w.zorn = 20.0; w.cd = 1.4; Ton.stinger("schreck1"); h.ui.schreck = 0.8; hd.wackel = 1.1; Input.vibrate_handheld(250)
 
 # ── Aussehen ──
 static func _stoff() -> StandardMaterial3D:
