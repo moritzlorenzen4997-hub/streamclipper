@@ -127,7 +127,7 @@ func sichern() -> void:
 func _notification(w: int) -> void:
 	if held == null or not bereit: return
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST:
-		if zustand in ["spiel", "menue", "rede"]: sichern()
+		if zustand in ["spiel", "menue", "rede"]: sichern(); S.warte()
 	elif w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if zustand == "spiel": ui.pause()
 		elif zustand == "menue": ui.zu()
