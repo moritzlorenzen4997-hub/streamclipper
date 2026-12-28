@@ -18,6 +18,7 @@ var kerker: Kerker = null
 var geschosse := []
 var ringe := []
 var hund: Hund = null
+var beg: Begegnungen = null
 var spukt := 14.0
 var spuk = null
 var katas := 8.0
@@ -46,7 +47,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); beg = Begegnungen.new(self); add_child(beg); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -259,6 +260,7 @@ func _beruhige() -> void:
 
 # ── Gespräche ──
 func sprich(b: Buerger) -> void:
+	if beg.sprich(b): return
 	partner = b; b.st = "rede"; b.t = 0.0; var id := b.id; var d := S.d; var wer := {"seed": absi(hash(id)), "hoehe": 1.6 if b.b.beruf == "kind" else 1.25 if b.b.has("frau") else 0.85}; var n: String = b.b.n
 	if int(d.ruf) < -45 and not b.wache and not b.geist and not b.b.has("suehne") and randf() < 0.5: ui.rede(n, ["Bitte. Nimm, was du willst, aber geh."], Callable(), wer); return
 	for z in S.ZID: if S.g.auftrag[z].giver == id: _haupt_rede(z, n, wer); return
@@ -462,6 +464,7 @@ func _weg(d: Dictionary) -> void:
 	if d.has("n3"): d.n3.queue_free(); d.erase("n3")
 	dinge.erase(d)
 func _leere() -> void:
+	if beg: beg.leeren()
 	for w in wesen: w.queue_free()
 	wesen.clear(); _plan.clear(); for d in dinge.duplicate(): if not d in fest: _weg(d)
 	for g in geschosse: g.n.queue_free()
@@ -479,6 +482,7 @@ func _suche_aktion() -> void:
 func handle(d: Dictionary) -> void:
 	var s := S.d; Ton.spiel("ui"); var weg: Dictionary = s.get_or_add("weg", {})
 	match d.art:
+		"begegnung": beg.nutze(d)
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
 		"eingang": _rein(d.id)
@@ -698,7 +702,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.tot and b.t > 40.0: leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
+	_flieg(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
 	if _takt > 0.33:
 		_takt = 0.0; ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion(); _auftrag()
 		if kerker == null: _bewohner(); _streue(); _ev_takt(); _orte()
