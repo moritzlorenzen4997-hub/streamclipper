@@ -4,6 +4,7 @@ const BODEN := ["gras", "wiese", "tot", "asche", "wald", "fels", "erde", "pflast
 var kam: Camera3D
 var stunde := 9.0
 var tempo := 24.0 / 1080.0     # ein Tag dauert 18 Minuten
+var himmelslicht: DirectionalLight3D
 var sonne: DirectionalLight3D
 var umg: Environment
 var himmel: ShaderMaterial
@@ -51,7 +52,7 @@ func setz_qual(q: int) -> void:
 	qual = q; var v := get_viewport()
 	v.scaling_3d_scale = clampf([560.0, 760.0, 1080.0][q] / maxf(1.0, get_window().size.y), 0.35, 1.0); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.shadow_enabled = q > 0; sonne.directional_shadow_max_distance = [0, 42, 80][q]
-	Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
+	umg.ssao_enabled = q > 0; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
 	for x in schein: x.material_override = m_lampe if q > 0 else null; (x.mesh as QuadMesh).size = Vector2(6.8, 6.8) if q > 0 else Vector2(2.6, 2.6)
 	if spv: spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; m_wasser.set_shader_parameter("spiegel_an", 0.0); spv.mesh_lod_threshold = [8.0, 6.0, 3.0][q]
 	_halme_qual(q)
@@ -81,7 +82,11 @@ func _himmel() -> void:
 	umg.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	umg.adjustment_enabled = true
 	var we := WorldEnvironment.new(); we.environment = umg; add_child(we)
-	sonne = DirectionalLight3D.new(); sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.directional_shadow_split_1 = 0.22; sonne.shadow_bias = 0.06; sonne.shadow_normal_bias = 1.6; sonne.shadow_blur = 1.2; sonne.shadow_opacity = 0.94; sonne.light_angular_distance = 0.0; add_child(sonne)
+	sonne = DirectionalLight3D.new(); sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.directional_shadow_split_1 = 0.22; sonne.shadow_bias = 0.06; sonne.shadow_normal_bias = 1.6; sonne.shadow_blur = 1.5; sonne.shadow_opacity = 0.97; sonne.light_angular_distance = 0.0; add_child(sonne)
+	# Himmelslicht: schwaches kühles Licht von der sonnenfernen Seite. Es formt die Schattenseiten, die sonst flach wären.
+	himmelslicht = DirectionalLight3D.new(); himmelslicht.shadow_enabled = false; himmelslicht.light_specular = 0.0; himmelslicht.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(himmelslicht)
+	# Umgebungsverdeckung: dunkelt Ecken, Traufen und den Boden dicht an Gegenständen ab
+	umg.ssao_radius = 1.4; umg.ssao_intensity = 5.0; umg.ssao_power = 1.6
 
 func _gelaende() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
@@ -273,7 +278,7 @@ func _gebaeude() -> void:
 		var m := modell(o[0]); if m == null: continue
 		var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = Vector3(o[1], o[2], o[3]); mi.rotation.y = o[4]; mi.scale = Vector3.ONE * o[5]
 		var g := m.get_aabb().size.length() * float(o[5]); mi.visibility_range_end = clampf(g * 26.0, 55.0, 700.0); mi.visibility_range_end_margin = 4.0; mi.lod_bias = 0.8
-		if g < 1.6: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if g < 0.8: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); objekte.append(mi)
 
 func stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
@@ -347,6 +352,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	wolkrect.position.y = _streif * 64.0; m_wolk.set_shader_parameter("ab", _streif / 8.0); kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; _streif = (_streif + 1) % 8
 	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
+	umg.ambient_light_energy *= lerpf(0.80, 0.66, t); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.42, 0.62, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
 	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040]) + regen * 0.002 + nebelplus
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15, 0.84, t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012)

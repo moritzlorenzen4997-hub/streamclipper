@@ -862,7 +862,8 @@ func _leistung(dt: float) -> void:
 	if f < soll * 0.88:
 		_tief += 1; _gut = 0; if _tief < 2: return
 		_tief = 0
-		if s > ziel * 0.80: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
+		if u.umg.ssao_enabled and s <= ziel * 0.91: u.umg.ssao_enabled = false
+		elif s > ziel * 0.80: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
 		elif _taktn < takte().size() - 1 and wahl == 0: setz_takt(_taktn + 1); v.scaling_3d_scale = ziel
 		elif u.qual > 0: u.setz_qual(u.qual - 1)
 	else: _tief = 0
