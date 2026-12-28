@@ -101,16 +101,12 @@ func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
 
 # ── Titel, Anfang, Ende ──
 func titel() -> void:
-	zustand = "titel"; var z = W.dorf("E"); held.setz(Vector3(z.v[0] + 6, 0, z.v[1] + 26), 2.6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Ton.lied("musik0")
-	var c := Control.new(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.menue = c; var g := Gradient.new(); g.colors = PackedColorArray([Color(0.02, 0.01, 0.04, 0.88), Color(0.02, 0.01, 0.04, 0)]); var gt := GradientTexture2D.new(); gt.gradient = g; var tr := TextureRect.new(); tr.texture = gt; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; c.add_child(tr); tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var v := VBoxContainer.new(); v.position = Vector2(70, 60); v.custom_minimum_size = Vector2(430, 0); v.add_theme_constant_override("separation", 12); c.add_child(v); var l := ui.text(v, "Schattenklinge", 74, Color(0.95, 0.85, 0.62)); l.add_theme_font_override("font", ui.f1); l.autowrap_mode = TextServer.AUTOWRAP_OFF; ui.text(v, "Vier Täler. Eine Klinge, die flüstert.", 24)
-	if S.gibt(): ui._knopf_neu(v, "Weiterspielen", func(): beginne(false))
-	ui._knopf_neu(v, "Neues Spiel", func():
-		if S.gibt(): v.get_children().slice(2).map(func(k): k.queue_free()); ui.text(v, "Der alte Spielstand wird überschrieben."); ui._knopf_neu(v, "Ja, neu beginnen", func(): beginne(true)); ui._knopf_neu(v, "Zurück", func(): c.queue_free(); titel())
-		else: beginne(true))
-func beginne(neu: bool) -> void:
+	zustand = "titel"; var z = W.dorf("E"); held.setz(Vector3(z.v[0] + 6, 0, z.v[1] + 26), 2.6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Ton.lied("musik0"); ui.titelbild()
+# gemacht: Die Charaktererstellung hat den neuen Spielstand schon angelegt
+func beginne(neu: bool, gemacht := false) -> void:
 	if ui.menue: ui.menue.queue_free(); ui.menue = null
-	if neu: S.neu(); u.stunde = 9.0
+	if neu: u.stunde = 9.0
+	if neu and not gemacht: S.neu()
 	for k in leute.keys(): leute[k].queue_free()
 	leute.clear(); _leere(); zustand = "spiel"; ui.los(); held.st = "frei"; held.ruest()
 	var p: Array = S.d.pos; var z = W.dorf("E")
