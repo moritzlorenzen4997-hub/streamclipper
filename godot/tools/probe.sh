@@ -5,12 +5,12 @@ P=de.schattenklinge.godot; mkdir -p probe "$HOME/avd"; export ANDROID_AVD_HOME="
 IMG="system-images;android-35;google_apis;x86_64"
 (yes || true) | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
 echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 > /dev/null
-emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 6000 > probe/emulator.txt 2>&1 &
+emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${GPU:-swiftshader_indirect} -memory 6144 -cores 4 -partition-size 6000 > probe/emulator.txt 2>&1 &
 timeout 200 adb wait-for-device; timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell cmd connectivity airplane-mode enable || true
-adb install probe.apk; adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null
+adb install ${APK:-probe.apk}; adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null
 foto(){ adb exec-out screencap -p > "probe/$1.png"; }
-for i in $(seq 1 24); do sleep 5; adb logcat -d -s godot:* | grep -q "SK bereit" && break; done
+for i in $(seq 1 50); do sleep 5; adb logcat -d -s godot:* | grep -q "SK bereit" && break; done
 sleep 8; foto 1-titel; read -r B H <<< "$(python3 -c "
 import struct;d=open('probe/1-titel.png','rb').read(24);print(*struct.unpack('>II',d[16:24]))")"
 tipp(){ adb shell input tap $((B * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }

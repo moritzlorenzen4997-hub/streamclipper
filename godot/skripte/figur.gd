@@ -31,8 +31,18 @@ static func neu(n: String, gr := 1.0) -> Figur:
 			for k in SCHLEIFE: if bib.has_animation(k): bib.get_animation(k).loop_mode = Animation.LOOP_LINEAR
 		f.ap.add_animation_library("", bib)
 	else: for k in f.ap.get_animation_list(): if k in SCHLEIFE: f.ap.get_animation(k).loop_mode = Animation.LOOP_LINEAR
-	f.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; f.ap.playback_default_blend_time = 0.18
+	f._fleck(gr); f.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; f.ap.playback_default_blend_time = 0.18
 	return f
+
+# weicher Bodenfleck, wenn echte Schatten ausgeschaltet sind
+static var fleckm: StandardMaterial3D
+static var fleck_an := false
+var fleck: MeshInstance3D
+func _fleck(gr: float) -> void:
+	if fleckm == null:
+		var g := Gradient.new(); g.colors = PackedColorArray([Color(0, 0, 0, 0.62), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0)]); g.offsets = PackedFloat32Array([0, 0.5, 1]); var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(0.5, 0.0); t.width = 64; t.height = 64
+		fleckm = StandardMaterial3D.new(); fleckm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fleckm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fleckm.albedo_texture = t; fleckm.render_priority = -1
+	fleck = MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.5, 1.5) * gr; q.material = fleckm; fleck.mesh = q; fleck.cast_shadow = 0; fleck.visible = false; add_child(fleck)
 
 func hat(n: String) -> bool: return ap.has_animation(n)
 func spiel(n: String, tempo := 1.0, neu_ := false) -> void:
@@ -49,7 +59,8 @@ func schritt(dt: float, d := 0.0) -> void:
 	# entfernte Figuren seltener bewegen
 	_acc += dt; var takt := 0.0 if d < 16.0 else 0.05 if d < 32.0 else 0.11 if d < 60.0 else 0.25
 	if _acc < takt: return
-	ap.advance(_acc)
+	ap.advance(_acc); fleck.visible = fleck_an and not has_meta("gm") and d < 45.0
+	if fleck.visible: var o := fleck.get_parent_node_3d().global_position; fleck.global_position = Vector3(o.x, W.H(o.x, o.z) + 0.06, o.z); var n := Vector3.UP if W.kerker else W.nrm(o.x, o.z); fleck.global_basis = Basis(Quaternion(Vector3.UP, n))
 	if kopf and d < 14.0:
 		_blink -= _acc; if _blink < -0.13: _blink = randf_range(1.6, 5.0)
 		kopf.set_blend_shape_value(1, sin(clampf(-_blink / 0.13, 0, 1) * PI)); var t := Time.get_ticks_msec() * 0.001
