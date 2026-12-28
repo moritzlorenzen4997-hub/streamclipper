@@ -29,6 +29,9 @@ var blitzt := 0.0
 var stoss := Vector3.ZERO
 var art := "mensch"
 var redet := 0.0
+var leiche: Tod = null
+var starr := 0.0
+var getr := 0.0
 
 func _init(haupt: Haupt, e: Dictionary) -> void:
 	h = haupt; b = e; id = e.id; fig = Figur.neu("menschen/" + e.m, e.get("gr", 1.0)); add_child(fig); wache = e.get("beruf", "") == "wache"; geist = e.has("geist"); mhp = 130.0 if wache else 45.0; hp = mhp
@@ -61,16 +64,19 @@ func _da() -> void:
 	else: drin = false; visible = true
 	position.y = W.H(position.x, position.z)
 
-func treffer(n: float, von: Vector3, vom_held := true) -> void:
+func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if tot or drin: return
+	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
 	if geist: S.sag("Die Klinge fährt durch kalten Nebel."); return
-	hp -= n; blitzt = 0.1; fig.blitz(true); Ton.bei("hit", position); h.fx("blut", position + Vector3(0, 1.1, 0)); h.ui.zahl(position + Vector3(0, 1.9, 0), str(roundi(n)), Color(1, 0.92, 0.6)); var r := position - von; r.y = 0; stoss = r.normalized() * 4.0
-	if vom_held: h.untat(self, "angriff"); if hp > 0: fig.in_zeit("treffer", 0.4)
+	hp -= n; blitzt = 0.1; fig.blitz(true); Ton.bei("hit", position); h.fx("blut", position + Vector3(0, 1.1, 0)); h.ui.zahl(position + Vector3(0, 1.9, 0), str(roundi(n)), Color(1, 0.92, 0.6)); var r := position - von; r.y = 0; stoss = r.normalized() * 4.0 * (1.0 + wucht); if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r.normalized(), 1.0 + 1.3 * wucht); fig.in_zeit(fig.treffclip(r.normalized()), 0.45); getr = 0.4
+	if vom_held: h.untat(self, "angriff")
 	if hp <= 0.0:
-		tot = true; st = "tod"; t = 0.0; fig.spiel("tod" if randf() < 0.5 else "tod2"); fig.blitz(false); if vom_held: h.untat(self, "mord")
+		tot = true; st = "tod"; t = 0.0; fig.blitz(false); fig.redet = false; leiche = Tod.neu(h, self, fig, {"art": "mensch", "yaw": yaw, "von": von, "wucht": wucht, "gr": b.get("gr", 1.0), "frau": b.has("frau"), "liegen": 34.0}); if vom_held: h.untat(self, "mord")
 		return
 	if wache: st = "kampf"; opfer = null
 	else: angst()
+# haupt.gd: darf der Tote jetzt gelöscht werden?
+func fertig() -> bool: return tot and (leiche == null or leiche.fertig())
 func angst() -> void:
 	if tot or drin or geist: return
 	if wache: st = "kampf"; t = 0.0; return
@@ -84,7 +90,11 @@ func _lauf(dt: float, n: Vector3, v: float) -> float:
 func schritt(dt: float) -> void:
 	t += dt; cd -= dt; ruf_t -= dt; var p: Vector3 = h.held.position; var d := position.distance_to(p)
 	if blitzt > 0.0: blitzt -= dt; if blitzt <= 0.0: fig.blitz(false)
-	if tot: fig.schritt(dt, d); return
+	if tot:
+		if leiche: leiche.schritt(dt)
+		return
+	if starr > 0.0: starr -= dt; return
+	if getr > 0.0: getr -= dt; position = W.geh(position, stoss * dt, 0.3); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9)); fig.schritt(dt, d); return
 	if drin:
 		if fmod(t, 2.0) < dt and _was() != "schlaf": plan()
 		return

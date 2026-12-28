@@ -37,12 +37,14 @@ static func neu(n: String, gr := 1.0) -> Figur:
 # weicher Bodenfleck, wenn echte Schatten ausgeschaltet sind
 static var fleckm: StandardMaterial3D
 static var fleck_an := false
+static var _fleckn := {}
 var fleck: MeshInstance3D
 func _fleck(gr: float) -> void:
 	if fleckm == null:
 		var g := Gradient.new(); g.colors = PackedColorArray([Color(0, 0, 0, 0.62), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0)]); g.offsets = PackedFloat32Array([0, 0.5, 1]); var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(0.5, 0.0); t.width = 64; t.height = 64
 		fleckm = StandardMaterial3D.new(); fleckm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fleckm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fleckm.albedo_texture = t; fleckm.render_priority = -1
-	fleck = MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.5, 1.5) * gr; q.material = fleckm; fleck.mesh = q; fleck.cast_shadow = 0; fleck.visible = false; add_child(fleck)
+	fleck = MeshInstance3D.new(); if not _fleckn.has(gr): var q := PlaneMesh.new(); q.size = Vector2(1.5, 1.5) * gr; q.material = fleckm; _fleckn[gr] = q
+	fleck.mesh = _fleckn[gr]; fleck.cast_shadow = 0; fleck.visible = false; add_child(fleck)
 
 func hat(n: String) -> bool: return ap.has_animation(n)
 func spiel(n: String, tempo := 1.0, neu_ := false) -> void:
@@ -55,11 +57,51 @@ func spiel(n: String, tempo := 1.0, neu_ := false) -> void:
 func dauer(n: String) -> float: return ap.get_animation(n).length if ap.has_animation(n) else 1.0
 func in_zeit(n: String, t: float) -> void: spiel(n, dauer(n) / maxf(0.05, t), true)
 
+# gedämpfte Feder für Treffer: x = nach vorn/hinten, y = zur Seite (aus Sicht der Figur)
+var _ruck := Vector2.ZERO
+var _rv := Vector2.ZERO
+var _rk: Array = []          # [Knochen, unveränderte Drehung]
+func ruck(richtung: Vector3, kraft: float) -> void:
+	var l := global_basis.orthonormalized().inverse() * richtung; _rv += Vector2(l.z, l.x) * 5.5 * kraft; _rv = _rv.limit_length(14.0)
+# passende Trefferaufnahme: r = Richtung, in die der Schlag treibt
+func treffclip(r: Vector3) -> String:
+	if not mensch: return "treffer"
+	var l := global_basis.orthonormalized().inverse() * r; return "treffer_l" if l.x > 0.75 else "treffer_r" if l.x < -0.75 else "treffer_v" if l.z > 0.0 else "treffer"
+func ruhe() -> void:
+	_ruck = Vector2.ZERO; _rv = Vector2.ZERO; rotation.x = 0.0; rotation.z = 0.0
+	for k in _rk: sk.set_bone_pose_rotation(k[0], k[1])
+	_rk.clear()
+static var _biegsam := ["spine1", "chest", "neck"]
+func _feder(dt: float) -> void:
+	var n := maxi(1, ceili(dt / 0.02)); var e := minf(dt, 0.12) / n
+	for i in n: _rv += (-_ruck * 170.0 - _rv * 15.0) * e; _ruck += _rv * e
+	if _ruck.length_squared() + _rv.length_squared() < 0.0004: _ruck = Vector2.ZERO; _rv = Vector2.ZERO; rotation.x = 0.0; rotation.z = 0.0; return
+	if not mensch: rotation.x = _ruck.x * 0.35; rotation.z = -_ruck.y * 0.45; return
+	var a := Vector3(_ruck.x, 0, -_ruck.y); var l := a.length(); if l < 0.002: return
+	a /= l; var s := sk.global_basis.orthonormalized().inverse() * (global_basis.orthonormalized() * a)
+	for i in 3:
+		var k := sk.find_bone(_biegsam[i]); if k < 0: continue
+		var q := sk.get_bone_pose_rotation(k); _rk.append([k, q]); var ax := (sk.get_bone_global_pose(k).basis.orthonormalized().inverse() * s).normalized(); sk.set_bone_pose_rotation(k, q * Quaternion(ax, l * [0.45, 0.4, -0.25][i]))
+
+# Kamera einmal je Bild merken: was nicht im Bild ist, wird nur selten bewegt
+static var _kb := -1
+static var _kp := Vector3.ZERO
+static var _kv := Vector3.FORWARD
+func _im_bild() -> bool:
+	var b := Engine.get_process_frames()
+	if b != _kb: _kb = b; var c := get_viewport().get_camera_3d(); if c: _kp = c.global_position; _kv = -c.global_basis.z
+	var r := global_position - _kp; var l := r.length(); return l < 6.0 or r.dot(_kv) > l * 0.42
+
 func schritt(dt: float, d := 0.0) -> void:
-	# entfernte Figuren seltener bewegen
+	# entfernte und nicht sichtbare Figuren seltener bewegen
 	_acc += dt; var takt := 0.0 if d < 16.0 else 0.05 if d < 32.0 else 0.11 if d < 60.0 else 0.25
+	if takt < 0.25 and d > 0.0 and _acc < 0.25 and not _im_bild(): return
 	if _acc < takt: return
-	ap.advance(_acc); fleck.visible = fleck_an and not has_meta("gm") and d < 45.0
+	if not _rk.is_empty():
+		for k in _rk: sk.set_bone_pose_rotation(k[0], k[1])
+		_rk.clear()
+	ap.advance(_acc); if _rv != Vector2.ZERO or _ruck != Vector2.ZERO: _feder(_acc)
+	fleck.visible = fleck_an and not has_meta("gm") and d < 45.0
 	if fleck.visible: var o := fleck.get_parent_node_3d().global_position; fleck.global_position = Vector3(o.x, W.H(o.x, o.z) + 0.06, o.z); var n := Vector3.UP if W.kerker else W.nrm(o.x, o.z); fleck.global_basis = Basis(Quaternion(Vector3.UP, n))
 	if kopf and d < 14.0:
 		_blink -= _acc; if _blink < -0.13: _blink = randf_range(1.6, 5.0)
@@ -76,7 +118,7 @@ func geist(farbe := Color(0.45, 0.72, 1.0)) -> void:
 	for m in netze: m.material_override = gm; m.cast_shadow = 0
 	set_meta("gm", gm)
 func geist_a(a: float) -> void: if has_meta("gm"): get_meta("gm").set_shader_parameter("staerke", a)
-var _treff: StandardMaterial3D
+static var _treff: StandardMaterial3D
 func blitz(an: bool) -> void:
 	if an and _treff == null: _treff = StandardMaterial3D.new(); _treff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _treff.albedo_color = Color(1, 0.85, 0.8, 0.5); _treff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for m in netze: m.material_overlay = _treff if an else null
