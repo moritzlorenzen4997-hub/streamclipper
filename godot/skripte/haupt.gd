@@ -47,7 +47,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); beg = Begegnungen.new(self); add_child(beg); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -72,6 +72,7 @@ func _rundgang() -> void:
 		for x in n:
 			var f := Figur.neu(x); schau.add_child(f); f.position = p + Vector3((i % 9 - 4) * 1.1, 0, 5.0 + i / 9 * 1.6); f.position.y = W.H(f.position.x, f.position.z); f.spiel("steh"); f.schritt(0.1); l.append(f); i += 1
 			if i % 6 == 0: bal.value = 100.0 * i / n.size() * 0.5; await get_tree().process_frame
+		var vb := Node3D.new(); schau.add_child(vb); vb.position = p + Vector3(-5, 0, 4); Tod.vorwaermen(vb)
 		for k in _TREFF: k.call(l)
 		for a in ["blut", "funken", "saft", "staub", "heil", "platsch", "seele", "schatten", "feuer"]: fx(a, p + Vector3(0, 1, 3))
 		for d in [{"art": "truhe", "id": "x"}, {"art": "brett", "id": "x"}, {"art": "eingang", "id": "x"}, {"art": "mond", "id": "x"}, {"art": "pflanze", "id": "x"}, {"art": "ei", "id": "kreis"}]: d["p"] = p + Vector3(-3, 0, 6); _baue(d); l.append(d.n3)
@@ -86,7 +87,7 @@ func _rundgang() -> void:
 		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
 	schau.queue_free(); while not WorkerThreadPool.is_group_task_completed(g): await get_tree().process_frame
-	WorkerThreadPool.wait_for_group_task_completion(g); await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
+	WorkerThreadPool.wait_for_group_task_completion(g); W._gruppe = -1; await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
 var _TREFF := [func(l: Array): l[0].blitz(true), func(l: Array): l[1].geist(), func(l: Array): for f in l: if f.mensch: f.gib("w_schwert"); f.gib("schild_0", "shield"); return]
 
 func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
@@ -123,6 +124,9 @@ func _notification(w: int) -> void:
 		elif zustand == "menue": ui.zu()
 		elif zustand == "rede": ui.weiter()
 		elif zustand == "titel": get_tree().quit()
+# Der letzte Schlag gegen einen Boss läuft kurz in Zeitlupe
+func _zeitlupe(_w, dauer: float) -> void:
+	Engine.time_scale = 0.3; await get_tree().create_timer(dauer * 0.5, true, false, true).timeout; Engine.time_scale = 1.0
 func held_tot() -> void:
 	zustand = "tot"; await get_tree().create_timer(2.6).timeout
 	S.d.hp = S.max_hp() * 0.6; var v := int(int(S.d.gold) * 0.1); S.d.gold = int(S.d.gold) - v
@@ -239,7 +243,10 @@ func _bewohner() -> void:
 			if S.d.tot.has(b.id) and (int(S.d.tot[b.id]) < 0 or int(S.d.tag) < int(S.d.tot[b.id])): continue
 			var n := Buerger.new(self, b); add_child(n); leute[b.id] = n; return
 		elif da and (d > 150 or kerker != null): leute[b.id].queue_free(); leute.erase(b.id)
+# Zeugen holen die Wachen: eine Zeit lang kommen sie aus dem ganzen Dorf
+var _alarm := -1.0
 func untat(b: Buerger, was: String) -> void:
+	_alarm = zeit + 75.0
 	if was == "mord":
 		S.verbrechen(b.b.z, 130 if not b.wache else 180, "Mord"); S.d.getoetet = int(S.d.getoetet) + 1; S.d.unschuldig = int(S.d.unschuldig) + 1; var einzig: bool = not b.wache
 		S.d.tot[b.id] = -1 if einzig else int(S.d.tag) + 2; S.gold(randi_range(4, 16)); S.erfahrung(5)
@@ -648,7 +655,8 @@ func _wirkung(q: Vector3, r: float, n: float, art: String) -> void:
 	if n <= 0.0: return
 	var v := Vector3(held.position.x - q.x, 0, held.position.z - q.z)
 	if v.length() < r: held.schaden(n, q, art); held.stoss = (v.normalized() if v.length() > 0.2 else -Vector3(sin(held.yaw), 0, cos(held.yaw))) * 7.0
-	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false)
+	for w in wesen: if w.lebt() and w.position.distance_to(q) < r: w.treffer(n * 2, q, false, 1.0)
+	for b in leute.values(): if b.lebt() and b.position.distance_to(q) < r: b.treffer(n * 2, q, false, 1.0)
 func _tornado() -> Node3D:
 	var n := Node3D.new(); for i in 3: var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 9.0 - i * 2.2; c.bottom_radius = 0.9 - i * 0.2; c.height = 34; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 24; c.rings = 8; var s := ShaderMaterial.new(); s.shader = load("res://shader/tornado.gdshader"); s.set_shader_parameter("rausch", u.rausch); s.set_shader_parameter("v", 0.5 + i * 0.35); c.material = s; m.mesh = c; m.position.y = 16.5; m.cast_shadow = 0; n.add_child(m)
 	# aufgewirbelter Staub am Fuß und kreisende Trümmer
@@ -681,7 +689,7 @@ func _orte() -> void:
 	if neu != "": S.sag(neu, "gross"); S.erfahrung(10); Ton.stinger("fund"); sichern()
 	gebiet = "EBDS"[W.zone(p.x, p.z)] if Vector2(p.x, p.z).length() > 60 else "H"
 	if S.sterne(gebiet) >= 3 and ruhig and randf() < 0.012 and not wesen.any(func(w): return w.art == "jaeger"): for i in 2: var w := setze("jaeger", _platz(p + Vector3(20, 0, i * 3 - 14))); w.st = "jagd"; w.zorn = 60
-	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and b.position.distance_to(p) < 16: b.st = "kampf"; b.opfer = null
+	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and b.position.distance_to(p) < (80.0 if zeit < _alarm else 18.0): b.st = "kampf"; b.opfer = null
 
 # ── Takt ──
 func _process(dt: float) -> void:
@@ -697,9 +705,9 @@ func _process(dt: float) -> void:
 	for w in wesen.duplicate():
 		if w.position.distance_squared_to(held.position) < 8100.0: if zustand != "rede": w.schritt(dt)
 		w.visible = w.position.distance_squared_to(held.position) < 7225.0
-		if w.tot and w.t > 6.0: wesen.erase(w); w.queue_free()
+		if w.fertig(): wesen.erase(w); w.queue_free()
 		elif w.has_meta("rache") and w.lebt() and zustand == "spiel": w._geh(dt, held.position, 4.6); w.rotation.y = 0; if w.position.distance_to(held.position) < 1.0 and w.cd < 0: w.cd = 1.0; held.schaden(2, w.position)
-	for b in leute.values(): b.schritt(dt); if b.tot and b.t > 40.0: leute.erase(b.id); b.queue_free()
+	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
 	_flieg(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt

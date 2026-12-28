@@ -135,8 +135,10 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 
 # Wegsuche im Umkreis der Dörfer. Die Netze entstehen beim Laden in einem Nebenfaden, sonst hakt es beim Betreten eines Dorfs
 func orte_() -> Array: return info.zonen + info.get("weiler", []) + [{"id": "H", "v": [0, 0], "r": 40}]
+var _gruppe := -1
+func _exit_tree() -> void: if _gruppe >= 0: WorkerThreadPool.wait_for_group_task_completion(_gruppe); _gruppe = -1
 func netz_bauen() -> int:
-	return WorkerThreadPool.add_group_task(_netz.bind(orte_()), orte_().size(), 2)
+	_gruppe = WorkerThreadPool.add_group_task(_netz.bind(orte_()), orte_().size(), 2); return _gruppe
 func _netz(nr: int, l: Array) -> void:
 	var z: Dictionary = l[nr]; var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
 	for j in n: for i in n:

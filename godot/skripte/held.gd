@@ -65,10 +65,12 @@ func schaden(n: float, von: Vector3, art := "") -> void:
 	if art == "fluch": fluch = 8.0 * (0.5 if S.hat("ring") else 1.0)
 	if art == "brand": brand = 3.0
 	h.fx("blut", position + Vector3(0, 1.2, 0))
-	if S.d.hp <= 0.0: st = "tod"; t = 0.0; fig.spiel("tod"); h.held_tot()
+	if S.d.hp <= 0.0: st = "tod"; t = 0.0; leiche = Tod.neu(h, self, fig, {"art": "held", "yaw": yaw, "von": von, "wucht": clampf(n / 60.0, 0.0, 1.0)}); h.held_tot()
 	elif n > 5.0 and st != "schlag": st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
 
 func schritt(dt: float, e: Dictionary) -> void:
+	if leiche and st == "tod": leiche.schritt(dt); _kamera(dt, e); return
+	elif leiche: leiche.loesen(); leiche = null
 	t += dt; letzter += dt; schutz = maxf(0.0, schutz - dt); rampe = maxf(0.0, rampe - dt * 2.0); var d := S.d
 	if fluch > 0.0: fluch -= dt; d.hp = maxf(1.0, d.hp - dt * 1.6)
 	if brand > 0.0: brand -= dt; d.hp = maxf(1.0, d.hp - dt * 4.0)
@@ -129,6 +131,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	_kamera(dt, e)
 
 var seite := 1.0
+var leiche: Tod = null
 var schulter := 1.0
 var stoss := Vector3.ZERO
 const LANG := {"pferd": 0.95, "kuh": 0.85, "baer": 0.75, "reh": 0.6, "eber": 0.45, "schwein": 0.45, "schaf": 0.4, "ziege": 0.4, "wolf": 0.5, "graumaul": 0.9}
@@ -152,7 +155,7 @@ func _platz_kamera() -> void:
 	for w in l:
 		if absf(w.position.x - k.x) > 5.0 or absf(w.position.z - k.z) > 5.0: continue
 		var hoch_: float = w.hoch if "hoch" in w else 1.85 if not w is Hund else 0.8; if k.y > w.position.y + hoch_ + 0.5: continue
-		var r: float = (w.rad if "rad" in w else 0.35) + 0.45; var weg := false
+		var r: float = (w.rad if "rad" in w else 0.35) + 0.45; var weg := false; if "tot" in w and w.tot: hoch_ = 0.3
 		for i in 3: var q := k.lerp(kopf, i * 0.17); var d: Vector3 = _leib(w, q) if w is Wesen else Vector3(q.x - w.position.x, 0, q.z - w.position.z); if d.length() < r and q.y < w.position.y + hoch_ + 0.35: weg = true
 		if weg: neu.append(w)
 	for w in _aus: if is_instance_valid(w) and not w in neu and w.fig: w.fig.schatten_nur(false)

@@ -31,6 +31,7 @@ var art := "mensch"
 var redet := 0.0
 var leiche: Tod = null
 var starr := 0.0
+var _suche := 0.0
 var getr := 0.0
 
 func _init(haupt: Haupt, e: Dictionary) -> void:
@@ -133,7 +134,7 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 	var o = opfer if opfer != null and is_instance_valid(opfer) and opfer.lebt() else null
 	if o == null and S.sterne(b.z) == 0: st = "frei"; plan(); return
 	var zp: Vector3 = o.position if o else p; var dz := position.distance_to(zp)
-	if o == null and (S.d.hp <= 0.0 or d > 55.0): st = "frei"; plan(); return
+	if o == null and (S.d.hp <= 0.0 or d > 95.0): st = "frei"; plan(); return
 	if o == null and h.verhaftung(self, d): fig.spiel("kampf"); return
 	if phase > 0:
 		if phase == 1 and t > 0.45:
@@ -145,4 +146,11 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 		yaw = lerp_angle(yaw, atan2(zp.x - position.x, zp.z - position.z), minf(1, dt * 8))
 		if cd < 0.0: phase = 1; t = 0.0; fig.in_zeit(["hieb", "hieb2", "hieb3"][randi() % 3], 0.9)
 		else: fig.spiel("kampf")
-	else: _lauf(dt, zp, 4.5); fig.spiel("kampflauf")
+	else:
+		# weite Wege um die Häuser herum, das letzte Stück geradeaus
+		var nz := zp; _suche -= dt
+		if dz > 6.0:
+			if _suche < 0.0: _suche = 1.5; pfad = W.weg(position, zp); pi_ = 0
+			while pi_ < pfad.size() and Vector2(position.x, position.z).distance_to(pfad[pi_]) < 1.2: pi_ += 1
+			if pi_ < pfad.size(): nz = Vector3(pfad[pi_].x, position.y, pfad[pi_].y)
+		_lauf(dt, nz, 4.5 if dz < 14.0 else 5.4); fig.spiel("kampflauf")

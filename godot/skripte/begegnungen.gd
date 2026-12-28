@@ -101,7 +101,7 @@ class Reisender extends Buerger:
 	var vor: Reisender = null
 	var typ := {}
 	var stumm := false
-	var starr := false       # dreht sich nicht zum Helden
+	var reglos := false       # dreht sich nicht zum Helden
 	var nach := Callable()
 	var feind = null
 	var vorher := "weg"
@@ -120,10 +120,10 @@ class Reisender extends Buerger:
 		if d > 40.0 and _acc < (0.1 if d < 75.0 else 0.22): return
 		var q := minf(_acc, 0.25); _acc = 0.0; visible = d < 105.0; super(q)
 	func angst() -> void: if not geist and not ruhig_: super()
-	func treffer(n: float, von: Vector3, vom_held := true) -> void:
+	func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 		# im Getümmel trifft man keine Verbündeten
 		if vom_held and (lei.t < lei.frist or h.wesen.any(func(w): return w.lebt() and not w.a.has("tier") and w.st in ["jagd", "angriff", "getroffen", "wurf"] and w.position.distance_squared_to(position) < 100.0)): return
-		var o = opfer; var vt := tot; ruhig_ = not vom_held; super(n, von, vom_held); ruhig_ = false
+		var o = opfer; var vt := tot; ruhig_ = not vom_held; super(n, von, vom_held, wucht); ruhig_ = false
 		if tot and not vt: S.d.tot.erase(id); lei._gestorben(self, vom_held)
 		elif not tot and not vom_held:
 			if o != null and is_instance_valid(o) and o.lebt(): opfer = o; st = "kampf"
@@ -166,7 +166,7 @@ class Reisender extends Buerger:
 				else:
 					fig.spiel(halt)
 					if schau != null: _drehe(schau, dt)
-					elif d < 7.0 and not starr: _drehe(p, dt, 3.0)
+					elif d < 7.0 and not reglos: _drehe(p, dt, 3.0)
 
 # ── Aufbau ──
 func _init(haupt: Haupt) -> void:
@@ -431,7 +431,7 @@ func sprich(b) -> bool:
 	# wird am Anfang von Haupt.sprich gefragt; true = erledigt
 	if not b is Reisender: return false
 	h.partner = b; if b.e != null and b.e.id != "" and not b.e.aus and has_method("_r_" + b.e.id) and b.danke == "":
-		if not b.starr: b.st = "rede"; b.t = 0.0
+		if not b.reglos: b.st = "rede"; b.t = 0.0
 		call("_r_" + b.e.id, b.e, b); return true
 	b.st = "rede"; b.t = 0.0; if b.danke != "": sag(b, [b.danke]); return true
 	_plausch(b); return true
@@ -513,7 +513,7 @@ func _entlass(f: Fall, dank := "") -> void:
 	# Beteiligte gehen als gewöhnliche Reisende ihres Weges
 	f.fertig = true
 	for b in f.b: if is_instance_valid(b) and b.lebt() and not b in reisende:
-		b.e = null; b.danke = dank; b.starr = false; b.schau = null; reisende.append(b); b.v = 2.0 if b.b.beruf == "kind" else 1.35; var l := wegpunkte(b.position, 0.0, 30.0); b.halt = "steh"
+		b.e = null; b.danke = dank; b.reglos = false; b.schau = null; reisende.append(b); b.v = 2.0 if b.b.beruf == "kind" else 1.35; var l := wegpunkte(b.position, 0.0, 30.0); b.halt = "steh"
 		if l.size():
 			var g: Array = l[0]
 			for q in l: if punkt(q[0], q[1]).distance_squared_to(b.position) < punkt(g[0], g[1]).distance_squared_to(b.position): g = q
@@ -556,11 +556,11 @@ func _r_hilfe(f: Fall, b: Reisender) -> void:
 # 2 Holzfäller unter dem Stamm
 func _b_holz(f: Fall) -> void:
 	_m(f, "Holzfäller Veit", "m_bauer3", Vector3.ZERO, "lieg", {"wache": false})
-	_bau(f, func(): var b: Reisender = f.b[0]; b.starr = true; b.yaw = 0.0; var m := _prop(f, "baeume/tot_0", b.position + Vector3(-2.6, 0, -0.7), 0.0, 1.15, Vector3(0, 0, -PI / 2 + 0.06), 0.55); f.x["m"] = m)
+	_bau(f, func(): var b: Reisender = f.b[0]; b.reglos = true; b.yaw = 0.0; var m := _prop(f, "baeume/tot_0", b.position + Vector3(-2.6, 0, -0.7), 0.0, 1.15, Vector3(0, 0, -PI / 2 + 0.06), 0.55); f.x["m"] = m)
 func _s_holz(f: Fall, _dt: float) -> void:
 	if f.s == 0 and _fern(f) < 32.0 and is_instance_valid(f.b[0]): f.s = 1; ton("knarren", "", 0.8, f.p); h.ui.ruf(f.b[0], "Hallo? Hier unten! Unter dem Baum!"); S.sag("Jemand flucht sehr ausführlich im Wald.")
 func _r_holz(f: Fall, b: Reisender) -> void:
-	var frei := func(gold: int, ruf: int, z: String): Ton.spiel("dig"); h.fx("staub", f.p); h.held.wackel = 0.4; var tw := create_tween(); tw.tween_property(f.x.m, "position", f.x.m.position + Vector3(0, -0.1, 2.2), 0.7); b.halt = "steh"; b.starr = false; _lohn(gold, ruf, 25); S.nimm("holz", 3); sag(b, [z]); _entlass(f, "Der Baum und ich, wir sind quitt.")
+	var frei := func(gold: int, ruf: int, z: String): Ton.spiel("dig"); h.fx("staub", f.p); h.held.wackel = 0.4; var tw := create_tween(); tw.tween_property(f.x.m, "position", f.x.m.position + Vector3(0, -0.1, 2.2), 0.7); b.halt = "steh"; b.reglos = false; _lohn(gold, ruf, 25); S.nimm("holz", 3); sag(b, [z]); _entlass(f, "Der Baum und ich, wir sind quitt.")
 	frag(b, ["Erst sagte ich: Der fällt nach links. Dann sagte der Baum: nein.", "Nichts gebrochen, glaube ich. Außer meinem Stolz."], "Kriegst du das Ding von mir runter?", [
 		["Einen Hebel ansetzen (1 Holz)", func(): S.nimm("holz", -1); frei.call(15, 6, "Ein Hebel! Dreißig Jahre im Wald, und nie habe ich an einen Hebel gedacht.")] if S.hab("holz") > 0 else null,
 		["Mit bloßen Händen anheben", func():
@@ -686,7 +686,7 @@ func _trinke(f: Fall, b: Reisender) -> void:
 # 8 Streit um eine Kuh
 func _b_kuh(f: Fall) -> void:
 	_m(f, "Bauer Ruprecht", "m_bauer1", Vector3(1.9, 0, 0), "steh2"); _m(f, "Bäuerin Notburga", "f_6", Vector3(-1.9, 0, 0), "stehf"); _w(f, "kuh", Vector3(0, 0, 2.2))
-	_bau(f, func(): for i in 2: f.b[i].schau = f.b[1 - i].position; f.b[i].starr = true)
+	_bau(f, func(): for i in 2: f.b[i].schau = f.b[1 - i].position; f.b[i].reglos = true)
 func _s_kuh(f: Fall, dt: float) -> void:
 	f.x["rt"] = float(f.x.get("rt", 0.0)) - dt
 	if f.w.size() and (not is_instance_valid(f.w[0]) or f.w[0].tot): f.fertig = true; return
@@ -765,7 +765,7 @@ func _r_imker(f: Fall, b: Reisender) -> void:
 
 # 12 Jäger und Reh
 func _b_jaeger(f: Fall) -> void:
-	_m(f, "Jäger Wieland", "m_bauer5", Vector3.ZERO, "steh3", {"zeug": "w_bogen", "kn": "weapon_bow"}); _bau(f, func(): var b: Reisender = f.b[0]; b.starr = true; var v := (f.p - h.held.position).normalized(); b.schau = f.p + v * 10.0)
+	_m(f, "Jäger Wieland", "m_bauer5", Vector3.ZERO, "steh3", {"zeug": "w_bogen", "kn": "weapon_bow"}); _bau(f, func(): var b: Reisender = f.b[0]; b.reglos = true; var v := (f.p - h.held.position).normalized(); b.schau = f.p + v * 10.0)
 func _s_jaeger(f: Fall, dt: float) -> void:
 	var b = f.b[0]; if not is_instance_valid(b): f.fertig = true; return
 	if f.s == 0 and _fern(f) < 15.0: f.s = 1; h.ui.ruf(b, "Pssst!")
@@ -774,9 +774,9 @@ func _s_jaeger(f: Fall, dt: float) -> void:
 	var w = f.w[0]; f.x["r"] = float(f.x.r) + dt; if w.tot: return
 	var l := _puppe(w, dt, f.x.ziel, 1.1, "geh"); if l < 0.8: w.fig.spiel("steh2")
 	if f.x.r > 2.5 and h.held.tempo > 0.8 and w.position.distance_to(h.held.position) < 26.0:
-		w.knie = false; w.st = "flucht"; w.t = 0.0; f.s = 3; f.x["ergebnis"] = "weg"; h.ui.ruf(b, "… Da läuft es. Danke. Vielen Dank."); b.schau = null; b.starr = false; return
+		w.knie = false; w.st = "flucht"; w.t = 0.0; f.s = 3; f.x["ergebnis"] = "weg"; h.ui.ruf(b, "… Da läuft es. Danke. Vielen Dank."); b.schau = null; b.reglos = false; return
 	if f.x.r > 11.0 or (l < 0.8 and f.x.r > 6.0):
-		f.s = 3; f.x["ergebnis"] = "da"; b.schau = w.position; b.fig.in_zeit("schuss", 0.9); b.halt = "steh"; Ton.bei("swing", b.position, 0.8); w.knie = false; w.treffer(9999.0, b.position, false); h.ui.ruf(b, "Hab dich."); b.starr = false; b.schau = null
+		f.s = 3; f.x["ergebnis"] = "da"; b.schau = w.position; b.fig.in_zeit("schuss", 0.9); b.halt = "steh"; Ton.bei("swing", b.position, 0.8); w.knie = false; w.treffer(9999.0, b.position, false); h.ui.ruf(b, "Hab dich."); b.reglos = false; b.schau = null
 func _r_jaeger(f: Fall, b: Reisender) -> void:
 	if f.s < 2:
 		frag(b, [], "Leise! Da vorn kommt gleich ein Reh. Steh still wie ein Baum, dann teilen wir.", [
@@ -818,7 +818,7 @@ func _entlass_nur(f: Fall, dank: String) -> void: _entlass(f, dank); f.fertig = 
 # 15 Schatzsucher am Grabloch
 func _b_grabloch(f: Fall) -> void:
 	_m(f, "Schatzsucher Ignaz", "m_bauer6", Vector3(0, 0, 1.3), "ernte", {"zeug": "zeug_shovel"})
-	_bau(f, func(): _grube(f, f.p, 0.9); f.b[0].starr = true; f.b[0].schau = f.p; f.x["gut"] = randf() < 0.55)
+	_bau(f, func(): _grube(f, f.p, 0.9); f.b[0].reglos = true; f.b[0].schau = f.p; f.x["gut"] = randf() < 0.55)
 func _grube(f: Fall, p: Vector3, r: float) -> void:
 	if not _netz.has("grube"):
 		var c := CylinderMesh.new(); c.top_radius = 1.0; c.bottom_radius = 1.0; c.height = 0.02; c.radial_segments = 14; c.rings = 0; c.material = _farbe(Color(0.035, 0.025, 0.02), 1.0); _netz["grube"] = c; var s := SphereMesh.new(); s.radius = 0.6; s.height = 0.55; s.radial_segments = 10; s.rings = 5; s.material = _farbe(Color(0.17, 0.115, 0.075), 1.0); _netz["haufen"] = s
