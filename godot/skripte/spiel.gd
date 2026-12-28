@@ -6,40 +6,116 @@ const DATEI := "user://spielstand.json"
 var g: Dictionary                       # Geschichte aus der ersten Fassung
 var d: Dictionary
 const ZID := ["E", "B", "D", "S"]
-const WAFFEN := {
-	"schatten": {"n": "Schattenklinge", "m": "", "s": 15.0, "t": 1.0, "r": 2.5, "i": "Dein Säbel. Er brennt, wenn du es willst.", "stufen": {"essenz": 1, "eisen": 2}},
-	"schwert": {"n": "Eisenschwert", "m": "w_spatha", "s": 18.0, "t": 1.05, "r": 2.5, "i": "Schlicht, schnell, ehrlich.", "rez": {"eisen": 4, "holz": 1, "leder": 1}},
-	"falcata": {"n": "Falcata", "m": "w_falcata", "s": 17.0, "t": 1.25, "r": 2.3, "i": "Leicht und sehr schnell.", "rez": {"eisen": 3, "leder": 2, "kohle": 1}},
-	"axt": {"n": "Doppelaxt", "m": "w_doppelaxt", "s": 27.0, "t": 0.78, "r": 2.5, "i": "Langsam, aber es bleibt selten jemand stehen.", "rez": {"eisen": 6, "holz": 3}},
-	"breit": {"n": "Breitschwert", "m": "w_breitschwert", "s": 23.0, "t": 0.95, "r": 2.8, "i": "Große Reichweite.", "rez": {"eisen": 7, "holz": 1, "leder": 2, "kohle": 2}},
-	"hammer": {"n": "Streitkolben", "m": "w_streitkolben", "s": 25.0, "t": 0.85, "r": 2.3, "i": "Zerschmettert Knochen und Stein.", "rez": {"eisen": 5, "holz": 2, "kohle": 2}, "gut": ["skelett", "golem", "gloeckner", "koloss"]},
-	"dornen": {"n": "Dornenklinge", "m": "w_khopesh", "s": 22.0, "t": 1.1, "r": 2.6, "i": "Jeder Treffer gibt dir etwas Leben zurück.", "rez": {"eisen": 5, "ranke": 6, "essenz": 1}, "saug": 0.12},
-	"glut": {"n": "Glutaxt", "m": "w_zweihandaxt", "s": 32.0, "t": 0.85, "r": 2.8, "i": "Setzt Gegner in Brand.", "rez": {"eisen": 8, "glut": 3, "kohle": 4}, "brand": 1},
-	"geist": {"n": "Geisterschneide", "m": "w_rhomphaia", "s": 29.0, "t": 1.15, "r": 3.0, "i": "Trifft, was keinen Körper hat. Lädt Schattenfeuer auf.", "rez": {"eisen": 6, "essenz": 6, "silber": 2}, "mana": 4},
-	"koenig": {"n": "Königsklinge", "m": "w_langschwert", "s": 34.0, "t": 1.1, "r": 2.8, "i": "Steckte im Stein. Jetzt nicht mehr."}
-}
-const STOFF := {"eisen": ["Eisenerz", 8], "holz": ["Holz", 3], "leder": ["Leder", 7], "kohle": ["Kohle", 5], "ranke": ["Rankenfaser", 9], "essenz": ["Geisteressenz", 18], "glut": ["Glutkern", 26], "silber": ["Mondsilber", 32], "fleisch": ["Fleisch", 6], "fisch": ["Fisch", 7], "blume": ["Heilkraut", 5], "trank": ["Heiltrank", 22]}
+const STOFF := Rpg.STOFF
 
 func _init() -> void:
 	g = JSON.parse_string(FileAccess.get_file_as_string("res://daten/geschichte.json")); neu()
 
 func neu() -> void:
-	d = {"gold": 25, "xp": 0, "stufe": 1, "hp": 100.0, "mp": 60.0, "ruf": 0, "kopfgeld": {"E": 0, "B": 0, "D": 0, "S": 0, "H": 0}, "q": {"E": 0, "B": 0, "D": 0, "S": 0}, "n": {"E": 0, "B": 0, "D": 0, "S": 0}, "s": {}, "sn": {}, "stoff": {"trank": 3, "eisen": 2, "holz": 2}, "waffen": {"schatten": 0}, "guete": {}, "waffe": "schatten", "ruestung": 0, "tal": [], "tot": {}, "pos": [], "stunde": 9.0, "tag": 1, "orte": [], "truhen": [], "kerker": [], "eier": [], "hund": false, "aushang": [], "lampen": [], "steine": [], "bluete": [], "puppe": 0, "ende": 0, "gnade": 0, "getoetet": 0, "unschuldig": 0, "opt": d.get("opt", {"qual": -1, "ton": 1.0, "musik": 0.6, "stimme": true, "schreck": true, "unschaerfe": true, "fps": false})}
+	d = {"gold": 25, "xp": 0, "stufe": 1, "hp": 100.0, "mp": 60.0, "ruf": 0, "kopfgeld": {"E": 0, "B": 0, "D": 0, "S": 0, "H": 0}, "q": {"E": 0, "B": 0, "D": 0, "S": 0}, "n": {"E": 0, "B": 0, "D": 0, "S": 0}, "s": {}, "sn": {}, "stoff": {"trank": 3, "eisen": 2, "holz": 2}, "figur": {"n": "Wanderer", "her": "", "umhang": 0, "flamme": 0, "gr": 1.0}, "att": {"kraft": 3, "geschick": 3, "zaeh": 3, "geist": 3, "glueck": 3}, "punkte": 0, "fp": 1, "koennen": {"bolzen": 1}, "zauber": ["bolzen", "", ""], "inv": [], "an": {}, "gilde": {}, "tal": [], "tot": {}, "pos": [], "stunde": 9.0, "tag": 1, "orte": [], "truhen": [], "kerker": [], "eier": [], "hund": false, "aushang": [], "lampen": [], "steine": [], "bluete": [], "puppe": 0, "ende": 0, "gnade": 0, "getoetet": 0, "unschuldig": 0, "opt": d.get("opt", {"qual": -1, "ton": 1.0, "musik": 0.6, "stimme": true, "schreck": true, "unschaerfe": true, "fps": false})}
+	var w := Rpg.neu("waffe", "schatten", 1, 1); w.n = "Schattenklinge"; w.w = {}; w["id"] = "schatten"; d.inv.append(w); d.an["waffe"] = w.u; rechne()
 
 func gibt() -> bool: return FileAccess.file_exists(DATEI)
+# Das Schreiben auf den Handyspeicher kann stocken, darum im Nebenfaden und erst in eine Zweitdatei
+var _schreiber: Thread
 func speichern() -> void:
-	var f := FileAccess.open(DATEI, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(d))
+	var t := JSON.stringify(d); _sperre.lock(); _text = t; var lauf := _schreibt; _schreibt = true; _sperre.unlock()
+	if lauf: return
+	warte(); _schreiber = Thread.new(); _schreiber.start(_schreib)
+var _sperre := Mutex.new()
+var _text := ""
+var _schreibt := false
+func _schreib() -> void:
+	while true:
+		_sperre.lock(); var t := _text; _text = ""; if t == "": _schreibt = false
+		_sperre.unlock()
+		if t == "": return
+		var f := FileAccess.open(DATEI + ".neu", FileAccess.WRITE)
+		if f: f.store_string(t); f.close(); DirAccess.rename_absolute(DATEI + ".neu", DATEI)
+func warte() -> void: if _schreiber: _schreiber.wait_to_finish(); _schreiber = null
+func _exit_tree() -> void: warte()
 func laden() -> void:
 	if not gibt(): return
 	var x = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
 	if x is Dictionary:
 		neu()
+		var alt: bool = not x.has("inv"); if alt: d.inv = []; d.an = {}
 		for k in x: d[k] = x[k]
+		if alt: _umzug(x)
+		rechne()
+
+# Spielstände vor dem Rollenspielausbau: Waffen und Rüstung in Gegenstände umwandeln, Punkte nachreichen
+func _umzug(x: Dictionary) -> void:
+	var st := int(x.stufe); d.punkte = 2 * (st - 1) + 4; d.fp = st; d.figur = {"n": "Wanderer", "her": "alt", "umhang": 0, "flamme": 0, "gr": 1.0}
+	for k in x.get("waffen", {}):
+		var i: Dictionary = Rpg.einzig(k, st) if Rpg.EINZIG.has(k) else Rpg.neu("waffe", k, st, 1); if k == "schatten": i.n = "Schattenklinge"; i["id"] = "schatten"
+		i.plus = int(x.waffen[k]); d.inv.append(i); if x.get("waffe", "schatten") == k: d.an["waffe"] = i.u
+	var r := int(x.get("ruestung", 0)); var l := ["brust", "stiefel", "helm", "haende"]
+	for n in mini(r, 4): var i := Rpg.neu(l[n], l[n], st, 2 if r > 4 else 1); d.inv.append(i); d.an[l[n]] = i.u
+	for k in ["waffen", "waffe", "ruestung", "guete"]: d.erase(k)
 
 func sag(t: String, art := "") -> void: meldung.emit(t, art)
-func max_hp() -> float: return 90.0 + 12.0 * int(d.stufe) + 14.0 * int(d.ruestung)
-func max_mp() -> float: return 55.0 + 6.0 * int(d.stufe)
+
+# ── Attribute, Ausrüstung, Fähigkeiten ──
+var att := {}                # Attribute samt Ausrüstung (rechne() hält sie aktuell)
+var _an := {}                # Platz -> Gegenstand
+var _ruest := 0.0
+func rechne() -> void:
+	att = {"hp": 0, "mp": 0}; _an = {}; _ruest = 0.0
+	for k in Rpg.ATT: att[k] = int(d.att.get(k, 3))
+	for p in d.an:
+		for i in d.inv: if int(i.u) == int(d.an[p]): _an[p] = i
+	for i in _an.values():
+		_ruest += Rpg.ruestung(i)
+		for k in i.w: att[k] = int(att.get(k, 0)) + int(i.w[k])
+	_waffe = _an.get("waffe", {"typ": "schatten", "art": "waffe", "st": 1, "q": 0, "w": {}, "e": "", "n": "Schattenklinge", "id": "schatten", "u": 0}); d.hp = minf(float(d.get("hp", 100)), max_hp()); geaendert.emit()
+var _waffe := {}
+func an(platz: String) -> Dictionary: return _an.get(platz, {})
+func rang(k: String) -> int: return int(d.koennen.get(k, 0))
+func waffe() -> Dictionary: return Rpg.WAFFE[_waffe.typ]           # Grundform (Modell, Tempo, Reichweite, Kampfart)
+func waffending() -> Dictionary: return _waffe                      # das Stück selbst (Stufe, Seltenheit, Wirkung e)
+func effekt() -> String: return _waffe.get("e", "")
+func item(u) -> Dictionary:
+	for i in d.inv: if int(i.u) == int(u): return i
+	return {}
+func gib_item(i: Dictionary, still := false) -> void:
+	d.inv.append(i)
+	if not still: sag("%s (%s, Stufe %d)" % [i.n, Rpg.q_name(i), i.st], "beute%d" % int(i.q))
+	if d.inv.size() > 80: sag("Dein Rucksack ächzt. Verkauf oder zerlege etwas.")
+	geaendert.emit()
+func gib_einzig(id: String, st := 0) -> void: gib_item(Rpg.einzig(id, maxi(int(d.stufe), st)))
+func hat_einzig(id: String) -> bool: return d.inv.any(func(i): return i.get("id", "") == id)
+func anlegen(u) -> void:
+	var i := item(u); if i.is_empty(): return
+	d.an[i.art] = i.u; rechne()
+func ablegen(platz: String) -> void: if platz != "waffe": d.an.erase(platz); rechne()
+func getragen(u) -> bool: return d.an.values().any(func(x): return int(x) == int(u))
+func weg(u) -> void: if not getragen(u): d.inv = d.inv.filter(func(i): return int(i.u) != int(u)); geaendert.emit()
+func zerlege(u) -> void:
+	var i := item(u); if i.is_empty() or getragen(u): return
+	var r := Rpg.zerlegt(i); weg(u)
+	for k in r: nimm(k, r[k])
+func verkaufspreis(i: Dictionary) -> int: return maxi(1, roundi(Rpg.preis(i) * (0.4 + 0.1 * clampf(int(d.ruf) / 100.0, -1, 1) + 0.05 * rang("handel"))))
+func werte_auf(u) -> bool:
+	var i := item(u); if i.is_empty() or int(i.plus) >= 10: return false
+	var r := Rpg.aufwertung(i); if not genug(r): return false
+	for k in r: nimm(k, -int(r[k]), true)
+	i.plus = int(i.plus) + 1; rechne(); return true
+func att_plus(k: String) -> bool:
+	if int(d.punkte) < 1: return false
+	d.punkte = int(d.punkte) - 1; d.att[k] = int(d.att[k]) + 1; rechne(); return true
+func lernbar(k: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max)
+func lerne(k: String) -> bool:
+	if not lernbar(k): return false
+	d.fp = int(d.fp) - 1; d.koennen[k] = rang(k) + 1
+	if Rpg.KOENNEN[k].has("z") and not k in d.zauber: d.zauber[d.zauber.find("") if "" in d.zauber else 2] = k
+	geaendert.emit(); return true
+func max_hp() -> float: return 80.0 + 10.0 * int(d.stufe) + 7.0 * att.zaeh + att.hp
+func max_mp() -> float: return 50.0 + 2.0 * int(d.stufe) + 4.0 * att.geist + att.mp
+func krit() -> float: return 0.04 + 0.006 * att.geschick + 0.02 * rang("auge") + 0.002 * att.glueck + (0.15 if effekt() == "krit" else 0.0)
+# Anteil des Schadens, den die Rüstung schluckt
+func abwehr() -> float: var r: float = _ruest * (1.0 + 0.06 * rang("standfest")) + att.zaeh * 0.6; return r / (r + 34.0 + 8.0 * int(d.stufe))
+func ruestwert() -> int: return roundi(_ruest)
 func hat(t: String) -> bool: return t in d.tal
 func hab(k: String) -> int: return int(d.stoff.get(k, 0))
 func nimm(k: String, n := 1, still := false) -> void:
@@ -51,14 +127,15 @@ func gold(n: int) -> void:
 	if n > 0: Ton.spiel("gold"); sag("+%d Gold" % n, "gold")
 	geaendert.emit()
 func schaden() -> float:
-	var w: Dictionary = WAFFEN[d.waffe]; var v: float = w.s * (1.0 + 0.14 * int(d.waffen[d.waffe])) * (1.0 + 0.05 * (int(d.stufe) - 1)) * (1.0 + float(d.guete.get(d.waffe, 0.0)))
-	return v * (1.12 if hat("zahn") else 1.0)
-func waffe() -> Dictionary: return WAFFEN[d.waffe]
-func erfahrung(n: int) -> void:
-	d.xp = int(d.xp) + n
-	while int(d.xp) >= bedarf(): d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross")
+	var w := waffe(); var v: float = Rpg.schaden(_waffe) * (1.0 + 0.016 * int(att[w.att])) * (1.12 if hat("zahn") else 1.0)
+	return v * (1.0 + 0.05 * rang("pfeile") if w.art in ["bogen", "stich"] else 1.0 + 0.04 * rang("wucht"))
+func zauberkraft() -> float: return 15.0 * Rpg.faktor(maxi(int(_waffe.st), int(d.stufe) - 3)) * (1.0 + 0.018 * int(att.geist)) * (1.0 + 0.05 * rang("tiefe")) * (1.25 if waffe().art == "stab" else 1.0)
+# roh: schon auf die Stufe des Gegners umgerechnet
+func erfahrung(n: int, roh := false) -> void:
+	d.xp = int(d.xp) + (n if roh else roundi(n * (1.0 + 0.07 * (int(d.stufe) - 1))))
+	while int(d.xp) >= bedarf() and int(d.stufe) < Rpg.MAXSTUFE: d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; d.punkte = int(d.punkte) + 2; d.fp = int(d.fp) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross"); sag("2 Attributpunkte und 1 Fähigkeitspunkt zu vergeben")
 	geaendert.emit()
-func bedarf() -> int: return 60 + 45 * int(d.stufe)
+func bedarf() -> int: return 70 + 28 * int(d.stufe)
 func ruf(n: int) -> void: d.ruf = clampi(int(d.ruf) + n, -100, 100); geaendert.emit()
 func rufname() -> String:
 	var r := int(d.ruf); return "Legende" if r > 70 else "Held" if r > 35 else "Beliebt" if r > 12 else "Schrecken der Täler" if r < -70 else "Mörder" if r < -35 else "Gefürchtet" if r < -12 else "Unbekannter"
@@ -69,14 +146,7 @@ func verbrechen(z: String, n: int, was: String) -> void:
 	if sterne(z) > alt: sag("%s: Kopfgeld %d Gold" % [was, d.kopfgeld[z]], "boese")
 	geaendert.emit()
 func preis(k: String, kauf: bool) -> int:
-	var p: float = STOFF[k][1]; var r := clampf(int(d.ruf) / 100.0, -1, 1); return maxi(1, roundi(p * (1.5 - 0.35 * r) if kauf else p * (0.62 + 0.18 * r)))
-func rez(id: String) -> Dictionary:
-	var w: Dictionary = WAFFEN[id]
-	if d.waffen.has(id):
-		var st := int(d.waffen[id]); var r := {"eisen": 2 + st * 2, "kohle": 1 + st}
-		if st >= 2: r["silber" if id == "koenig" else "glut" if id in ["glut", "axt"] else "essenz"] = st - 1
-		return r
-	return w.get("rez", {})
+	var p: float = STOFF[k][1]; var r := clampf(int(d.ruf) / 100.0, -1, 1) + 0.15 * rang("handel"); return maxi(1, roundi(p * (1.5 - 0.35 * r) if kauf else p * (0.62 + 0.18 * r)))
 func genug(r: Dictionary) -> bool:
 	for k in r: if hab(k) < int(r[k]): return false
 	return true

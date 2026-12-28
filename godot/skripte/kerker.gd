@@ -4,14 +4,14 @@ const Y := -300.0
 const C := 3.0
 const N := 46
 const THEMA := {
-	"hoehle": {"n": "Räuberhöhle", "wand": "fels", "boden": "erde", "rau": 0.42, "licht": Color(0.62, 0.57, 0.52), "g": ["gauner", "gauner", "brand"], "boss": "hagen", "lohn": "breit", "deko": ["crate_a", "barrel_a", "sack_1", "crate_pile"], "text": "Über dem Eingang hat jemand »Privat« in den Fels geritzt. Darunter, kleiner: »Bitte«."},
-	"grab": {"n": "Wurzelgrab", "wand": "matsch", "boden": "wald", "rau": 0.38, "licht": Color(0.50, 0.58, 0.48), "g": ["ranke", "skelett", "ranke"], "boss": "wurzel", "lohn": "dornen", "deko": ["vase", "column_doric_fallen", "amphorae", "stone_pile"], "text": "Es riecht nach Erde und Honig. Die Wurzeln weichen ein wenig zurück, als wollten sie dich hereinbitten."},
-	"krypta": {"n": "Krypta von Grauenfurt", "wand": "pflaster", "boden": "pflaster", "rau": 0.0, "licht": Color(0.48, 0.53, 0.64), "g": ["skelett"], "boss": "graf", "lohn": "geist", "deko": ["skeleton", "skeleton_propped", "vase", "column_doric_fallen_b"], "text": "Zwölf Namen stehen an der Wand. Elf sind durchgestrichen."},
-	"mine": {"n": "Aufgegebene Mine", "wand": "dunkel", "boden": "asche", "rau": 0.4, "licht": Color(0.62, 0.53, 0.48), "g": ["golem", "brand", "skelett"], "boss": "alter", "lohn": "glut", "deko": ["stone_pile", "wood_pile", "handcart_1_broken", "plank_pile_big_01"], "text": "»Wir haben zu tief gegraben«, steht am Balken. Und darunter: »Aber die Pausen waren gut.«"},
-	"keller": {"n": "Schmugglerstollen", "wand": "erde", "boden": "matsch", "rau": 0.34, "licht": Color(0.64, 0.55, 0.46), "g": ["gauner", "brand", "gauner"], "boss": "hagen", "bn": "Kellermeister Grimbold", "mod": {"wurf": 2}, "lohn": "hammer", "deko": ["barrel_a", "crate_a", "amphorae", "food_sack", "wood_pile"], "text": "Es riecht nach Wein, nassem Hund und Steuerhinterziehung. An der Wand hängt eine Preisliste. Verhandeln sei zwecklos."},
-	"stock": {"n": "Honigstollen", "wand": "sand", "boden": "erde", "rau": 0.44, "licht": Color(0.74, 0.60, 0.34), "g": ["ranke", "wolf", "ranke"], "boss": "wurzel", "bn": "Die Süße unter dem Berg", "mod": {"wurf": 4}, "f": 0.9, "lohn": "axt", "deko": ["vase", "basket_celt_a", "amphorae", "stone_pile"], "text": "Die Wände kleben. Etwas hat hier sehr lange sehr viel Honig gesammelt und möchte ihn ungern teilen."},
-	"beinhaus": {"n": "Beinhaus", "wand": "pflaster", "boden": "dunkel", "rau": 0.12, "licht": Color(0.50, 0.56, 0.60), "g": ["skelett"], "boss": "graf", "bn": "Äbtissin Ohnemund", "mod": {"wurf": 1}, "lohn": "schwert", "deko": ["skeleton", "skeleton_propped", "column_doric_fallen", "skeleton", "vase"], "text": "»Bitte nichts anfassen«, steht über den Regalen. »Wir sind sortiert.«"},
-	"schmelze": {"n": "Alte Schmelze", "wand": "dunkel", "boden": "asche", "rau": 0.36, "licht": Color(0.72, 0.46, 0.34), "g": ["golem", "brand", "brand"], "boss": "alter", "bn": "Der letzte Schmelzer", "mod": {"wurf": 3}, "f": 0.75, "lohn": "breit", "deko": ["stone_pile", "anvil", "woodcord", "barrel_a", "brick_pile_01"], "text": "Der Ofen ist seit achtzig Jahren aus. Trotzdem ist es warm. Trotzdem hämmert jemand."}
+	"hoehle": {"n": "Räuberhöhle", "wand": "fels", "boden": "erde", "rau": 0.42, "licht": Color(0.62, 0.57, 0.52), "g": ["gauner", "gauner", "brand"], "boss": "hagen", "lohn": "hagen", "st": 6, "stoff": "silber", "deko": ["crate_a", "barrel_a", "sack_1", "crate_pile"], "text": "Über dem Eingang hat jemand »Privat« in den Fels geritzt. Darunter, kleiner: »Bitte«."},
+	"grab": {"n": "Wurzelgrab", "wand": "matsch", "boden": "wald", "rau": 0.38, "licht": Color(0.50, 0.58, 0.48), "g": ["ranke", "skelett", "ranke"], "boss": "wurzel", "lohn": "wurzelspeer", "st": 14, "stoff": "ranke", "deko": ["vase", "column_doric_fallen", "amphorae", "stone_pile"], "text": "Es riecht nach Erde und Honig. Die Wurzeln weichen ein wenig zurück, als wollten sie dich hereinbitten."},
+	"krypta": {"n": "Krypta von Grauenfurt", "wand": "pflaster", "boden": "pflaster", "rau": 0.0, "licht": Color(0.48, 0.53, 0.64), "g": ["skelett"], "boss": "graf", "lohn": "grafenbogen", "st": 24, "stoff": "essenz", "deko": ["skeleton", "skeleton_propped", "vase", "column_doric_fallen_b"], "text": "Zwölf Namen stehen an der Wand. Elf sind durchgestrichen."},
+	"mine": {"n": "Aufgegebene Mine", "wand": "dunkel", "boden": "asche", "rau": 0.4, "licht": Color(0.62, 0.53, 0.48), "g": ["golem", "brand", "skelett"], "boss": "alter", "lohn": "glut", "st": 32, "stoff": "glut", "deko": ["stone_pile", "wood_pile", "handcart_1_broken", "plank_pile_big_01"], "text": "»Wir haben zu tief gegraben«, steht am Balken. Und darunter: »Aber die Pausen waren gut.«"},
+	"keller": {"n": "Schmugglerstollen", "wand": "erde", "boden": "matsch", "rau": 0.34, "licht": Color(0.64, 0.55, 0.46), "g": ["gauner", "brand", "gauner"], "boss": "hagen", "bn": "Kellermeister Grimbold", "mod": {"wurf": 2}, "lohn": "schmuggler", "st": 9, "stoff": "silber", "deko": ["barrel_a", "crate_a", "amphorae", "food_sack", "wood_pile"], "text": "Es riecht nach Wein, nassem Hund und Steuerhinterziehung. An der Wand hängt eine Preisliste. Verhandeln sei zwecklos."},
+	"stock": {"n": "Honigstollen", "wand": "sand", "boden": "erde", "rau": 0.44, "licht": Color(0.74, 0.60, 0.34), "g": ["ranke", "wolf", "ranke"], "boss": "wurzel", "bn": "Die Süße unter dem Berg", "mod": {"wurf": 4}, "f": 0.9, "lohn": "honig", "st": 17, "stoff": "sehne", "deko": ["vase", "basket_celt_a", "amphorae", "stone_pile"], "text": "Die Wände kleben. Etwas hat hier sehr lange sehr viel Honig gesammelt und möchte ihn ungern teilen."},
+	"beinhaus": {"n": "Beinhaus", "wand": "pflaster", "boden": "dunkel", "rau": 0.12, "licht": Color(0.50, 0.56, 0.60), "g": ["skelett"], "boss": "graf", "bn": "Äbtissin Ohnemund", "mod": {"wurf": 1}, "lohn": "aebtissin", "st": 26, "stoff": "frost", "deko": ["skeleton", "skeleton_propped", "column_doric_fallen", "skeleton", "vase"], "text": "»Bitte nichts anfassen«, steht über den Regalen. »Wir sind sortiert.«"},
+	"schmelze": {"n": "Alte Schmelze", "wand": "dunkel", "boden": "asche", "rau": 0.36, "licht": Color(0.72, 0.46, 0.34), "g": ["golem", "brand", "brand"], "boss": "alter", "bn": "Der letzte Schmelzer", "mod": {"wurf": 3}, "f": 0.75, "lohn": "ofen", "st": 35, "stoff": "sturm", "deko": ["stone_pile", "anvil", "woodcord", "barrel_a", "brick_pile_01"], "text": "Der Ofen ist seit achtzig Jahren aus. Trotzdem ist es warm. Trotzdem hämmert jemand."}
 }
 var h: Haupt
 var id: String
@@ -175,9 +175,10 @@ func _schreckpunkte(pfad: Array, kasten: Dictionary) -> void:
 func lohn() -> void:
 	# große Truhe: neue Waffe oder, wenn schon vorhanden, eine Stufe besser
 	var w: String = th.lohn
-	if not S.d.waffen.has(w): S.d.waffen[w] = 0; S.sag("%s gefunden!" % S.WAFFEN[w].n, "gross")
-	elif int(S.d.waffen[w]) < 5: S.d.waffen[w] = int(S.d.waffen[w]) + 1; S.sag("%s +%d" % [S.WAFFEN[w].n, S.d.waffen[w]], "gross")
-	else: S.nimm("silber", 3)
+	var st := int(th.get("st", 1)) + 2
+	if not S.hat_einzig(w): S.gib_einzig(w, st); S.sag("%s gefunden!" % Rpg.EINZIG[w].n, "gross")
+	else: S.gib_item(Rpg.zufall(st, S.att.glueck, 2))
+	S.gib_item(Rpg.zufall(st, S.att.glueck, 1)); S.nimm("rune" if st > 14 else "silber", 1); S.nimm(th.get("stoff", "glut"), 2)
 	Ton.spiel("level")
 
 func _mat(t: String) -> StandardMaterial3D:

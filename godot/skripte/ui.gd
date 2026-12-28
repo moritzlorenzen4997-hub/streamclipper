@@ -211,7 +211,7 @@ func _reste(r: Dictionary) -> String:
 	return ", ".join(o)
 func pause() -> void:
 	var v := fenster("Schattenklinge"); get_tree().paused = false; var d := S.d
-	text(v, "Stufe %d, %s (Ruf %d), Schaden %d, %s, %02d:%02d Uhr" % [d.stufe, S.rufname(), d.ruf, roundi(S.schaden()), S.waffe().n, int(h.u.stunde), int(fmod(h.u.stunde, 1.0) * 60)])
+	text(v, "Stufe %d, %s (Ruf %d), Schaden %d, %s, %02d:%02d Uhr" % [d.stufe, S.rufname(), d.ruf, roundi(S.schaden()), S.waffending().n, int(h.u.stunde), int(fmod(h.u.stunde, 1.0) * 60)])
 	var z := HBoxContainer.new(); v.add_child(z)
 	for a in [["Aufträge", buch], ["Ausrüstung", tasche], ["Karte", kartenbild]]: var b := _knopf_neu(z, a[0], a[1]); b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text(v, "Einstellungen", 26, GOLD)
@@ -232,8 +232,10 @@ func buch() -> void:
 	if k > 0: text(v, "Kopfgeld insgesamt: %d Gold. Wachen verhaften dich. Zahlen kannst du bei ihnen oder bei einem Priester." % k, 20, Color(1, 0.5, 0.4))
 func tasche() -> void:
 	var v := fenster("Ausrüstung"); var d := S.d
-	for k in d.waffen: var w: Dictionary = S.WAFFEN[k]; _reihe(v, "%s%s: %s" % [w.n, " +%d" % d.waffen[k] if d.waffen[k] > 0 else "", w.i], "Angelegt" if d.waffe == k else "Anlegen", func(): d.waffe = k; h.held.ruest(); tasche(), d.waffe != k)
-	text(v, "Rüstung: Stufe %d von 5" % d.ruestung, 22, GOLD)
+	text(v, "Stufe %d, %d Attributpunkte, %d Fähigkeitspunkte" % [d.stufe, d.punkte, d.fp], 22, GOLD)
+	for k in Rpg.ATT: _reihe(v, "%s %d" % [Rpg.ATT[k][0], S.att[k]], "+1", func(): S.att_plus(k); tasche(), int(d.punkte) > 0)
+	for i in d.inv: _reihe(v, "%s: %s" % [Rpg.voll(i), ", ".join(Rpg.zeilen(i))], "Angelegt" if S.getragen(i.u) else "Anlegen", func(): S.anlegen(i.u); h.held.ruest(); tasche(), not S.getragen(i.u))
+	for k in Rpg.KOENNEN: _reihe(v, "%s %d/%d (ab %d): %s" % [Rpg.KOENNEN[k].n, S.rang(k), Rpg.KOENNEN[k].max, Rpg.KOENNEN[k].ab, Rpg.KOENNEN[k].i], "Lernen", func(): S.lerne(k); tasche(), S.lernbar(k))
 	for t in d.tal: text(v, "%s: %s" % S.g.talisman[t])
 	text(v, "Beutel", 22, GOLD); var o := []
 	for k in d.stoff: if S.hab(k) > 0: o.append("%s × %d" % [S.STOFF[k][0], S.hab(k)])
@@ -247,25 +249,15 @@ func laden(n: String, bez: String) -> void:
 	for k in d.stoff: if S.hab(k) > 0 and k != "trank": var p := S.preis(k, false); _reihe(v, "%s × %d" % [S.STOFF[k][0], S.hab(k)], "Für %d Gold" % p, func(): S.nimm(k, -1, true); d.gold += p; Ton.spiel("gold"); laden(n, bez))
 func schmiede() -> void:
 	var v := fenster("Schmiede"); var d := S.d; text(v, "Triff beim Schmieden dreimal den glühenden Bereich. Je genauer du triffst, desto besser wird die Klinge.")
-	for k in S.WAFFEN:
-		var w: Dictionary = S.WAFFEN[k]; var hab: bool = d.waffen.has(k); if not hab and not w.has("rez"): continue
-		if hab and int(d.waffen[k]) >= 5: text(v, "%s +5 ist vollendet." % w.n); continue
-		var r := S.rez(k); _reihe(v, "%s%s, Schaden %d. %s\n%s" % [w.n, " +%d" % d.waffen[k] if hab and d.waffen[k] > 0 else "", w.s * (1 + 0.14 * int(d.waffen.get(k, 0))), "" if hab else w.i, _reste(r)], "Verbessern" if hab else "Schmieden", func(): amboss(k), S.genug(r))
-	var ru := int(d.ruestung)
-	if ru < 5: var r := {"leder": 3 + ru * 2, "eisen": 2 + ru * 2}; _reihe(v, "Rüstung auf Stufe %d: mehr Leben, weniger Schaden\n%s" % [ru + 1, _reste(r)], "Fertigen", func(): _ruest(r), S.genug(r))
-func _ruest(r: Dictionary) -> void:
-	for k in r: S.nimm(k, -r[k], true)
-	S.d.ruestung = int(S.d.ruestung) + 1; Ton.spiel("amboss"); S.sag("Rüstung Stufe %d" % S.d.ruestung, "gross"); schmiede()
+	for k in Rpg.WAFFE.keys() + Rpg.RUEST.keys(): if k != "schatten": var r := Rpg.kosten(k, "eisen"); _reihe(v, "%s\n%s" % [Rpg.WAFFE[k].n if Rpg.WAFFE.has(k) else Rpg.SLOT[k], _reste(r)], "Schmieden", func(): amboss(k), S.genug(r))
 func amboss(k: String) -> void:
-	var v := fenster("Am Amboss: " + S.WAFFEN[k].n, 700); var a := Amboss.new(); a.custom_minimum_size = Vector2(620, 170); v.add_child(a); text(v, "Tippe, wenn der Funke im hellen Bereich ist."); var b := _knopf_neu(v, "Hämmern!", func(): pass); b.alignment = HORIZONTAL_ALIGNMENT_CENTER; b.custom_minimum_size.y = 90
+	var v := fenster("Am Amboss: " + (Rpg.WAFFE[k].n if Rpg.WAFFE.has(k) else Rpg.SLOT[k]), 700); var a := Amboss.new(); a.custom_minimum_size = Vector2(620, 170); v.add_child(a); text(v, "Tippe, wenn der Funke im hellen Bereich ist."); var b := _knopf_neu(v, "Hämmern!", func(): pass); b.alignment = HORIZONTAL_ALIGNMENT_CENTER; b.custom_minimum_size.y = 90
 	b.button_down.connect(func():
 		if a.fertig: return
 		a.schlag(); Ton.spiel("amboss", 0.6 + a.letzt * 0.5, a.letzt * 0.15 - 0.1)
 		if a.n >= 3:
-			a.fertig = true; var g := a.summe / 3.0; var r := S.rez(k); for q in r: S.nimm(q, -int(r[q]), true)
-			if S.d.waffen.has(k): S.d.waffen[k] = int(S.d.waffen[k]) + 1
-			else: S.d.waffen[k] = 0
-			S.d.guete[k] = maxf(float(S.d.guete.get(k, 0.0)), snappedf(g * 0.15, 0.01)); S.d.waffe = k; h.held.ruest(); Ton.spiel("level"); S.speichern(); text(v, "%s Güte: +%d %% Schaden." % ["Ein Meisterstück!" if g > 0.85 else "Gute Arbeit." if g > 0.5 else "Es ist eine Klinge. Irgendwie.", roundi(g * 15)], 24, GOLD); b.text = "Zurück zur Schmiede"; b.pressed.connect(schmiede))
+			a.fertig = true; var g := a.summe / 3.0; var r := Rpg.kosten(k, "eisen"); for q in r: S.nimm(q, -int(r[q]), true)
+			S.gib_item(Rpg.schmiede(k, "eisen", "", g, int(S.d.stufe), S.rang("meister"))); Ton.spiel("level"); S.speichern(); text(v, "%s Güte: +%d %% Schaden." % ["Ein Meisterstück!" if g > 0.85 else "Gute Arbeit." if g > 0.5 else "Es ist eine Klinge. Irgendwie.", roundi(g * 15)], 24, GOLD); b.text = "Zurück zur Schmiede"; b.pressed.connect(schmiede))
 class Amboss extends Control:
 	var t := 0.0
 	var n := 0

@@ -74,7 +74,7 @@ static func nutze(h, d: Dictionary) -> void:
 		"schatzx":
 			Ton.spiel("dig"); h.fx("staub", p); g.call("Unter dem X", ["*Die Schaufel trifft auf Holz. Du öffnest die Kiste.*", "»Glückwunsch! Der wahre Schatz waren die Wege, die du unterwegs …«", "*Du drehst den Zettel um.* »… Scherz. Er liegt darunter.«"], func(_a):
 				_lohn(h, "schatz", "Das X auf der Karte", 180, {"silber": 3})
-				if not s.waffen.has("falcata"): s.waffen["falcata"] = 1; S.sag("%s gefunden!" % S.WAFFEN.falcata.n, "gross"); h.sichern())
+				S.gib_item(Rpg.neu("waffe", "falcata", int(s.stufe) + 1, 2)); h.sichern())
 		"streit":
 			g.call("Zwei Skelette", ["»ICH war zuerst tot!« — »Du? Du hast noch gezuckt, da lag ich schon seit einer Stunde!«", "»Frag den da. Der lebt, der ist neutral.«", ["*Zwei Paar leere Augenhöhlen sehen dich an.*", ["Der Linke. Eindeutig.", 1], ["Der Rechte. Er riecht älter.", 2], ["Ihr seid beide sehr schön tot.", 3]]], func(a):
 				if int(a) == 3: _lohn(h, "streit", "Diplomatie unter Toten", 40, {"essenz": 3}); S.ruf(3); S.sag("»Das hat noch nie jemand zu uns gesagt.«")

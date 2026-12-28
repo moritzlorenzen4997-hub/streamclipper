@@ -71,6 +71,11 @@ func wasser(_x: float, _z: float) -> float:
 func zone(x: float, z: float) -> int:
 	return (0 if z > 0 else 2) + (1 if x > 0 else 0)
 
+# Gegnerstufe am Ort: steigt entlang der Königsstraße E -> B -> H -> D -> S und mit der Entfernung vom Dorf
+func stufe(x: float, z: float) -> int:
+	var i := zone(x, z); var v: Array = info.zonen.filter(func(q): return q.id == ORD[i])[0].v; return roundi(lerpf([1, 10, 19, 28][i], [9, 18, 27, 36][i], clampf(Vector2(x - v[0], z - v[1]).length() / 420.0, 0.0, 1.0)))
+const ORD := ["E", "B", "D", "S"]
+
 func gewichte(x: float, z: float) -> Array:
 	var a := smoothstep(-60, 60, x); var b := smoothstep(-60, 60, z)
 	return [(1 - a) * b, a * b, (1 - a) * (1 - b), a * (1 - b)]

@@ -548,7 +548,7 @@ func _ei(k: String, n: String) -> void: if not k in S.d.eier: S.d.eier.append(k)
 func _easter(d: Dictionary) -> void:
 	match d.id:
 		"kreis":
-			if int(S.d.ruf) >= 35 or splitter() >= 3: S.d.waffen["koenig"] = 0; S.d.waffe = "koenig"; held.ruest(); _ei("kreis", "Das Schwert im Stein"); u.blitz = 1.0; Ton.spiel("thunder")
+			if int(S.d.ruf) >= 35 or splitter() >= 3: S.gib_einzig("koenig"); S.anlegen(S.d.inv[-1].u); held.ruest(); _ei("kreis", "Das Schwert im Stein"); u.blitz = 1.0; Ton.spiel("thunder")
 			else: ui.rede("Der Stein", ["*Die Klinge rührt sich nicht. Im Fels steht:* »Nicht wie stark du bist. Wie man von dir spricht.«"])
 		"schnee": ui.rede("Der einsame Schneemann", ["…", "*Er steht hier oben, wo sonst nichts steht. Jemand hat ihm einen Schal umgelegt. Er ist noch warm.*", ["Der Schneemann schweigt sehr freundlich.", ["Eine Weile bei ihm bleiben", func(): _ei("schnee", "Nicht mehr ganz so einsam"); S.d.hp = S.max_hp(); S.ruf(3)], ["Weitergehen", func(): pass]]])
 		"wunder": ui.rede("Der Rat der Steine", ["*Du lauschst. Sehr lange passiert nichts.*", "*Dann, ganz leise, sagt der siebte Stein:* »Dagegen.«", "*Die übrigen brauchen vermutlich noch ein Jahrhundert.*"], func(_a): _ei("wunder", "Protokoll der Steine"))
@@ -585,7 +585,10 @@ func finale() -> void:
 	partner = null; ui.rede("Die Schattenklinge", ["Endlich. Vier Splitter, ein Herz. MEIN Herz.", "Du hast mich weit getragen, Wanderer. Leg es zusammen, und ich zahle dir jede Meile zurück.", ["Der Altar bebt. Vier Lichter kreisen um dich.", ["Das Herz zerschlagen und die Täler befreien", 1], ["Das Herz in die Klinge legen und ihre Macht nehmen", 2]]], func(a):
 		S.d.ende = int(a); u.blitz = 1.0; held.wackel = 1.2; Ton.spiel("thunder"); for i in 3: fx("schatten", held.position + Vector3(0, 1.5, 0))
 		if int(a) == 1: S.ruf(60)
-		else: S.ruf(-80); S.d.waffen["schatten"] = 5
+		else:
+			S.ruf(-80)
+			for i in S.d.inv: if i.get("id", "") == "schatten": i.plus = 10; i.q = 4; i.e = "drache"
+			S.rechne()
 		sichern(); await get_tree().create_timer(2.5).timeout
 		ui.rede("Das Herz ist frei" if int(a) == 1 else "Der Schatten hat einen Namen: deinen", ["Das Flüstern verstummt. Die Klinge brennt weiter, doch zum ersten Mal wärmt sie. In Grauenfurt singt jemand, in Honighag summen die Bienen." if int(a) == 1 else "Die Klinge lacht mit deiner Stimme. Die Laternen im Dunkeltal neigen sich, wenn du vorbeigehst, und in Eichenbrück schließen sie die Läden.", "Die Täler bleiben offen. Es gibt noch genug zu entdecken."]))
 

@@ -54,14 +54,14 @@ func ruest() -> void:
 	var w: Dictionary = S.waffe(); klinge.visible = w.m == ""
 	flm.scale = Vector3.ONE if w.m == "" else Vector3(1, 1, 0.8)
 	if w.m != "": waffe = fig.gib(w.m, "b7", Vector3(PI / 2, 0, 0), Vector3(0, -0.075, 0.03), 1.2)
-	var f: Array = {"glut": [Color(1, 0.8, 0.4), Color(1.0, 0.25, 0.03)], "dornen": [Color(0.8, 1, 0.6), Color(0.15, 0.6, 0.1)], "geist": [Color(0.8, 1, 1), Color(0.1, 0.5, 0.8)], "koenig": [Color(1, 0.95, 0.7), Color(0.9, 0.6, 0.1)]}.get(S.d.waffe, [Color(0.72, 0.28, 1), Color(0.30, 0.04, 0.70)]); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
+	var f: Array = {"glut": [Color(1, 0.8, 0.4), Color(1.0, 0.25, 0.03)], "dornen": [Color(0.8, 1, 0.6), Color(0.15, 0.6, 0.1)], "geist": [Color(0.8, 1, 1), Color(0.1, 0.5, 0.8)], "koenig": [Color(1, 0.95, 0.7), Color(0.9, 0.6, 0.1)]}.get(S.waffending().get("id", ""), [Color(0.72, 0.28, 1), Color(0.30, 0.04, 0.70)]); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
 
 func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO
 
 func schaden(n: float, von: Vector3, art := "") -> void:
 	if schutz > 0.0 or S.d.hp <= 0.0 or h.zustand != "spiel": return
 	if st == "rolle" and t < 0.42: h.ui.zahl(position + Vector3(0, 1.9, 0), "Ausgewichen", Color(0.75, 0.9, 1)); return
-	n *= (1.0 - 0.06 * int(S.d.ruestung)) * (0.9 if S.hat("marke") else 1.0); S.d.hp = maxf(0.0, S.d.hp - n); wackel = maxf(wackel, 0.25 + n * 0.012); h.ui.zahl(position + Vector3(0, 1.8, 0), str(roundi(n)), Color(1, 0.35, 0.3)); h.ui.rot = 1.0; Ton.spiel("hurt"); schutz = 0.35
+	n *= (1.0 - S.abwehr()) * (0.9 if S.hat("marke") else 1.0); S.d.hp = maxf(0.0, S.d.hp - n); wackel = maxf(wackel, 0.25 + n * 0.012); h.ui.zahl(position + Vector3(0, 1.8, 0), str(roundi(n)), Color(1, 0.35, 0.3)); h.ui.rot = 1.0; Ton.spiel("hurt"); schutz = 0.35
 	if art == "fluch": fluch = 8.0 * (0.5 if S.hat("ring") else 1.0)
 	if art == "brand": brand = 3.0
 	h.fx("blut", position + Vector3(0, 1.2, 0))
