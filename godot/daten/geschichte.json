@@ -42,6 +42,12 @@
    "Nicht hinsehen. Einfach nicht hinsehen.",
    "Bitte … tu mir nichts.",
    "Schließt die Fensterläden!"
+  ],
+  "frost": [
+   "Tür zu!",
+   "Heute nur drei Schichten. Fast schon Sommer.",
+   "Wenn dein Bart klirrt, geh rein.",
+   "Nicht am Eis lecken. Frag nicht."
   ]
  },
  "auftrag": {
@@ -59,7 +65,11 @@
     "Stelle Einauge Rolf im Räuberlager"
    ],
    "ret": "Kehre zu Alma zurück",
-   "start": "Sprich mit Bürgermeisterin Alma in Eichenbrück"
+   "start": "Sprich mit Bürgermeisterin Alma in Eichenbrück",
+   "kapitel": 1,
+   "von": 1,
+   "bis": 9,
+   "weiter": "Rolf hatte Post in der Tasche, mit Honig versiegelt. Die Königsstraße führt nach Osten, durch den Südpass, nach Honighag."
   },
   "B": {
    "name": "Was unter den Blüten wächst",
@@ -72,7 +82,11 @@
     "Besiege die Rankenmutter am Riesenbaum"
    ],
    "ret": "Bring Liesel die Nachricht",
-   "start": "Sprich mit Imkerin Liesel in Honighag"
+   "start": "Sprich mit Imkerin Liesel in Honighag",
+   "kapitel": 2,
+   "von": 10,
+   "bis": 18,
+   "weiter": "Unter den Wurzeln lag eine Glocke ohne Klang. Liesel kennt sie: Sie gehört nach Grauenfurt, hinter den Kreuzweg, ins Dunkeltal."
   },
   "D": {
    "name": "Die letzte Glocke",
@@ -85,7 +99,11 @@
     "Erlöse den Glöckner auf dem Friedhof"
    ],
    "ret": "Sprich mit Pater Anselm",
-   "start": "Finde den Geist von Pater Anselm in Grauenfurt"
+   "start": "Finde den Geist von Pater Anselm in Grauenfurt",
+   "kapitel": 3,
+   "von": 19,
+   "bis": 27,
+   "weiter": "Matthis hat zuletzt nach Norden gezeigt, dorthin, wo es blitzt. Hinter dem Nordpass liegt Sturmwacht."
   },
   "S": {
    "name": "Das Herz des Sturms",
@@ -98,7 +116,28 @@
     "Bezwinge den Glutkoloss am Fuß des Vulkans"
    ],
    "ret": "Kehre zu Runa zurück",
-   "start": "Sprich mit Sturmwächterin Runa in Sturmwacht"
+   "start": "Sprich mit Sturmwächterin Runa in Sturmwacht",
+   "kapitel": 4,
+   "von": 28,
+   "bis": 36,
+   "weiter": "Der Koloss ist kalt, und der Wind riecht nach Schnee. Die Königsstraße endet nicht hier: Hinter dem Frosttor liegt Winterwacht."
+  },
+  "F": {
+   "name": "Die Frostkrone",
+   "giver": "eira",
+   "need": 3,
+   "spot": null,
+   "count": "Wachfeuer entzündet",
+   "boss": [
+    "frostkoenig",
+    "Stelle den Frostkönig in seiner Burg im Osten der Frostkrone"
+   ],
+   "ret": "Kehre zu Eira nach Winterwacht zurück",
+   "start": "Folge der Königsstraße durch das Frosttor und sprich mit Eira in Winterwacht",
+   "kapitel": 5,
+   "von": 37,
+   "bis": 48,
+   "weiter": "Fünf Splitter, und alle wollen in dieselbe Richtung: heim, zum Kreuzweg."
   }
  },
  "rede": {
@@ -552,9 +591,47 @@
    "4": [
     "Ich fange Blitze. Bisher haben sie gewonnen. Neun zu null."
    ]
+  },
+  "eira": {
+   "vor": [
+    "Du bist weit gelaufen, um zu frieren. Dafür muss man hier nicht extra anreisen, das können wir auch von selbst.",
+    "Vier Täler, vier Splitter. Ohne sie lacht der dort oben nur über dich. Komm wieder, wenn du alle hast. Und bring Holz mit."
+   ],
+   "0": [
+    "Mach die Tür zu. Ach so, wir stehen draußen. Hier vergisst man das.",
+    "Winterwacht hatte einmal vier Jahreszeiten. Dann setzte sich in der Burg im Osten einer die Frostkrone auf und fand, dass ihm eine reicht.",
+    [
+     "Früher brannten drei Wachfeuer im Hochland. Solange sie brannten, blieb er sitzen. Zünde sie an, dann muss er aufstehen. Und dann ist er nur noch ein alter Mann mit kaltem Kopf. Gehst du?",
+     [
+      "Ich mag es ohnehin lieber warm.",
+      "accept"
+     ],
+     [
+      "Was zahlt man fürs Heizen?",
+      "accept2"
+     ],
+     [
+      "Mir frieren die Füße.",
+      "no"
+     ]
+    ]
+   ],
+   "1": [
+    "Drei Feuer: eins beim Frostkreis im Westen, eins hinter dem Eissee, eins oben auf der Himmelskanzel. Die Wölfe wissen das auch."
+   ],
+   "2": [
+    "Siehst du den Rauch? Er sieht ihn auch. Der Frostkönig wartet in der Burg, dort, wo die Königsstraße aufhört. Bring ihm die Rechnung."
+   ],
+   "3": [
+    "Hörst du? Es tropft. Ich habe dieses Geräusch seit neunzehn Jahren nicht gehört. Es ist grässlich. Es ist wunderbar.",
+    "Nimm den Splitter, er steckte in seiner Krone. Und jetzt geh zum Kreuzweg und bring zu Ende, was immer du da angefangen hast."
+   ],
+   "4": [
+    "Gestern ist mir jemand in eine Pfütze getreten. Wir haben ein Fest daraus gemacht."
+   ]
   }
  },
- "vorspann": "Man nennt dich den Wanderer. Woher die Schattenklinge kommt, weißt du nicht mehr, nur, dass sie flüstert. Sie will in den Steinkreis zwischen den vier Tälern. Und sie will, dass du die Herzsplitter mitbringst.",
+ "vorspann": "Man nennt dich den Wanderer. Woher die Schattenklinge kommt, weißt du nicht mehr, nur, dass sie flüstert. Sie will in den Steinkreis zwischen den Tälern. Und sie will, dass du die Herzsplitter mitbringst. Folge der Königsstraße. Sie war schon vor den Königen da.",
  "neben": {
   "funke": {
    "n": "Funke ist weg",

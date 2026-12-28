@@ -1,13 +1,25 @@
 extends Node
 # Landschaftsdaten: Höhe, Masken, Hindernisse, Wegsuche
-const N := 1025
+# Diese Maße gehören zu tools/welt.py; Shader bekommen sie über shader/maasse.gdshaderinc
+const N := 1537
 const CELL := 1.5
-const HALF := 768.0
+const HALF := 1152.0
+const ZELLE := 64.0          # Kantenlänge einer Bewuchszelle
+const NZ := 36               # Bewuchszellen je Kante
+const GRENZE := HALF - 13.0  # weiter hinaus geht niemand
+const FELD := 8.0            # Raster der Hindernisse
+const NF := 288
+const FROST := -768.0        # nördlich davon liegt die Frostkrone
+const RS := 24.0             # Raster der Gegnerstufe
+const NS := 97
 var hoehe: PackedFloat32Array
 var maske: PackedByteArray
 var normal: PackedByteArray
 var info: Dictionary
-var gitter := {}            # Rasterzelle -> Hindernisse
+var gitter := {}            # Rasterzelle -> Hindernisse (ohne Baumstämme, die liegen in stamm)
+var stamm_ab: PackedInt32Array   # Anfang je Feld
+var stamm: PackedFloat32Array    # x, z, Radius
+var stufen: PackedByteArray
 var kerker = null           # aktiver Dungeon mit eigener Höhe und Wänden
 var flut := 0.0
 var krater := []             # frische Einschläge: [x, z, Radius, Tiefe, Hitze, Ruß, Alter]
@@ -19,8 +31,8 @@ func _init() -> void:
 	normal = _lies("normal.bin")
 	info = JSON.parse_string(_lies("welt.json").get_string_from_utf8())
 	for k in info.koll: hindernis(k)
-	var st := _lies("stamm.bin").to_float32_array()
-	for i in range(0, st.size(), 3): hindernis([st[i], st[i + 1], st[i + 2], 0.0, 0.0, 12.0])
+	var st := _lies("stamm.bin"); stamm_ab = st.slice(0, (NF * NF + 1) * 4).to_int32_array(); stamm = st.slice((NF * NF + 1) * 4).to_float32_array()
+	stufen = _lies("stufe.bin")
 
 func _lies(n: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes("res://assets/welt/" + n)
@@ -33,6 +45,15 @@ func hindernis(k: Array) -> void:
 			var q := Vector2i(a, b)
 			if not gitter.has(q): gitter[q] = []
 			gitter[q].append(k)
+
+# Alle Hindernisse eines Feldes, Bäume eingeschlossen. Baut ein Array, also nichts für jedes Bild.
+func hind(q: Vector2i) -> Array:
+	var o: Array = gitter.get(q, []).duplicate(); var a := _feld(q)
+	if a >= 0: for i in range(stamm_ab[a], stamm_ab[a + 1]): o.append([stamm[i * 3], stamm[i * 3 + 1], stamm[i * 3 + 2], 0.0, 0.0, 12.0])
+	return o
+func _feld(q: Vector2i) -> int:
+	var i := q.x + NF / 2; var j := q.y + NF / 2
+	return j * NF + i if i >= 0 and j >= 0 and i < NF and j < NF else -1
 
 func H(x: float, z: float) -> float:
 	if kerker: return kerker.boden(x, z)
@@ -66,24 +87,33 @@ func nrm(x: float, z: float) -> Vector3:
 	return Vector3(HL(x - e, z) - HL(x + e, z), 2 * e, HL(x, z - e) - HL(x, z + e)).normalized()
 
 func wasser(_x: float, _z: float) -> float:
-	return -999.0 if kerker else flut * smoothstep(-380.0, -560.0, _z) * smoothstep(60.0, 150.0, _x)
+	return -999.0 if kerker else flut * smoothstep(-380.0, -560.0, _z) * smoothstep(-770.0, -715.0, _z) * smoothstep(60.0, 150.0, _x)
 
 func zone(x: float, z: float) -> int:
+	if z < FROST: return 4
 	return (0 if z > 0 else 2) + (1 if x > 0 else 0)
 
-# Gegnerstufe am Ort: steigt entlang der Königsstraße E -> B -> H -> D -> S und mit der Entfernung vom Dorf
-func stufe(x: float, z: float) -> int:
-	var i := zone(x, z); var v: Array = info.zonen.filter(func(q): return q.id == ORD[i])[0].v; return roundi(lerpf([1, 10, 19, 28][i], [9, 18, 27, 36][i], clampf(Vector2(x - v[0], z - v[1]).length() / 420.0, 0.0, 1.0)))
-const ORD := ["E", "B", "D", "S"]
+# Gegnerstufe am Ort: steigt entlang der Königsstraße E -> B -> D -> S -> F, abseits etwas höher, um die Dörfer ruhiger.
+# Vorberechnet in stufe.bin (24-m-Raster, Fünftelstufen), hier nur vier Werte mitteln.
+func stufe(x: float, z: float) -> int: return roundi(stufe_fein(x, z))
+func stufe_fein(x: float, z: float) -> float:
+	var a := clampf((x + HALF) / RS, 0, NS - 1.001); var b := clampf((z + HALF) / RS, 0, NS - 1.001); var i := int(a); var j := int(b); var u := a - i; var v := b - j; var k := j * NS + i
+	return ((stufen[k] * (1 - u) + stufen[k + 1] * u) * (1 - v) + (stufen[k + NS] * (1 - u) + stufen[k + NS + 1] * u) * v) * 0.2
+const ORD := ["E", "B", "D", "S", "F"]
 
 func gewichte(x: float, z: float) -> Array:
-	var a := smoothstep(-60, 60, x); var b := smoothstep(-60, 60, z)
-	return [(1 - a) * b, a * b, (1 - a) * (1 - b), a * (1 - b)]
+	var a := smoothstep(-60, 60, x); var b := smoothstep(-60, 60, z); var f := smoothstep(-745, -830, z); var r := 1.0 - f
+	return [(1 - a) * b * r, a * b * r, (1 - a) * (1 - b) * r, a * (1 - b) * r, f]
 
 # Aus Hindernissen herausschieben. Gibt true bei Berührung.
 func schieb(p: Vector3, r: float) -> Vector3:
 	if kerker: return kerker.schieb(p, r)
-	var l = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
+	var fe := Vector2i(int(floor(p.x / FELD)), int(floor(p.z / FELD))); var fi := _feld(fe)
+	if fi >= 0:
+		for i in range(stamm_ab[fi], stamm_ab[fi + 1]):
+			var ax := p.x - stamm[i * 3]; var az := p.z - stamm[i * 3 + 1]; var am := stamm[i * 3 + 2] + r; var ad := ax * ax + az * az
+			if ad < am * am and ad > 1e-6: var aq := am / sqrt(ad); p.x = stamm[i * 3] + ax * aq; p.z = stamm[i * 3 + 1] + az * aq
+	var l = gitter.get(fe)
 	if l == null: return p
 	for k in l:
 		var dx: float = p.x - k[0]; var dz: float = p.z - k[1]
@@ -108,7 +138,7 @@ func frei(x: float, z: float, r := 0.5) -> bool:
 func geh(p: Vector3, d: Vector3, r: float, tief := -1.1) -> Vector3:
 	var q := p + d
 	if not kerker:
-		q.x = clampf(q.x, -755, 755); q.z = clampf(q.z, -755, 755)
+		q.x = clampf(q.x, -GRENZE, GRENZE); q.z = clampf(q.z, -GRENZE, GRENZE)
 		var y := HL(p.x, p.z)
 		if _wand(q, y, tief):
 			var a := Vector3(q.x, 0, p.z); var b := Vector3(p.x, 0, q.z)
