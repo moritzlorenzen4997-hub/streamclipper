@@ -19,7 +19,7 @@ static var _flockk: Curve
 
 class Stueck:
 	var p: Vector3; var q: Quaternion; var v: Vector3; var w: Vector3; var hb: Vector3
-	var ab := 0.0; var los := false; var ruht := false; var gelenk := 0; var mitte: Vector3; var schwer := false; var n: Node3D; var vers: Transform3D; var klang := ""; var auf := 0
+	var ab := 0.0; var los := false; var ruht := false; var gelenk := 0; var mitte: Vector3; var schwer := false; var n: Node3D; var vers: Transform3D; var klang := ""; var auf := 0; var k: Koerper = null
 
 var h
 var wer: Node3D
@@ -250,20 +250,14 @@ func _stueck(s: Stueck, dt: float) -> void:
 	if s.n and not s.los:
 		s.ab -= dt; if s.ab > 0.0: return
 		_loes(s)
-	s.v.y -= 12.0 * dt; var alt := s.p; s.p += s.v * dt; var l := s.w.length(); if l > 0.05: s.q = (Quaternion(s.w / l, l * dt) * s.q).normalized()
-	if W.kerker and W.kerker.wand(s.p): s.p.x = alt.x; s.p.z = alt.z; s.v.x *= -0.3; s.v.z *= -0.3
-	var b := Basis(s.q); var u := absf(b.x.y) * s.hb.x + absf(b.y.y) * s.hb.y + absf(b.z.y) * s.hb.z; var g := W.H(s.p.x, s.p.z)
-	if s.p.y - u > g: return
-	s.p.y = g + u
-	if s.v.y < -1.3:
-		if s.auf == 0 and _nk < 3 and s.hb.length() > 0.12 * gr: _nk += 1; klang(s.klang if s.klang != "" else "klirr", s.p, 0.35, "klirr" if not s.schwer else "", randf_range(-0.1, 0.25))
-		s.auf += 1; s.v.y *= -(0.12 if s.schwer else 0.34); s.v.x *= 0.7; s.v.z *= 0.7; s.w = s.w * 0.55 + Vector3(s.v.z, 0, -s.v.x) * 2.0
-	else: s.v.y = 0.0
-	# ausrollen und auf die flache Seite kippen
-	var n: Vector3 = Vector3.UP if W.kerker else W.nrm(s.p.x, s.p.z); var e := b.x if s.hb.x <= s.hb.y and s.hb.x <= s.hb.z else b.y if s.hb.y <= s.hb.z else b.z; if e.dot(n) < 0: e = -e
-	var br := exp(-dt * (9.0 if s.schwer else 5.0)); s.v.x *= br; s.v.z *= br; s.w *= exp(-dt * 7.0); var wi := e.angle_to(n)
-	if wi > 0.02: s.q = (Quaternion.IDENTITY.slerp(Quaternion(e, n), minf(1.0, dt * (5.0 if s.schwer else 8.0))) * s.q).normalized()
-	if s.v.length_squared() < 0.03 and wi < 0.06: s.ruht = true
+	if s.k == null:
+		# Schilde und Klingen: Schwerpunkt am Griff bzw. Kopf, Knochen und Stein in der Mitte
+		s.k = Koerper.new(); var lang: int = 0 if s.hb.x > s.hb.y and s.hb.x > s.hb.z else 1 if s.hb.y > s.hb.z else 2; var sp := Vector3.ZERO; if s.n and s.hb[lang] > 0.3 and s.hb[lang] > 2.5 * s.hb[(lang + 1) % 3]: sp[lang] = -s.hb[lang] * 0.22
+		s.k.stell(s.hb, "stein" if s.schwer else "metall" if s.n and s.hb.length() < 0.75 and sp != Vector3.ZERO else "holz" if s.n else "knochen", sp); s.k.q = s.q; s.k.p = s.p + s.q * sp; s.k.v = s.v; s.k.w = s.w
+	s.k.schritt(dt); s.p = s.k.mitte(); s.q = s.k.q; s.v = s.k.v; s.ruht = s.k.ruht
+	if s.k.stoss > 1.3 and s.auf < 2:
+		if s.auf == 0 and _nk < 3 and s.hb.length() > 0.12 * gr: _nk += 1; klang(s.klang if s.klang != "" else "klirr", s.p, clampf(s.k.stoss * 0.12, 0.15, 0.5), "klirr" if not s.schwer else "", randf_range(-0.1, 0.25))
+		s.auf += 1
 
 # ── Waffe und Schild ──
 func _waffen(nach: float) -> void:
