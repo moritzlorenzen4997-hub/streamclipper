@@ -196,12 +196,12 @@ def shade(chunks):
         for a, b in ((0, 1), (1, 2), (2, 0)):
             i, j = c['L'][:, a], c['L'][:, b]; e = c['P'][j] - c['P'][i]; l = np.linalg.norm(e, axis=1) + 1e-9
             for x, y, sg in ((i, j, 1), (j, i, -1)): np.add.at(cu, x, -(n[x] * e).sum(1) * sg / l); np.add.at(ct, x, 1)
-        c['ao'] = ao; c['gr'] = np.interp(c['P'][:, 1], (y0, y0 + size * 0.55, y0 + size), (0.70, 0.98, 1.10)); c['cu'] = np.clip(cu / np.maximum(ct, 1), -0.5, 0.5)
+        c['ao'] = ao; c['gr'] = np.interp(c['P'][:, 1], (y0, y0 + size * 0.55, y0 + size), (0.80, 1.0, 1.08)); c['cu'] = np.clip(cu / np.maximum(ct, 1), -0.5, 0.5)
 
 def pack(chunks, B, scale):
     K = []; 
     for c in chunks:
-        L = c['L'].ravel(); C = c['C'].reshape(-1, 3) * ((1 + np.clip(c['cu'][L], -0.3, 0.4) * 1.05) * c['gr'][L])[:, None]; W = c['W'][L]; W = np.pad(W, ((0, 0), (0, B - W.shape[1]))) if W.shape[1] < B else W
+        L = c['L'].ravel(); C = c['C'].reshape(-1, 3) * ((1 + np.clip(c['cu'][L], -0.3, 0.4) * 0.8) * c['gr'][L])[:, None]; W = c['W'][L]; W = np.pad(W, ((0, 0), (0, B - W.shape[1]))) if W.shape[1] < B else W
         J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w /= w.sum(1, keepdims=True) + 1e-9; w = np.round(w * 255); w[:, 0] += 255 - w.sum(1); J[w == 0] = 0
         rm = c['rm'].reshape(-1, 4); K.append(np.concatenate([np.round(c['P'][L] * scale * 6000), np.round(c['N'].reshape(-1, 3) * 60) * 2, np.round(np.clip(C, 0, 255) / 3) * 3, c['tm'].reshape(-1, 1) * 255, np.round(np.clip(rm * [1, 1, 0.5, 0.25], 0, 1) * 255), np.round(c['ao'][L] * 255)[:, None], J, w], 1).astype(np.int32))
     A = np.concatenate(K); u, idx = np.unique(A, axis=0, return_inverse=True); idx = idx.ravel(); seen = {}; order = []; ni = np.zeros(len(idx), np.int64)
@@ -251,6 +251,13 @@ def bake(id, f):
                     if ex: m[n0 if 'src' in f else 0:] = [q[:3] for q in ex['pose'](c, t / d, t)] if ex['bones'] else m[n0:]
                     fr.append(m)
             A = np.round(np.array(fr) * 4096); assert abs(A).max() < 32767, (id, abs(A).max()); meta.update(clips=clips, bones=B, anim=put(A.astype('<i2')))
+        if ex and 'mesh' in ex:   # modellierte Figur mit gemalten Texturen
+            X = ex['mesh']; Jt = np.argsort(-X['W'], 1)[:, :4]; w = np.take_along_axis(X['W'], Jt, 1); w /= w.sum(1, keepdims=True); w = np.round(w * 255); w[:, 0] += 255 - w.sum(1); Jt[w == 0] = 0; n = len(X['P']); assert n < 65536 and abs(X['P']).max() < 5.4
+            def im(a, q):
+                from PIL import Image; import io
+                o_ = io.BytesIO(); Image.fromarray(a).save(o_, 'webp', quality=q, method=6); v = np.frombuffer(o_.getvalue(), 'u1'); return [put(v), len(v)]
+            mt = X['mat']; mt = np.asarray(__import__('PIL.Image').Image.fromarray(mt).resize((mt.shape[1] // 2,) * 2, 4)) if lod == 0 else mt
+            meta['lod'].append(dict(n=n, k=X['L'].size, p=put(np.round(X['P'] * 6000).astype('<i2')), o=put(np.c_[np.round(X['N'] * 126), np.zeros(n)].astype('i1')), u=put(np.round(np.clip(X['UV'], 0, 1) * 65535).astype('<u2')), j=put(Jt.astype('u1')), w=put(w.astype('u1')), i=put(X['L'].ravel().astype('<u2')), t=im(X['col'], 86), m=im(mt, 84))); continue
         nx = len(ex['chunks']) if ex else 0
         for c in ch[:len(ch) - nx]: c['P'] = c['P'] * bind
         if ex and ex.get('own'):   # Zusatzteile, die an einem Knochen der Figur hängen, sind schon im Bindungsraum
@@ -259,13 +266,13 @@ def bake(id, f):
         meta['lod'].append(dict(n=n, k=len(ni), p=put(u[:, :3].astype('<i2')), o=put(np.c_[u[:, 3:6], np.zeros(n)].astype('i1')), c=put(u[:, 6:10].astype('u1')), r=put(u[:, 10:14].astype('u1')), a=put(u[:, 14].astype('u1')), j=put(u[:, 15:19].astype('u1')), w=put(u[:, 19:23].astype('u1')), i=put(ni.astype('<u2' if n < 65536 else '<u4'))))
     print(id, 'Knochen', B, 'Bilder', len(fr), [(l['k'] // 3, l['n']) for l in meta['lod']], round(len(buf) / 1e6, 2), 'MB', {k: v[2] for k, v in clips.items()}, flush=True); return meta
 
-# ---- Realistische Besetzung: ersetzt die Comicfiguren, Bewegungen bleiben dieselben ----
-import human, cast, beasts
-for _k in ('drake', 'bats', 'balloon', 'worm', 'driller'): FIG[_k] = dict(extra=getattr(beasts, _k))
+# ---- Besetzung: ersetzt die Ausgangsfiguren, Bewegungen bleiben dieselben ----
+import human, cast, beasts, sculpt, heroes
 human.SRC = SRC; human.glb = glb; human.refine = refine
 MOVE = {'golem': ('k/barbarian-large', LAR), 'stomper': ('k/barbarian-large', LAR)}
-for _k, _h, _t in (('knight', 1.8, (16000, 6500)), ('archers', 1.66, (13000, 5000)), ('stomper', 2.25, (18000, 7500)), ('harpoon', 1.78, (16000, 6500))) + tuple(getattr(cast, 'MORE', ())):
-    _f = FIG[_k]; _f['clips'].update(cast.CLIPS.get(_k, {})); _rig, _lib = MOVE.get(_k, ('k/knight', MED)); FIG[_k] = dict(extra=human.make(getattr(cast, _k), _h, _rig, _lib, _f['clips'], _t))
+for _k in ('drake', 'bats', 'balloon', 'worm', 'driller'): FIG[_k] = dict(extra=getattr(heroes, _k))
+for _k, _h in dict(knight=1.80, archers=1.60, stomper=2.15, harpoon=1.80, witch=1.95, imps=1.30, golem=2.45, mole=1.60, king=1.95, guard=1.75).items():
+    _f = FIG[_k]; _f['clips'].update(cast.CLIPS.get(_k, {})); _rig, _lib = MOVE.get(_k, ('k/knight', MED)); FIG[_k] = dict(extra=sculpt.make(getattr(heroes, _k), _h, _rig, _lib, _f['clips']))
 
 if __name__ == '__main__':
     import pickle, subprocess, time
@@ -284,5 +291,6 @@ if __name__ == '__main__':
     for id in FIG:
         m, b = pickle.load(open(os.path.join(parts, id), 'rb')); o = len(data); data.extend(b); m['anim'] += o; M[id] = m
         for l in m['lod']:
-            for k in 'pocrajwi': l[k] += o
+            for k in 'pocrajwiutm':
+                if k in l: l[k] = [l[k][0] + o, l[k][1]] if isinstance(l[k], list) else l[k] + o
     open(out, 'w').write('// Erzeugt von tools/figures.py, nicht von Hand ändern. Quellen: CREDITS.md\nKF.FIG=' + json.dumps(M, separators=(',', ':'), default=float) + ';\nKF.FIG64="' + base64.b64encode(bytes(data)).decode() + '";\n'); print('gesamt', round(len(data) / 1e6, 2), 'MB')

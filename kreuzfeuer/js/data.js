@@ -2,19 +2,19 @@
 // layer: g = Boden, a = Luft, u = unter der Erde.  hits: welche Ebenen getroffen werden.
 (function (root) {
   const CARDS = {
-    knight: { name: 'Bastionswächter', cost: 3, layer: 'g', hits: 'g', hp: 1450, dmg: 165, rate: 1.1, range: 0.7, speed: 2.03, count: 1, r: 0.5, text: 'Zäher Nahkämpfer. Hält die Mitte.' },
-    archers: { name: 'Obsidianschützen', cost: 3, layer: 'g', hits: 'ga', hp: 310, dmg: 95, rate: 0.95, range: 3.5, speed: 2.03, count: 2, r: 0.4, proj: 'arrow', text: 'Zwei Schützinnen gegen Boden und Luft.' },
-    imps: { name: 'Knochenbande', cost: 2, layer: 'g', hits: 'g', hp: 218, dmg: 86, rate: 0.9, range: 0.5, speed: 3.10, count: 5, r: 0.32, text: 'Fünf schnelle Klappergestelle.' },
-    witch: { name: 'Sturmheroldin', cost: 5, layer: 'g', hits: 'ga', hp: 640, dmg: 210, rate: 1.4, range: 3.5, speed: 1.89, count: 1, r: 0.45, splash: 1.4, proj: 'spark', text: 'Flächenschaden an Boden und Luft.' },
-    golem: { name: 'Wurzelkoloss', cost: 7, layer: 'g', hits: '', bOnly: true, hp: 3950, dmg: 265, rate: 1.7, range: 0.7, speed: 1.28, count: 1, r: 0.85, text: 'Läuft stur auf Türme zu.' },
-    stomper: { name: 'Dombrecher', cost: 4, layer: 'g', hits: 'gu', hp: 1250, dmg: 185, rate: 1.5, range: 0.9, speed: 1.76, count: 1, r: 0.6, splash: 1.7, wave: true, text: 'Schockwellen treffen Boden und Untergrund.' },
-    harpoon: { name: 'Himmelslanzer', cost: 4, layer: 'g', hits: 'gau', hp: 720, dmg: 215, rate: 1.5, range: 3.8, speed: 1.82, count: 1, r: 0.45, proj: 'harpoon', text: 'Trifft als Einziger alle drei Ebenen.' },
-    drake: { name: 'Aschewyvern', cost: 4, layer: 'a', hits: 'ga', hp: 950, dmg: 135, rate: 1.4, range: 3.0, speed: 2.16, count: 1, r: 0.55, splash: 1.2, proj: 'fire', text: 'Speit Feuer auf Boden und Luft.' },
-    bats: { name: 'Nachtschwärmer', cost: 2, layer: 'a', hits: 'ga', hp: 85, dmg: 70, rate: 1.0, range: 0.7, speed: 3.38, count: 5, r: 0.28, text: 'Fünf bissige Fledermäuse.' },
-    balloon: { name: 'Kriegsballon', cost: 5, layer: 'a', hits: '', bOnly: true, hp: 1500, dmg: 480, rate: 2.6, range: 0.5, speed: 1.55, count: 1, r: 0.7, splash: 1.5, text: 'Schwebt zum Turm und lässt es krachen.' },
-    mole: { name: 'Kesselgräber', cost: 3, layer: 'u', hits: 'gu', hp: 980, dmg: 130, rate: 1.0, range: 0.7, speed: 2.29, count: 1, r: 0.45, text: 'Gräbt sich unter der Front hindurch.' },
+    knight: { name: 'Nashornritter', cost: 3, layer: 'g', hits: 'g', hp: 1450, dmg: 165, rate: 1.1, range: 0.7, speed: 2.03, count: 1, r: 0.5, text: 'Zäher Nahkämpfer. Hält die Mitte.' },
+    archers: { name: 'Fuchsschützen', cost: 3, layer: 'g', hits: 'ga', hp: 310, dmg: 95, rate: 0.95, range: 3.5, speed: 2.03, count: 2, r: 0.4, proj: 'arrow', text: 'Zwei Füchse gegen Boden und Luft.' },
+    imps: { name: 'Pilzbande', cost: 2, layer: 'g', hits: 'g', hp: 218, dmg: 86, rate: 0.9, range: 0.5, speed: 3.10, count: 5, r: 0.32, text: 'Fünf freche Giftpilze mit Keulen.' },
+    witch: { name: 'Eulenmagierin', cost: 5, layer: 'g', hits: 'ga', hp: 640, dmg: 210, rate: 1.4, range: 3.5, speed: 1.89, count: 1, r: 0.45, splash: 1.4, proj: 'spark', text: 'Flächenschaden an Boden und Luft.' },
+    golem: { name: 'Moosgolem', cost: 7, layer: 'g', hits: '', bOnly: true, hp: 3950, dmg: 265, rate: 1.7, range: 0.7, speed: 1.28, count: 1, r: 0.85, text: 'Läuft stur auf Türme zu.' },
+    stomper: { name: 'Gorillabrecher', cost: 4, layer: 'g', hits: 'gu', hp: 1250, dmg: 185, rate: 1.5, range: 0.9, speed: 1.76, count: 1, r: 0.6, splash: 1.7, wave: true, text: 'Schockwellen treffen Boden und Untergrund.' },
+    harpoon: { name: 'Walrossharpunier', cost: 4, layer: 'g', hits: 'gau', hp: 720, dmg: 215, rate: 1.5, range: 3.8, speed: 1.82, count: 1, r: 0.45, proj: 'harpoon', text: 'Trifft als Einziger alle drei Ebenen.' },
+    drake: { name: 'Glutdrache', cost: 4, layer: 'a', hits: 'ga', hp: 950, dmg: 135, rate: 1.4, range: 3.0, speed: 2.16, count: 1, r: 0.55, splash: 1.2, proj: 'fire', text: 'Speit Feuer auf Boden und Luft.' },
+    bats: { name: 'Flatterbande', cost: 2, layer: 'a', hits: 'ga', hp: 85, dmg: 70, rate: 1.0, range: 0.7, speed: 3.38, count: 5, r: 0.28, text: 'Fünf bissige Fledermäuse.' },
+    balloon: { name: 'Kugelfischballon', cost: 5, layer: 'a', hits: '', bOnly: true, hp: 1500, dmg: 480, rate: 2.6, range: 0.5, speed: 1.55, count: 1, r: 0.7, splash: 1.5, text: 'Schwebt zum Turm und lässt es krachen.' },
+    mole: { name: 'Maulwurfgräber', cost: 3, layer: 'u', hits: 'gu', hp: 980, dmg: 130, rate: 1.0, range: 0.7, speed: 2.29, count: 1, r: 0.45, text: 'Gräbt sich unter der Front hindurch.' },
     worm: { name: 'Sandschlund', cost: 6, layer: 'u', hits: 'gu', hp: 2400, dmg: 360, rate: 1.8, range: 1.1, speed: 1.62, count: 1, r: 0.7, splash: 1.5, text: 'Bricht hervor und beißt eine ganze Gruppe.' },
-    driller: { name: 'Bohrpanzer', cost: 4, layer: 'u', hits: '', bOnly: true, hp: 1150, dmg: 125, rate: 0.7, range: 0.6, speed: 1.89, count: 1, r: 0.5, text: 'Unterirdisch direkt zum Turm.' },
+    driller: { name: 'Bohrkäfer', cost: 4, layer: 'u', hits: '', bOnly: true, hp: 1150, dmg: 125, rate: 0.7, range: 0.6, speed: 1.89, count: 1, r: 0.5, text: 'Unterirdisch direkt zum Turm.' },
     meteor: { name: 'Meteor', cost: 4, spell: true, hits: 'ga', dmg: 480, radius: 2.4, delay: 1.0, tower: 0.35, text: 'Schwerer Einschlag auf Boden und Luft.' },
     quake: { name: 'Erdbeben', cost: 3, spell: true, hits: 'gu', dmg: 330, radius: 3, delay: 0.5, tower: 0.7, under: 2, text: 'Doppelter Schaden unter der Erde.' }
   };

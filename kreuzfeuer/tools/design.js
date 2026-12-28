@@ -5,6 +5,7 @@ const HERO = { knight: ['atk', 0.18], archers: ['atk', 0.3], imps: ['atk', 0.25]
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', e => console.log(e.message)); await p.setContent('<canvas id=c></canvas>');
   for (const f of ['three.min', 'noise', 'data', 'sim', 'meshes', 'figures', 'models', 'gfx']) await p.addScriptTag({ path: path.join(W, 'js', f + '.js') });
+  await p.evaluate(() => KF.ready());
   await p.evaluate(() => {
     const T = THREE, r = new T.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true }); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.78; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearColor(0, 0); KF.textures(); const env = KF.env(r);
     window.shot = (list, w, h, cam, zoom = 1) => { // list: [id, clip, anteil, drehung, x, z, größe, team]

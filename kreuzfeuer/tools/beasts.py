@@ -1,11 +1,12 @@
-# Bestien und Maschinen im selben realistischen Stil wie die Menschen: Aschewyvern, Nachtschwärmer, Kriegsballon, Sandschlund, Bohrpanzer.
+# Bestien und Maschinen im selben glatten Comic-Stil wie die Menschen: Aschewyvern, Nachtschwärmer, Kriegsballon, Sandschlund, Bohrpanzer.
 import math
 import numpy as np
 from forms import Kit, PI, ease, rot, mat, about, worm as _worm, driller as _driller
-HIDE, SKIN, FURR, BONE, IRON, STEEL, BRASS, WOOD, CLOTH, LEATHER = (0.55, 0.05, 1.5, 0), (0.6, 0, 0.7, 0), (0.95, 0, 1.9, 0), (0.5, 0, 0.8, 0), (0.55, 0.65, 1.1, 0), (0.34, 0.8, 0.5, 0), (0.38, 0.75, 0.6, 0), (0.75, 0, 1.2, 0), (0.88, 0, 0.9, 0), (0.6, 0, 1.0, 0)
+import toon
+HIDE, SKIN, FURR, BONE, IRON, STEEL, BRASS, WOOD, CLOTH, LEATHER = (0.42, 0, toon.LEATHER, 0), (0.5, 0, 0, 0), (0.8, 0, toon.HAIR, 0), (0.4, 0, toon.BONE, 0), (0.42, 0.4, toon.METAL, 0), (0.3, 0.45, toon.METAL, 0), (0.3, 0.45, toon.METAL, 0), (0.6, 0, toon.WOOD, 0), (0.75, 0, toon.CLOTH, 0), (0.5, 0, toon.LEATHER, 0)
 def glow(k): return (0.3, 0, 0, k)
 def fbm(p, s=1.0): return math.sin(p[0] * 7 * s + math.sin(p[1] * 5 * s) * 2) * math.sin(p[1] * 9 * s + math.sin(p[2] * 6 * s) * 2) * 0.6 + math.sin(p[0] * 23 * s + p[2] * 19 * s) * math.sin(p[1] * 27 * s) * 0.4
-def tint(c, k=0.25, s=1.0): c = np.array(c, float); return lambda p: c * (1 + k * fbm(p, s))
+def tint(c, k=0.25, s=1.0): c = np.array(c, float); return lambda p: c * (1 + 0.3 * k * fbm(p, s * 0.5))
 def sheet(K, P, Q, col, rm, bone, team=0, th=0.012, dark=0.6):
     P = np.asarray(P, float); Q = np.asarray(Q); n = np.cross(P[Q[:, 1]] - P[Q[:, 0]], P[Q[:, 2]] - P[Q[:, 0]]).sum(0); n /= np.linalg.norm(n) + 1e-9
     K.add(P, Q, col, rm, bone, team, keep=True); K.add(P - n * th, Q[:, ::-1], np.asarray(col) * dark if isinstance(col, np.ndarray) else col, rm, bone, team, keep=True)
@@ -31,7 +32,7 @@ def flap(S, E, W, s, a, e, w, sweep=0.0, fold=0.0):
 
 # ---- Aschewyvern: Schuppenleib, Glutrisse, zerfetzte Flughaut in Teamfarbe ----
 def drake(lod, names, g):
-    K = Kit(16, lod); sc = 0.80; NP = 64
+    K = Kit(16, lod); sc = 0.88; NP = 64
     kp = np.array([(-2.0, 0.62, 0.012), (-1.55, 0.66, 0.05), (-1.05, 0.76, 0.095), (-0.62, 0.84, 0.17), (-0.25, 0.86, 0.255), (0.12, 0.90, 0.30), (0.42, 0.97, 0.24), (0.66, 1.10, 0.155), (0.88, 1.27, 0.125), (1.08, 1.37, 0.115), (1.22, 1.40, 0.10)])
     t = np.linspace(0, len(kp) - 1, NP); ix = np.minimum(t.astype(int), len(kp) - 2); f = (t - ix)[:, None]; pp = kp[np.clip(ix - 1, 0, 99)]; p0, p1 = kp[ix], kp[ix + 1]; p2 = kp[np.minimum(ix + 2, len(kp) - 1)]; Z = 0.5 * (2 * p0 + (p1 - pp) * f + (2 * pp - 5 * p0 + 4 * p1 - p2) * f ** 2 + (-pp + 3 * p0 - 3 * p1 + p2) * f ** 3)
     J = dict(n1=(0, 1.0, 0.48), n2=(0, 1.2, 0.80), hd=(0, 1.38, 1.14), jw=(0, 1.35, 1.20), t1=(0, 0.83, -0.55), t2=(0, 0.75, -1.02), t3=(0, 0.66, -1.5))
@@ -56,11 +57,12 @@ def drake(lod, names, g):
     for s in (-1, 1):
         for i in range(6): z = c[2] + 0.04 + i * 0.048; x = 0.088 - 0.007 * i; K.cone(0.011, 0.055 if i % 3 else 0.085, (s * x, c[1] - 0.02, z), (0, -1, 0.1), (232, 220, 192), BONE, 3, n=5, k=3); K.cone(0.010, 0.045, (s * x * 0.86, c[1] - 0.05, z), (0, 1, 0.1), (232, 220, 192), BONE, 4, n=5, k=3)
         K.tube([c + [s * 0.07, 0.10, -0.12], c + [s * 0.12, 0.19, -0.25], c + [s * 0.15, 0.24, -0.42], c + [s * 0.13, 0.30, -0.60]], lambda v: 0.036 * (1.05 - v), tint((70, 58, 50), 0.4, 3), BONE, 3, n=9); K.cone(0.022, 0.16, c + [s * 0.11, 0.0, -0.13], (s * 0.8, -0.1, -1), (70, 58, 50), BONE, 3, n=6); K.cone(0.018, 0.12, c + [s * 0.10, -0.05, -0.10], (s * 0.7, -0.5, -1), (70, 58, 50), BONE, 3, n=6)
-        K.ball(0.026, c + [s * 0.082, 0.062, 0.01], (255, 190, 60), glow(3.6), 3, n=9); K.cone(0.028, 0.12, c + [s * 0.066, 0.092, 0.05], (s * 0.25, 0.25, -1), hc, HIDE, 3, n=6)
+        K.ball(0.043, c + [s * 0.074, 0.070, 0.02], (255, 206, 60), (0.2, 0, 0, 0.7), 3, sc=(0.8, 1, 1), n=14); K.ball(0.03, c + [s * 0.094, 0.072, 0.040], (24, 12, 16), (0.2, 0, 0, 0), 3, sc=(0.5, 1.0, 0.45), n=10); K.ball(0.009, c + [s * 0.108, 0.086, 0.046], (255, 255, 255), glow(1), 3, n=6); K.cone(0.028, 0.12, c + [s * 0.066, 0.092, 0.05], (s * 0.25, 0.25, -1), hc, HIDE, 3, n=6)
         l = 14 if s > 0 else 15; K.tube([(s * 0.17, 0.80, -0.30), (s * 0.24, 0.62, -0.20), (s * 0.22, 0.46, -0.36), (s * 0.21, 0.30, -0.30)], lambda v: 0.10 * (1 - v * 0.68), tint((86, 40, 32), 0.35, 1.5), HIDE, l, n=10)
         for q in (-0.5, 0, 0.5): K.cone(0.026, 0.17, (s * 0.21 + q * 0.05, 0.30, -0.28), (q * 0.7, -0.75, 0.65), (44, 34, 32), BONE, l, n=6, curve=0.03)
     WP = ((0.18, 1.02, 0.22), (0.78, 1.26, 0.06), (1.32, 1.20, 0.40), [(2.30, 1.10, 0.05), (2.10, 1.02, -0.62), (1.55, 0.95, -1.02), (0.92, 0.92, -1.08)], (0.17, 0.92, -0.62))
     for s, b in ((1, (8, 9, 10)), (-1, (11, 12, 13))): wing(K, s, WP, b, (196, 188, 182), tint((74, 36, 30), 0.3), r=0.044, fine=8)
+    toon.paint(K.c); toon.grow(K.c, [3, 4], J['hd'], 1.85); toon.grow(K.c, [14, 15], (0, 0.80, -0.30), (1.25, 1, 1.25))
     for q in K.c: q['P'] = q['P'] * sc
     Sk = np.diag([sc, sc, sc, 1.0]); Si = np.diag([1 / sc] * 3 + [1.0])
     def pose(cl, u, t):
@@ -85,18 +87,19 @@ def bats(lod, names, g):
     for i in range(K.n(60, 22)):   # Fellbüschel
         d = r.normal(size=3); d /= np.linalg.norm(d); hd = i % 3 == 0; c = np.array((0, 0.72, 0.09) if hd else (0, 0.52, 0)); q = np.array((0.105, 0.1, 0.105) if hd else (0.13, 0.17, 0.135))
         if hd and d[2] > 0.35: continue
-        K.cone(0.020, 0.085, c + d * q, d + [0, -0.7, -0.3], tuple(np.array((70, 54, 48)) * (0.7 + 0.7 * r.random())), FURR, 1 if hd else 0, n=4, k=3)
+        K.cone(0.030, 0.085, c + d * q, d + [0, -0.7, -0.3], tuple(np.array((70, 54, 48)) * (0.7 + 0.7 * r.random())), FURR, 1 if hd else 0, n=4, k=3)
     for s in (-1, 1):
         n = K.n(6, 4); P = []; q = K.n(8, 5)   # Ohren
         for j in range(q + 1):
             v = j / q
             for i in range(n + 1): u = (i / n - 0.5) * 2; w = 0.062 * math.sin((v * 0.86 + 0.14) * PI) ** 0.7 * (1 - v * 0.5); P.append((s * (0.065 + v * 0.075 + u * w * 0.9), 0.79 + v * 0.21, 0.075 - 0.03 * (1 - u * u) - 0.02 * v))
         Q = np.array([[j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i] for j in range(q) for i in range(n)]); sheet(K, P, Q if s > 0 else Q[:, ::-1], np.tile(np.array((128, 84, 78), float), (len(P), 1)), SKIN, 1, th=0.014, dark=0.5)
-        K.ball(0.022, (s * 0.052, 0.752, 0.175), (255, 60, 30), glow(3.4), 1, n=9); K.cone(0.010, 0.055, (s * 0.022, 0.67, 0.232), (0, -1, 0.05), (236, 226, 204), BONE, 1, n=5, k=3)
+        K.ball(0.042, (s * 0.048, 0.755, 0.165), (255, 216, 70), (0.2, 0, 0, 0.7), 1, sc=(1, 1.1, 0.8), n=14); K.ball(0.018, (s * 0.046, 0.755, 0.194), (30, 12, 18), (0.2, 0, 0, 0), 1, sc=(0.8, 1.3, 0.5), n=9); K.ball(0.008, (s * 0.046 + 0.01, 0.772, 0.203), (255, 255, 255), glow(1), 1, n=6); K.cone(0.010, 0.055, (s * 0.022, 0.67, 0.232), (0, -1, 0.05), (236, 226, 204), BONE, 1, n=5, k=3)
         K.tube([(s * 0.06, 0.38, 0), (s * 0.07, 0.31, 0.03), (s * 0.065, 0.25, 0.0)], lambda v: 0.022 * (1 - 0.5 * v), sk, SKIN, 0, n=6)
         for q in (-1, 0, 1): K.cone(0.009, 0.05, (s * 0.065 + q * 0.014, 0.25, 0), (q * 0.4, -1, 0.5), (36, 28, 28), BONE, 0, n=4, k=3)
     WP = ((0.11, 0.62, 0.02), (0.36, 0.74, -0.02), (0.60, 0.70, 0.10), [(1.02, 0.66, -0.06), (0.92, 0.55, -0.24), (0.66, 0.50, -0.34), (0.38, 0.47, -0.30)], (0.10, 0.44, -0.10))
     for s, b in ((1, (2, 3, 4)), (-1, (5, 6, 7))): wing(K, s, WP, b, (178, 168, 166), (62, 44, 42), r=0.019, fine=5)
+    toon.paint(K.c); toon.grow(K.c, [1], (0, 0.65, 0.04), 1.5)
     def pose(cl, u, t):
         w = 2 * PI * u; amp, base, fold = 0.85, 0.15, 0; B = mat(rot('x', 0.15), (0, 0.07 * math.sin(w + 1.4), 0)); h = 0
         if cl == 'run': B = mat(rot('x', 0.5), (0, 0.06 * math.sin(w + 1.4), 0)); h = -0.4
@@ -140,6 +143,7 @@ def balloon(lod, names, g):
     K.ball(0.045, (0, gy + 0.05, -0.62), (150, 116, 60), BRASS, PROP, n=10)
     for x, z, b in ((0, 0.10, BOMB), (0.15, -0.14, GON), (-0.15, -0.14, GON), (0.14, 0.32, GON), (-0.14, 0.32, GON)):
         q = np.array((x, gy - 0.34, z)); K.ball(0.115 if b == BOMB else 0.09, q, tint((52, 50, 54), 0.4, 4), IRON, b, sc=(1, 1.1, 1), n=16); K.lathe([(0.03, 0.08), (0.045, 0.1), (0.045, 0.15), (0.02, 0.16)], 10, (150, 116, 60), BRASS, b, m=mat(t=q)); K.tube([q + [0, 0.12, 0], q + [0, 0.30, 0]], 0.008, (104, 82, 58), WOOD, b, n=5); K.ball(0.018, q + [0.035, 0.16, 0.02], (255, 170, 50), glow(3), b, n=7)
+    toon.paint(K.c)
     def pose(c, u, t):
         w = 2 * PI * u; sway = 0.05 * math.sin(w); H = mat(rot('z', sway * 0.6) @ rot('x', 0.03 * math.sin(w + 1)), (0, 0.03 * math.sin(w), 0)); G = H @ about(rot('z', -sway * 1.5) @ rot('x', 0.06 * math.sin(w + 0.6)), (0, 1.6, 0)); bomb = np.eye(4); sp = 3
         if c == 'run': H = mat(rot('x', 0.07) @ rot('z', sway * 0.6), (0, 0.03 * math.sin(w), 0)); G = H @ about(rot('x', -0.12 + 0.05 * math.sin(w)), (0, 1.6, 0)); sp = 6
@@ -153,14 +157,14 @@ def recolor(ch, f, drop=None):
     out = []
     for c in ch:
         if drop is not None and c['W'][:, drop].min() > 0.99: continue
-        L = c['L']; n = np.array([fbm(p, 1.7) for p in c['P']])[L][..., None]; C = f(c['C'], c['rm']); team = c['tm'][..., None] > 0.5; c['C'] = np.clip(np.where(team, c['C'] * 0.86, C) * (1 + 0.28 * n), 0, 255); rm = c['rm'].copy(); rm[..., 1] = np.minimum(rm[..., 1], 0.75); rm[..., 0] = np.clip(rm[..., 0] + 0.16, 0, 0.95); g_ = rm[..., 3] > 0; rm[..., 2] = np.where(g_, 0, rm[..., 2] + 0.6); c['rm'] = rm; out.append(c)
+        L = c['L']; n = np.array([fbm(p, 1.7) for p in c['P']])[L][..., None]; C = f(c['C'], c['rm']); team = c['tm'][..., None] > 0.5; c['C'] = np.clip(np.where(team, c['C'] * 0.86, C) * (1 + 0.05 * n), 0, 255); rm = c['rm'].copy(); g_ = rm[..., 3] > 0; rm[..., 2] = np.where(g_, 0, np.where(rm[..., 1] > 0.3, toon.METAL, np.where(team[..., 0], 0, toon.LEATHER))); rm[..., 1] = np.minimum(rm[..., 1], 0.45); c['rm'] = rm; out.append(c)
     return out
 # ---- Sandschlund: Chitin in Wüstenfarben ----
 def worm(lod, names, g):
     d = _worm(lod, names, g)
     def f(C, rm):
         r, g_, b = C[..., 0:1], C[..., 1:2], C[..., 2:3]; l = (r * 0.3 + g_ * 0.59 + b * 0.11) / 255; pink = (b > g_ * 1.05) & (r > g_ * 1.5); belly = (r > 170) & (g_ > 150) & (rm[..., 0:1] < 0.52) & ~pink; o = np.where(pink, np.array((214, 156, 108.0)) * (0.10 + l * 1.05), C); o = np.where(belly, np.array((206, 172, 134.0)) * (0.2 + l * 0.75), o); mouth = (r > 150) & (g_ < 100) & (b < 110) & (rm[..., 0:1] < 0.35); return np.where(mouth, np.array((168, 46, 40.0)) * (0.3 + l * 1.6), np.where(rm[..., 1:2] > 0.8, np.array((118, 104, 92.0)) * (0.4 + l * 0.8), o))
-    d['chunks'] = recolor(d['chunks'], f); p0 = d['pose']; d['clips'] = dict(d['clips'], atk2=1.1, hit=0.5, spawn=1.15)
+    d['chunks'] = toon.paint(recolor(d['chunks'], f)); p0 = d['pose']; d['clips'] = dict(d['clips'], atk2=1.1, hit=0.5, spawn=1.15)
     def pose(c, u, t):
         if c == 'spawn': q = ease(u / 0.45); return [mat(rot('y', 5 * (1 - ease(u / 0.8))), (0, -2.9 * (1 - q), 0)) @ x for x in p0('win' if u > 0.45 else 'idle', u * 0.8, t)]
         if c == 'hit': return [mat(rot('z', 0.18 * math.sin(u * PI))) @ x for x in p0('idle', u * 0.3, t)]
@@ -180,7 +184,7 @@ def driller(lod, names, g):
     K.lathe([(0, 0.05), (0.09, 0.045), (0.11, 0.02), (0.11, 0)], 16, ir, STEEL, H, m=mat(t=(0, 1.19, 0.02)))
     for s in (-1, 1):   # Rammdornen und Ketten an den Seiten
         for z in (-0.35, -0.05, 0.25): K.cone(0.035, 0.20, (s * 0.62, 0.52, z), (s, 0.15, 0.2), (170, 166, 160), STEEL, 1, n=7, k=3)
-    d['chunks'] = ch + K.c; p0 = d['pose']; d['clips'] = dict(d['clips'], hit=0.4, spawn=1.1)
+    d['chunks'] = toon.paint(ch + K.c); p0 = d['pose']; d['clips'] = dict(d['clips'], hit=0.4, spawn=1.1)
     def pose(c, u, t):
         if c == 'spawn': q = ease(u / 0.42); f_ = ease((u - 0.42) / 0.25); return [about(rot('x', -1.45 * (1 - f_)), (0, 0.3, -0.4)) @ mat(t=(0, 0, -2.2 * (1 - q))) @ x for x in p0('atk' if u < 0.6 else 'run', u, t)]
         if c == 'hit': return [mat(rot('z', 0.10 * math.sin(u * PI * 2))) @ x for x in p0('idle', u * 0.2, t)]

@@ -1,20 +1,18 @@
-# Besetzung: jede Truppe ein eigenes Design auf echtem Körperbau (human.py).
+# Besetzung: jede Truppe ein eigenes Comic-Design (Körper: human.py, Proportionen: toon.py).
 import math
 import numpy as np
 from human import Man, Body, BI, PI, axr, ease
-STEEL, IRON, BRASS, GOLD = (0.36, 0.78, 0.6, 0), (0.55, 0.65, 1.1, 0), (0.38, 0.75, 0.6, 0), (0.28, 0.85, 0.25, 0)
-WOOL, LINEN, LEATHER, HIDE, FUR = (0.92, 0, 0.9, 0), (0.85, 0, 0.6, 0), (0.55, 0, 0.9, 0), (0.72, 0, 1.2, 0), (0.95, 0, 1.9, 0)
-WOOD, BARK, ROCK, BONE, HAIR = (0.75, 0, 1.2, 0), (0.92, 0, 2.0, 0), (0.9, 0, 1.9, 0), (0.6, 0, 1.0, 0), (0.6, 0, 1.0, 0)
-OBS = (0.1, 0.25, 0.3, 0)
+from toon import METAL as _M, CLOTH as _C, LEATHER as _L, WOOD as _W, HAIR as _H, STONE as _S, BONE as _B, BARK as _R
+STEEL, IRON, BRASS, GOLD = (0.30, 0.45, _M, 0), (0.42, 0.40, _M, 0), (0.30, 0.45, _M, 0), (0.24, 0.5, _M, 0)
+WOOL, LINEN, LEATHER, HIDE, FUR = (0.78, 0, _C, 0), (0.75, 0, _C, 0), (0.48, 0, _L, 0), (0.6, 0, _L, 0), (0.85, 0, _H, 0)
+WOOD, BARK, ROCK, BONE, HAIR = (0.6, 0, _W, 0), (0.8, 0, _R, 0), (0.75, 0, _S, 0), (0.45, 0, _B, 0), (0.5, 0, _H, 0)
+OBS = (0.12, 0.2, 0, 0)
 def GLOW(k): return (0.3, 0, 0, k)
 T1 = (176, 176, 176)   # Grundton für Teamfarbe
 def cl(c, k): return tuple(min(255, x * k) for x in c)
 def worn(c, sp=26, k=0.22, dirt=(60, 46, 34), y=None):
-    """Abnutzung: Flecken, Kratzer, Schmutz nach unten"""
-    c = np.array(c, float); d = np.array(dirt, float)
-    def f(p):
-        n = math.sin(p[0] * sp + math.sin(p[1] * sp * 0.7) * 2) * math.sin(p[1] * sp * 1.3 + math.sin(p[2] * sp) * 2); m = max(0, math.sin(p[0] * 61 + p[1] * 37) * math.sin(p[2] * 53 - p[1] * 71)); q = c * (1 + k * n * 0.6 - k * m); t = max(0, min(1, (0.45 - p[1]) / 0.5)) * 0.55 if y is None else 0; return q * (1 - t) + d * t
-    return f
+    """gemalter Farbverlauf: unten satter, oben heller"""
+    c = np.array(c, float); return lambda p: c * (0.90 + 0.16 * max(0, min(1, p[1] / 1.6)) + 0.05 * math.sin(p[0] * 7 + math.sin(p[1] * 6) * 1.5))
 def torso(m, y0=None, y1=None): P = m.b.P[:13380]; q = m.m('hips', 'spine', 'chest'); return q & (P[:, 1] > (y0 or 0)) & (P[:, 1] < (y1 or 9))
 def limb(m, bone, a, b):
     """Abschnitt eines Glieds von Anteil a bis b der Knochenlänge"""
@@ -36,7 +34,9 @@ def shirt(m, col, rm=LINEN, off=0.012, team=0, sleeve=1.0, noise=0.0):
     for x in 'lr': q |= m.m('upperarm.' + x) if sleeve > 0.3 else limb(m, 'upperarm.' + x, -1, sleeve * 2); q |= limb(m, 'lowerarm.' + x, -1, sleeve) if sleeve > 0.5 else q
     m.shell(q, off, worn(col), rm, team, smooth=4, rim=0.01, share=0.7, noise=noise)
 def gloves(m, col, rm=LEATHER, off=0.007, cuff=0.72):
-    for x in 'lr': m.shell(m.m('hand.' + x) | limb(m, 'lowerarm.' + x, cuff, 1.2), off, col, rm, smooth=1, rim=0.006, share=0.6)
+    for x in 'lr':
+        m.shell(limb(m, 'lowerarm.' + x, cuff, 1.2) | m.m('hand.' + x) & (np.linalg.norm(m.b.P[:13380] - m.b.H['hand.' + x], axis=1) < 0.03), off + 0.006, col, rm, smooth=6, rim=0.012, share=0.7); m.fist(x, col, rm)
+        a, b = m.b.H['lowerarm.' + x], m.b.H['hand.' + x]; d = (b - a) / np.linalg.norm(b - a); e = np.cross(d, [0, 0, 1.]); e /= np.linalg.norm(e); f = np.cross(d, e); q = limb(m, 'lowerarm.' + x, cuff - 0.08, cuff + 0.08); c = m.b.P[:13380][q].mean(0) if q.any() else a + (b - a) * cuff; R = (np.linalg.norm(np.cross(m.b.P[:13380][q] - c, d), axis=1).max() if q.any() else 0.04) + off + 0.008; m.K.tube([c + (e * math.cos(t) + f * math.sin(t)) * R for t in np.linspace(0, 2 * PI, 19)], lambda v: 0.012, cl(col, 0.82), rm, BI['lowerarm.' + x], n=8)
 def pauldron(m, x, col, rm=STEEL, r=0.105, n=3, trim=None, team=0, up=0.0, spike=None):
     s = 1 if x == 'l' else -1; c = m.b.H['upperarm.' + x] + [s * 0.012, 0.012 + up, 0]
     for i in range(n):   # überlappende Lamellen
@@ -47,7 +47,7 @@ def pauldron(m, x, col, rm=STEEL, r=0.105, n=3, trim=None, team=0, up=0.0, spike
 def sword(m, L=0.95, blade=(196, 202, 212), grip=(52, 34, 24), guard=(150, 116, 60), w=0.026, slot='slot.r', glow=None):
     K = m.K; b = BI[slot]; y0 = 0.075; K.tube([(0, y, 0) for y in np.linspace(-0.1, y0, 6)], lambda v: 0.014 + 0.002 * math.sin(v * 40), grip, LEATHER, b, n=8); K.ball(0.024, (0, -0.115, 0), guard, BRASS, b, n=10); K.box((0.2, 0.022, 0.03), (0, y0, 0), guard, BRASS, b, rad=0.009)
     def f(u, v): a = u * 2 * PI; k = w * (1 - 0.35 * v) * min(1, (1 - v) * 9 + 0.02); return (math.copysign(abs(math.cos(a)) ** 0.8, math.cos(a)) * k, y0 + v * L, math.sin(a) * 0.0075 * (0.45 + 0.55 * abs(math.sin(a))) * min(1, (1 - v) * 9 + 0.05))
-    K.grid(f, 8, 12, blade, (0.2, 1, 0.25, 0), b, sharp=0.75)
+    K.grid(f, 8, 12, blade, (0.2, 0.55, _M, 0), b, sharp=0.75)
 def bow(m, L=0.78, col=(70, 44, 28), slot='slot.l', rm=WOOD, tip=None, string=(210, 200, 180)):
     K = m.K; b = BI[slot]; a = np.linspace(-1, 1, 25); pts = np.c_[0.06 - 0.26 * a ** 2 + 0.10 * np.maximum(0, abs(a) - 0.8) * 5, a * 0, a * L]; K.tube(pts, lambda v: 0.007 + 0.012 * (1 - abs(2 * v - 1) ** 1.5), col, rm, b, n=8); K.tube([(pts[2][0], 0, pts[2][2]), (pts[-3][0], 0, pts[-3][2])], lambda v: 0.0022, string, LINEN, b, n=4)
     if tip: 
@@ -55,10 +55,10 @@ def bow(m, L=0.78, col=(70, 44, 28), slot='slot.l', rm=WOOD, tip=None, string=(2
 def quiver(m, col, arrows=(200, 200, 200), team=1, side=-1):
     K = m.K; bk = -m.b.ring(m.b.H['chest'][1], pad=0.05)(PI); M = np.eye(4); M[:3, :3] = axr(np.array([0, 0, 1.]), side * 0.45); M[:3, 3] = (0, m.b.H['chest'][1] + 0.02, bk - 0.045); K.lathe([(0, -0.27), (0.045, -0.27), (0.055, -0.2), (0.062, 0.24), (0.068, 0.25), (0.05, 0.25), (0.045, 0.1), (0, 0.1)], 14, col, LEATHER, 2, m=M)
     for i in range(7): a = i * 2.4; p = np.array([math.cos(a) * 0.03, 0.12, math.sin(a) * 0.03]); q = p + [math.cos(a) * 0.02, 0.27 + 0.02 * (i % 3), 0]; K.tube([M[:3, :3] @ x + M[:3, 3] for x in (p, (p + q) / 2, q)], lambda v: 0.004, (150, 120, 80), WOOD, 2, n=5); K.cone(0.016, 0.1, M[:3, :3] @ (q - [0, 0.09, 0]) + M[:3, 3], M[:3, :3] @ np.array([0, 1., 0]), arrows, WOOL, 2, team, n=4)
-def eyes(m, col=None, glow=None): m.proxy('eyes_low-poly', image=None if (col or glow) else 'eyes_brown.png', col=glow or col, rm=GLOW(3.2) if glow else (0.12, 0, 0, 0))
-def hood(m, col, rm=WOOL, team=1, off=0.026, open_=0.62, drape=True, deep=0.0):
+def eyes(m, col=(96, 64, 38), glow=None, **k): m.face(col, glow=glow, **k)
+def hood(m, col, rm=WOOL, team=1, off=0.026, open_=0.62, drape=True, deep=0.0): # Kapuze
     b = m.b; c = b.hc; P = b.P[:13380]; a = np.arctan2(P[:, 0], P[:, 2] - (c[2] - 0.02)); face = (abs(a) < open_) & (P[:, 1] < c[1] + 0.05) & (P[:, 1] > b.H['head'][1] + 0.0); q = m.m('head') & ~face
-    m.shell(q | (torso(m, b.H['upperarm.l'][1] + 0.02)), lambda p: off + 0.012 * (p[2] < c[2]) + deep * (p[2] > c[2]), col, rm, team, smooth=9, rim=0.02, share=0.6, rigid=None, warp=lambda p: p + np.array([0, 0.02, -0.035]) * max(0, p[1] - c[1]) / 0.12 * (1 if p[2] < c[2] + 0.05 else 0.0))
+    m.shell(q | (torso(m, b.H['upperarm.l'][1] + 0.02)), lambda p: off + 0.012 * (p[2] < c[2]) + deep * (p[2] > c[2]), col, rm, team, smooth=9, rim=0.02, share=2.2, rigid=None, warp=lambda p: p + np.array([0, 0.02, -0.035]) * max(0, p[1] - c[1]) / 0.12 * (1 if p[2] < c[2] + 0.05 else 0.0))
     if drape:
         y = b.H['upperarm.l'][1] + 0.09; m.K.grid(lambda u, v: (lambda A: (math.sin(A) * (0.085 + 0.135 * v ** 0.8 + 0.05 * abs(math.sin(A)) * v + 0.008 * math.sin(A * 9) * v), y - 0.13 * v ** 1.5 - 0.02 * math.cos(A) * v, math.cos(A) * (0.085 + 0.10 * v ** 0.8) - 0.012))(u * 2 * PI), m.K.n(44), m.K.n(7), col, rm, 2, team, keep=False)
 def plume(m, base, d, n, L, col, team=1, w=0.022):
@@ -78,11 +78,11 @@ def blob(m, c, r, col, rm, bone, amp=0.18, seed=1, sc=(1, 1, 1), sharp=0.9, n=12
 # ---- Bastionswächter: Turmschild mit Leuchtkern, Eisenblau und Bernstein ----
 def knight(lod, tris):
     m = Man(lod, tris, muscle=0.95, weight=0.55, skin='middleage_caucasian_male', wide=1.06); H = m.b.H; K = m.K; ir = worn((158, 168, 186), 30, 0.3); dk = worn((104, 112, 130), 30, 0.3); am = (255, 176, 70)
-    shirt(m, (70, 72, 80), (0.5, 0.75, 2.0, 0), 0.014); trousers(m, (58, 60, 68), (0.5, 0.7, 2.0, 0))
+    shirt(m, (70, 72, 80), (0.45, 0.35, _M, 0), 0.014); trousers(m, (58, 60, 68), (0.45, 0.35, _M, 0))
     m.shell(torso(m, H['spine'][1] + 0.03, H['upperarm.l'][1] + 0.05) & (abs(m.b.P[:13380, 0]) < 0.175), 0.032, ir, STEEL, smooth=14, rim=0.03, share=1.2)
     for x in 'lr':
         pauldron(m, x, ir, r=0.128, n=4, trim=(168, 128, 62)); m.shell(limb(m, 'upperarm.' + x, 0.45, 0.86), 0.022, dk, STEEL, smooth=5); m.shell(limb(m, 'lowerarm.' + x, 0.08, 0.95), lambda p: 0.022, ir, STEEL, smooth=6); m.shell(limb(m, 'upperleg.' + x, 0.28, 0.88), 0.024, ir, STEEL, smooth=7); m.shell(limb(m, 'lowerleg.' + x, 0.1, 0.96), 0.024, ir, STEEL, smooth=6)
-        shoe(m, x, dk, STEEL, (50, 52, 60), 1.06); m.shell(m.m('hand.' + x), 0.012, dk, STEEL, smooth=2)
+        shoe(m, x, dk, STEEL, (50, 52, 60), 1.06); m.fist(x, dk, STEEL, 1.08)
         kn = H['lowerleg.' + x]; K.ball(0.062, kn + [0, 0.01, 0.035], ir, STEEL, BI['lowerleg.' + x], sc=(1, 1.1, 0.75), n=14); el = H['lowerarm.' + x]; K.ball(0.05, el + [0, 0, -0.012], ir, STEEL, BI['lowerarm.' + x], n=12)
     m.skirt(H['spine'][1] - 0.0, H['lowerleg.l'][1] + 0.16, 0.27, worn(T1), WOOL, 1, folds=8, amp=0.016, pad=0.034, ragged=0.03); belt(m, H['spine'][1] - 0.01, (66, 44, 30), h=0.06, pad=0.045, buckle=(190, 146, 70))
     m.head([(0.06, -0.20), (0.10, -0.185), (0.108, -0.12), (0.112, 0.0), (0.108, 0.07), (0.085, 0.12), (0.045, 0.15), (0.0, 0.158)], ir, STEEL, 34, z=1.2)      # Topfhelm
@@ -109,7 +109,7 @@ def archers(lod, tris):
     belt(m, H['spine'][1] - 0.01, (70, 46, 32), h=0.045, buckle=(150, 120, 70)); K.tube([m.b.H['chest'] + np.array(p) for p in ((-0.15, 0.17, 0.10), (-0.05, 0.05, 0.155), (0.06, -0.07, 0.15), (0.15, -0.17, 0.09))], lambda v: 0.013, (86, 58, 40), LEATHER, 2, n=6)
     c = pauldron(m, 'l', worn((40, 38, 50)), OBS, r=0.085, n=2)
     for d, h, r in (((0.7, 1, 0.1), 0.17, 0.028), ((1, 0.55, -0.25), 0.15, 0.025), ((0.35, 1, -0.4), 0.13, 0.022), ((0.95, 0.35, 0.35), 0.11, 0.02)): crystal(m, c + [0.02, 0.02, 0], d, r, h, ob, OBS, BI['upperarm.l'])
-    hood(m, worn(T1, y=1), off=0.024, deep=0.012); m.cape(worn(T1), WOOL, 1, w0=0.14, w1=0.27, y1=0.42, ragged=0.22); eyes(m, glow=None)
+    hood(m, worn(T1, y=1), off=0.024, deep=0.012); m.cape(worn(T1), WOOL, 1, w0=0.14, w1=0.27, y1=0.42, ragged=0.22); eyes(m, (110, 84, 190), brow=(44, 30, 40), lash=True, angry=0.7, size=1.1)
     hc = m.b.hc; m.shell(m.m('head') & (m.b.P[:13380, 1] < hc[1] - 0.05) & (m.b.P[:13380, 2] > hc[2] - 0.02), 0.012, worn((36, 32, 38), y=1), LINEN, smooth=5, share=0.4, rigid='head')
     bow(m, 0.74, (34, 28, 32), tip=ob); quiver(m, le); m.out = m.done(); return m
 
@@ -126,7 +126,7 @@ def stomper(lod, tris):
         R = m.b.ring(H['chest'][1] + 0.02, pad=0.02)
         for i in range(K.n(22)):
             t = i / 21; a = -1.15 + 2.3 * t; y = H['chest'][1] + 0.16 - 0.30 * t + y0; r = m.b.ring(y, pad=0.022)(a) if lod == 0 and i % 2 == 0 or 'r' not in dir() else r; K.ball(0.02, (math.sin(a) * r, y, math.cos(a) * r), (92, 92, 98), IRON, 2, sc=(1.3, 0.75, 0.6), n=7)
-    m.proxy('eyes_low-poly', image='eyes_brown.png', rm=(0.12, 0, 0, 0)); m.beard(0.19, (84, 46, 28)); hc = m.b.hc
+    m.face((110, 70, 30), (98, 50, 26), angry=1.0, size=0.95); m.beard(0.19, (84, 46, 28)); hc = m.b.hc
     m.shell(m.m('head') & (abs(m.b.P[:13380, 0]) < 0.026) & (m.b.P[:13380, 1] > hc[1] + 0.03) , 0.035, (98, 50, 26), HAIR, smooth=2, hide=False, share=0.5, rigid='head', noise=0.006)
     b = BI['slot.r']; K.tube([(0, y, 0) for y in np.linspace(-0.55, 0.92, 12)], lambda v: 0.026 + 0.003 * math.sin(v * 30), (74, 48, 32), WOOD, b, n=10)   # Hammer aus einem Kirchturmstück
     blob(m, (0, 0.98, 0), 0.30, st, ROCK, b, seed=5, sc=(1.25, 0.72, 0.78), sharp=0.93, n=18)
@@ -146,11 +146,11 @@ def harpoon(lod, tris):
             a = 0.55 + (2 * PI - 1.1) * i / (K.n(n) - 1); ca, sa = math.cos(a), math.sin(a); p0 = np.array([sa * rad * 1.15, H['upperarm.l'][1] + y, ca * rad * 0.8 - 0.01]); d = np.array([sa * 0.35, -1, ca * 0.35]); w = np.array([ca, 0, -sa]); LL = L * (0.85 + 0.3 * r.random()); P = []; 
             for t, q in ((0, 0.014), (0.35, 0.034), (0.75, 0.032), (1, 0.004)): c = p0 + d * LL * t + np.array([sa, 0, ca]) * 0.03 * math.sin(t * PI); P += [c - w * q, c + np.array([sa, 0, ca]) * 0.008, c + w * q]
             tm = row == 0; K.add(P, [[3 * k + j, 3 * k + j + 1, 3 * k + j + 4, 3 * k + j + 3] for k in range(3) for j in range(2)] , cl((232, 226, 212) if not tm else T1, 0.8 + 0.25 * r.random()), LINEN, 2, int(tm), keep=True); q = K.c[-1]; K.c.append({**q, 'P': q['P'] - np.array([sa, 0, ca]) * 0.004, 'L': q['L'][:, ::-1], 'N': -q['N'][:, ::-1]})
-    m.head([(0.112, -0.05), (0.114, 0.0), (0.110, 0.06), (0.088, 0.115), (0.045, 0.145), (0.0, 0.15)], sb, STEEL, 30, z=1.17, dz=-0.008); m.head([(0.116, 0.005), (0.124, 0.012), (0.124, 0.04), (0.115, 0.046)], (190, 158, 86), BRASS, 30, z=1.17, dz=-0.008); hc = m.b.hc
+    m.head([(0.112, 0.045), (0.116, 0.06), (0.108, 0.085), (0.088, 0.122), (0.045, 0.145), (0.0, 0.15)], sb, STEEL, 30, z=1.17, dz=-0.008); m.head([(0.114, 0.038), (0.125, 0.044), (0.125, 0.070), (0.114, 0.076)], (190, 158, 86), BRASS, 30, z=1.17, dz=-0.008); hc = m.b.hc
     for s in (-1, 1):   # Flügel
-        for i in range(5): K.cone(0.022, 0.26 - 0.035 * i, hc + [s * 0.108, 0.05 - 0.018 * i, 0.02 - 0.02 * i], (s * 0.28, 0.95 - 0.12 * i, -0.75 - 0.12 * i), iv, LINEN, 3, n=6, curve=0.02 * s)
-        m.shell(m.m('head') & (m.b.P[:13380, 0] * s > 0.055) & (m.b.P[:13380, 1] < hc[1]) & (m.b.P[:13380, 1] > hc[1] - 0.1), 0.014, sb, STEEL, smooth=4, share=0.3, rigid='head')
-    K.box((0.022, 0.09, 0.022), hc + [0, -0.012, 0.135], (190, 158, 86), BRASS, 3, rad=0.007); m.proxy('hair_short02', col=(120, 86, 48), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.0); eyes(m, col=None)
+        for i in range(5): K.cone(0.022, 0.26 - 0.035 * i, hc + [s * 0.112, 0.075 - 0.018 * i, 0.02 - 0.02 * i], (s * 0.28, 0.95 - 0.12 * i, -0.75 - 0.12 * i), iv, LINEN, 3, n=6, curve=0.02 * s)
+        m.shell(m.m('head') & (m.b.P[:13380, 0] * s > 0.062) & (m.b.P[:13380, 2] < hc[2] + 0.04) & (m.b.P[:13380, 1] < hc[1]) & (m.b.P[:13380, 1] > hc[1] - 0.1), 0.014, sb, STEEL, smooth=4, share=0.3, rigid='head')
+    K.ball(0.02, hc + [0, 0.062, 0.140], cy, GLOW(1.6), 3, sc=(1, 1, 0.6), n=12); m.proxy('hair_short02', col=(120, 86, 48), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.0); eyes(m, (60, 150, 190), brow=(120, 80, 40), angry=0.5)
     b = BI['slot.r']; K.box((0.06, 0.09, 0.42), (0, 0.03, 0.02), (92, 62, 40), WOOD, b, rad=0.02); K.box((0.05, 0.13, 0.16), (0, -0.0, -0.24), (92, 62, 40), WOOD, b, rad=0.02)    # Harpunenbüchse
     Mz = np.eye(4); Mz[:3, :3] = axr(np.array([1., 0, 0]), PI / 2); Mz[:3, 3] = (0, 0.085, 0.1); K.lathe([(0.0, -0.22), (0.05, -0.22), (0.052, 0.1), (0.04, 0.12), (0.04, 0.42), (0.055, 0.44), (0.055, 0.5), (0.03, 0.5), (0.03, 0.3), (0, 0.3)], 18, sb, STEEL, b, m=Mz)
     for z in (-0.02, 0.14, 0.3): K.lathe([(0.04, z - 0.015), (0.06, z - 0.012), (0.06, z + 0.012), (0.04, z + 0.015)], 18, (190, 158, 86), BRASS, b, m=Mz)
@@ -161,14 +161,14 @@ def harpoon(lod, tris):
 # ---- Sturmheroldin: hohe Haube, langes Gewand, Stab mit schwebenden Ringen ----
 def witch(lod, tris):
     m = Man(lod, tris, sex='female', muscle=0.45, weight=0.45, age=0.25, skin='middleage_caucasian_female'); H = m.b.H; K = m.K; cr = worn((198, 188, 168), 22, 0.18); cy = (90, 235, 255); go = (206, 160, 76); hc = m.b.hc
-    trousers(m, T1, WOOL, 0.012, 1); shirt(m, (70, 74, 96), off=0.014); m.skirt(H['spine'][1], 0.02, 0.33, worn(T1), WOOL, 1, folds=11, amp=0.022, pad=0.022, z1=0.30, nv=18, legs=0.8); m.skirt(H['spine'][1] + 0.01, 0.10, 0.20, cr, LINEN, 0, folds=3, amp=0.006, pad=0.036, open_=(-0.075, 0.075), z1=0.335, legs=0.8)
+    trousers(m, T1, WOOL, 0.004, 1); shirt(m, (70, 74, 96), off=0.014); m.skirt(H['spine'][1], 0.02, 0.33, worn(T1), WOOL, 1, folds=11, amp=0.022, pad=0.022, z1=0.30, nv=18, legs=0.8); m.skirt(H['spine'][1] + 0.01, 0.10, 0.20, cr, LINEN, 0, folds=3, amp=0.006, pad=0.036, open_=(-0.075, 0.075), z1=0.335, legs=0.8)
     m.shell(torso(m, H['spine'][1] - 0.02, H['upperarm.l'][1] + 0.02) & (abs(m.b.P[:13380, 0]) < 0.14), 0.02, worn((84, 88, 116), 24), LINEN, smooth=6); belt(m, H['spine'][1], go, BRASS, h=0.05, pad=0.034); boots(m, (60, 48, 44))
     for x in 'lr':   # weite Ärmel
         a, b = H['lowerarm.' + x], H['hand.' + x]; d = (b - a) / np.linalg.norm(b - a); e = np.cross(d, [0, 0, 1.]); e /= np.linalg.norm(e); f = np.cross(d, e); n = K.n(24); P = []; q = K.n(7)
         for j in range(q + 1):
             v = j / q; c = a + d * v * 0.22; r = 0.05 + 0.055 * v ** 1.5; P += [c + e * math.cos(i / n * 2 * PI) * r + f * math.sin(i / n * 2 * PI) * r + np.array([0, -0.09 * v * v * max(0, -(e[1] * math.cos(i / n * 2 * PI) + f[1] * math.sin(i / n * 2 * PI))), 0]) for i in range(n + 1)]
         m.two(P, [[j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i] for j in range(q) for i in range(n)], worn(T1, y=1), WOOL, BI['lowerarm.' + x], 1)
-    m.cape(worn(cl(T1, 0.8)), WOOL, 1, w0=0.16, w1=0.40, y1=0.05, folds=7); eyes(m, glow=cy); m.proxy('hair_long01', col=(196, 198, 206), rm=HAIR)
+    m.cape(worn(cl(T1, 0.8)), WOOL, 1, w0=0.16, w1=0.40, y1=0.05, folds=7); eyes(m, glow=cy, brow=(170, 172, 186), lash=True, angry=0.7, size=1.1); m.proxy('hair_bob02', col=(206, 210, 224), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.12 or (p[2] > hc[2] + 0.035 and p[1] < hc[1] + 0.055 and abs(p[0]) < 0.078))
     c0 = H['chest'] + [0, 0.17, 0]; M = np.eye(4); M[:3, 3] = c0; K.lathe([(0.10, 0.045), (0.16, 0.0), (0.195, -0.03), (0.19, -0.045), (0.15, -0.02)], 32, go, GOLD, 2, m=M, mod=lambda u, t: 1 + 0.05 * math.sin(u * 2 * PI * 14))
     # Haube: Stirnreif, Strahlenkranz, Sturmkristall
     m.head([(0.112, 0.035), (0.121, 0.04), (0.121, 0.075), (0.112, 0.08)], go, GOLD, 32, z=1.17)
@@ -201,29 +201,29 @@ def skeleton(m, col=(214, 200, 168), glow=(110, 235, 255), dark=(26, 20, 18)):
     P = m.b.P[:13380]; hm = m.m('head') & (P[:, 1] > H['head'][1] + 0.055); eL, eR = J['eye.L____head'], J['eye.R____head']; nose = np.array([0, eL[1] - 0.045, 0])
     def shape(p):
         q = p.copy(); 
-        for e in (eL, eR): d = np.hypot(p[0] - e[0], p[1] - e[1]); q[2] -= 0.030 * math.exp(-(d / 0.021) ** 4) * (p[2] > hc[2])
+        for e in (eL, eR): d = np.hypot(p[0] - e[0], p[1] - e[1]); q[2] -= 0.030 * math.exp(-(d / 0.028) ** 4) * (p[2] > hc[2])
         d = np.hypot(p[0] * 1.5, p[1] - nose[1]); q[2] -= 0.030 * math.exp(-(d / 0.020) ** 2) * (p[2] > hc[2]); ch = math.exp(-((abs(p[0]) - 0.055) / 0.018) ** 2 - ((p[1] - eL[1] + 0.065) / 0.026) ** 2); q[0] -= np.sign(p[0]) * 0.018 * ch; q[2] -= 0.012 * ch; q[0] *= 1 - 0.06 * (abs(p[0]) > 0.07); return q
     def sk(p):
         k = 0
-        for e in (eL, eR): k = max(k, math.exp(-(np.hypot(p[0] - e[0], p[1] - e[1]) / 0.022) ** 6))
+        for e in (eL, eR): k = max(k, math.exp(-(np.hypot(p[0] - e[0], p[1] - e[1]) / 0.029) ** 6))
         k = max(k, math.exp(-(np.hypot(p[0] * 1.6, p[1] - nose[1] - 0.004) / 0.019) ** 6)); mo = J['oris05____head'][1] + 0.008; te = abs(p[1] - mo) < 0.017 and abs(p[0]) < 0.034; k = max(k, 0.85 * (abs(math.sin(p[0] * 330)) < 0.35 or abs(p[1] - mo) < 0.0028) if te else 0) if p[2] > hc[2] else 0; return bo(p) * (1 - k) + np.array(dark) * k
     m.shell(hm, 0.0, sk, BONE, smooth=1, rim=0.01, warp=shape, share=2.2, hide=False)
-    for e in (eL, eR): K.ball(0.0105, e + [0, 0, -0.004], glow, GLOW(4), 3, n=8)
+    for e in (eL, eR): K.ball(0.017, e + [0, 0, -0.006], glow, GLOW(3), 3, n=10)
     return bo
 def imps(lod, tris):
     m = Man(lod, tris, muscle=0.6, weight=0.4); H = m.b.H; K = m.K; skeleton(m); ru = worn((104, 82, 70), 30, 0.45); r = 0
     P = m.b.P[:13380]; m.gone[:] = True   # nur Hände und Füße aus Haut, knochig
-    for x in 'lr': m.shell(m.m('hand.' + x), -0.0035, worn((206, 190, 158), 60, 0.4, y=1), BONE, smooth=0, rim=0, hide=False); m.shell(m.m('foot.' + x), -0.006, worn((206, 190, 158), 60, 0.4, y=1), BONE, smooth=0, rim=0, hide=False)
+    for x in 'lr': m.fist(x, worn((206, 190, 158)), BONE, 0.85); m.shell(m.m('foot.' + x), -0.006, worn((206, 190, 158), 60, 0.4, y=1), BONE, smooth=0, rim=0, hide=False)
     m.skirt(H['hips'][1] + 0.07, H['lowerleg.l'][1] + 0.09, 0.19, worn(T1), WOOL, 1, folds=6, amp=0.02, pad=-0.03, ragged=0.22); belt(m, H['hips'][1] + 0.07, (72, 50, 36), h=0.045, pad=-0.02, buckle=(140, 104, 62)); pauldron(m, 'l', ru, IRON, r=0.10, n=3); pauldron(m, 'r', worn(T1), LEATHER, r=0.08, n=1, team=1)
-    m.head([(0.112, 0.005), (0.122, 0.012), (0.118, 0.05), (0.095, 0.11), (0.05, 0.142), (0.012, 0.150), (0.0, 0.19)], ru, IRON, 26, z=1.17, dz=-0.012, mod=lambda u, t: 1 - 0.12 * (0.60 < u < 0.68 and t < 0.6)); K.box((0.02, 0.085, 0.02), m.b.hc + [0, -0.015, 0.128], ru, IRON, 3, rad=0.005)
+    m.head([(0.100, 0.030), (0.110, 0.034), (0.106, 0.065), (0.086, 0.115), (0.046, 0.142), (0.012, 0.150), (0.0, 0.19)], ru, IRON, 26, z=1.17, dz=-0.012, mod=lambda u, t: 1 - 0.12 * (0.60 < u < 0.68 and t < 0.6)); K.box((0.02, 0.03, 0.02), m.b.hc + [0, 0.045, 0.118], ru, IRON, 3, rad=0.005)
     sword(m, 0.62, (150, 128, 108), (60, 44, 34), (120, 90, 60), w=0.034); m.out = m.done(noskin=True); return m
 
 # ---- Wurzelkoloss: Borke, Moos, Basalt, Wurzelfaust, Geweih ----
 def golem(lod, tris):
     m = Man(lod, tris, muscle=1.0, weight=0.9, skin='middleage_caucasian_male', wide=1.34, big=(('upperarm.l', 1.3), ('upperarm.r', 1.3), ('lowerarm.l', 1.4), ('lowerarm.r', 1.55), ('hand.l', 1.55), ('hand.r', 1.75), ('foot.l', 1.35), ('foot.r', 1.35), ('head', 0.9)), extra=(('torso/torso-vshape-incr', 1.0), ('torso/torso-muscle-dorsi-incr', 1.0))); H = m.b.H; K = m.K; hc = m.b.hc; am = (255, 170, 50)
-    def bark(p): n = math.sin(p[0] * 47 + math.sin(p[1] * 13) * 2.4) + 0.5 * math.sin(p[0] * 110 + p[2] * 60 + math.sin(p[1] * 30)); mo = max(0, math.sin(p[0] * 9 + 1) * math.sin(p[2] * 11 + p[1] * 7)) * (0.35 + 0.65 * ease((p[1] - 0.7) / 0.9)); return np.array((112, 82, 56)) * (0.82 + 0.26 * n) * (1 - mo) + np.array((66, 80, 38)) * mo
+    def bark(p): n = math.sin(p[0] * 47 + math.sin(p[1] * 13) * 2.4) + 0.5 * math.sin(p[0] * 110 + p[2] * 60 + math.sin(p[1] * 30)); mo = max(0, math.sin(p[0] * 9 + 1) * math.sin(p[2] * 11 + p[1] * 7)) * (0.35 + 0.65 * ease((p[1] - 0.7) / 0.9)); return np.array((112, 82, 56)) * (0.94 + 0.09 * n) * (1 - mo) + np.array((66, 80, 38)) * mo
     ro = worn((126, 122, 118), 22, 0.35, (70, 60, 48))
-    m.shell(np.ones(13380, bool), lambda p: 0.012 + 0.011 * math.sin(p[0] * 47 + math.sin(p[1] * 13) * 2.4), bark, BARK, smooth=1, rim=0, noise=0.004, share=1.0)
+    m.shell(np.ones(13380, bool), lambda p: 0.014 + 0.007 * math.sin(p[0] * 34 + math.sin(p[1] * 13) * 2.4), bark, BARK, smooth=12, rim=0, noise=0, share=1.0)
     for s, x in ((1, 'l'), (-1, 'r')):
         c = H['upperarm.' + x]; blob(m, c + [s * 0.05, 0.075, -0.01], 0.20, ro, ROCK, BI['upperarm.' + x], seed=3 + s, sc=(1.1, 0.8, 1.0), n=16); blob(m, c + [s * 0.13, -0.03, 0.03], 0.12, ro, ROCK, BI['upperarm.' + x], seed=7 + s); K.ball(0.16, c + [s * 0.03, 0.14, -0.02], (70, 84, 40), FUR, BI['upperarm.' + x], sc=(1, 0.42, 0.9), n=14); blob(m, H['lowerleg.' + x] + [0, 0.02, 0.05], 0.09, ro, ROCK, BI['lowerleg.' + x], seed=9 + s)
         for i in range(K.n(5)):   # Wurzeln um Unterarme und Beine
@@ -236,7 +236,7 @@ def golem(lod, tris):
     for i in range(5): blob(m, (0.0 + (i - 2) * 0.075, H['chest'][1] + 0.14 - 0.02 * abs(i - 2), -m.b.ring(H['chest'][1] + 0.12)(PI) + 0.0), 0.095, ro, ROCK, 2, seed=20 + i, n=9)
     for i in range(K.n(7)): a = -1.0 + i * 0.33; y = H['chest'][1] + 0.02; r = m.b.ring(y, pad=0.01)(a); K.cone(0.016, 0.16, (math.sin(a) * r, y - 0.05, math.cos(a) * r), (math.sin(a) * 0.4, -1, 0.2), bark, BARK, 1, n=5, curve=0.03)
     K.ball(0.075, (0, H['chest'][1] + 0.04, m.b.ring(H['chest'][1] + 0.04)(0) - 0.012), am, GLOW(2.6), 2, sc=(0.8, 1.15, 0.5), n=14)
-    for x in 'LR': K.ball(0.02, m.b.J[f'eye.{x}____head'] * 1 + [0, 0, 0.022], am, GLOW(4.5), 3, n=9)
+    for x in 'LR': K.ball(0.027, m.b.J[f'eye.{x}____head'] * 1 + [0, 0, 0.012], am, GLOW(3), 3, n=12)
     m.beard(0.24, (74, 88, 44)); m.skirt(H['hips'][1] + 0.05, H['lowerleg.l'][1] + 0.06, 0.29, worn(T1), WOOL, 1, folds=8, amp=0.02, pad=0.035, ragged=0.2); belt(m, H['hips'][1] + 0.06, (104, 74, 48), BARK, h=0.07, pad=0.05)
     m.out = m.done(noskin=True); return m
 
@@ -253,11 +253,11 @@ def mole(lod, tris):
     K.lathe([(0.0, 0.05), (0.075, 0.04), (0.085, 0.0), (0.075, -0.05), (0.09, -0.07), (0.098, -0.2), (0.085, -0.23), (0.06, -0.24), (0, -0.24)], 22, st, STEEL, BI['lowerarm.r'], m=M)
     for yy in (-0.02, -0.21): K.lathe([(0.08, yy - 0.016), (0.102, yy - 0.012), (0.102, yy + 0.012), (0.08, yy + 0.016)], 22, br, BRASS, BI['lowerarm.r'], m=M)
     for i in range(3): an = i * 2.1; K.tube([M[:3, :3] @ np.array([math.cos(an) * q, t, math.sin(an) * q]) + M[:3, 3] for t, q in ((0.03, 0.085), (-0.07, 0.115), (-0.18, 0.11))], lambda v: 0.012, br, BRASS, BI['lowerarm.r'], n=6)
-    pauldron(m, 'r', st, STEEL, r=0.125, n=3, trim=(190, 140, 70)); m.shell(m.m('hand.r'), 0.016, st, STEEL, smooth=1)
-    m.head([(0.116, 0.02), (0.128, 0.026), (0.128, 0.04), (0.116, 0.045), (0.112, 0.08), (0.08, 0.125), (0.0, 0.145)], worn((112, 80, 52)), LEATHER, 28, z=1.16)
+    pauldron(m, 'r', st, STEEL, r=0.125, n=3, trim=(190, 140, 70)); m.K.c = [c for c in m.K.c if c['W'][:, BI['hand.r']].min() < 0.99]; m.fist('r', st, STEEL, 1.15)
+    m.head([(0.108, 0.02), (0.122, 0.024), (0.122, 0.038), (0.110, 0.045), (0.104, 0.085), (0.076, 0.13), (0.0, 0.15)], worn((112, 80, 52)), LEATHER, 28, z=1.16)
     for s in (-1, 1):
         G = np.eye(4); G[:3, :3] = axr(np.array([1., 0, 0]), PI / 2) ; G[:3, 3] = hc + [s * 0.042, 0.066, 0.118]; K.lathe([(0.0, 0.026), (0.028, 0.026), (0.030, 0.034), (0.038, 0.030), (0.038, -0.01), (0.03, -0.012)], 18, br, BRASS, 3, m=G); K.ball(0.028, hc + [s * 0.042, 0.066, 0.148], (70, 190, 170), (0.06, 0.1, 0, 0.6), 3, sc=(1, 1, 0.3), n=12)
-    m.proxy('eyes_low-poly', image='eyes_brown.png', rm=(0.12, 0, 0, 0)); m.beard(0.24, (128, 66, 34))
+    m.face((80, 130, 70), (128, 66, 34), angry=0.2); m.beard(0.24, (128, 66, 34))
     b = BI['slot.r']; K.tube([(0, y, 0) for y in np.linspace(-0.42, 0.72, 10)], lambda v: 0.02 + 0.002 * math.sin(v * 30), (92, 62, 40), WOOD, b, n=9); q = np.linspace(-1, 1, 21); K.tube(np.c_[q * 0.36, 0.70 - 0.15 * q ** 2, q * 0], lambda v: 0.006 + 0.034 * (1 - abs(v * 2 - 1) ** 1.6), st, STEEL, b, n=8); K.box((0.11, 0.10, 0.09), (0, 0.69, 0), br, BRASS, b, rad=0.015); K.ball(0.02, (0, 0.69, 0.05), ye, GLOW(2), b, n=8)
     m.out = m.done(); return m
 
@@ -267,16 +267,16 @@ def king(lod, tris):
     trousers(m, (60, 52, 56)); shirt(m, (108, 34, 40), off=0.014); boots(m, (64, 44, 34), top=0.7); gloves(m, (92, 62, 40), cuff=0.5); m.shell(torso(m, H['spine'][1] - 0.02, H['upperarm.l'][1] + 0.02) & (abs(m.b.P[:13380, 0]) < 0.17), 0.032, worn((168, 172, 184)), STEEL, smooth=12, rim=0.02)
     m.skirt(H['spine'][1], 0.12, 0.31, worn(T1), WOOL, 1, folds=9, amp=0.018, pad=0.034, open_=(0.09, 0.91)); belt(m, H['spine'][1], go, GOLD, h=0.06, pad=0.036); m.cape(worn(T1), WOOL, 1, w0=0.19, w1=0.44, y1=0.06, folds=6)
     y = H['upperarm.l'][1] + 0.07; K.grid(lambda u, v: (lambda A, B: (math.sin(A) * (0.155 + 0.075 * math.cos(B) + 0.04 * abs(math.sin(A))), y - 0.02 - 0.055 * math.cos(A) + 0.052 * math.sin(B) - 0.03 * abs(math.sin(A)), math.cos(A) * (0.125 + 0.055 * math.cos(B)) - 0.012))(u * 2 * PI, v * 2 * PI), K.n(48), K.n(14), er, FUR, 2)
-    m.head([(0.112, 0.03), (0.126, 0.032), (0.126, 0.072), (0.116, 0.076)], go, GOLD, 36, z=1.16)
-    for i in range(8): a = i / 8 * 2 * PI; p = hc + [math.sin(a) * 0.12, 0.072, math.cos(a) * 0.139]; K.cone(0.024, 0.10, p, (math.sin(a) * 0.22, 1, math.cos(a) * 0.22), go, GOLD, 3, n=6); K.ball(0.013, p + [math.sin(a) * 0.02, 0.10, math.cos(a) * 0.02], (220, 60, 60) if i % 2 else (90, 170, 240), (0.1, 0, 0, 0.5), 3, n=8)
-    m.proxy('eyes_low-poly', image='eyes_blue.png', rm=(0.12, 0, 0, 0)); m.proxy('hair_long01', col=(222, 220, 214), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.07); m.beard(0.27, (206, 202, 196)); m.out = m.done(); return m
+    m.head([(0.100, 0.055), (0.110, 0.057), (0.110, 0.097), (0.102, 0.101)], go, GOLD, 36, z=1.16)
+    for i in range(8): a = i / 8 * 2 * PI; p = hc + [math.sin(a) * 0.105, 0.09, math.cos(a) * 0.122]; K.cone(0.024, 0.10, p, (math.sin(a) * 0.22, 1, math.cos(a) * 0.22), go, GOLD, 3, n=6); K.ball(0.013, p + [math.sin(a) * 0.02, 0.10, math.cos(a) * 0.02], (220, 60, 60) if i % 2 else (90, 170, 240), (0.1, 0, 0, 0.5), 3, n=8)
+    m.face((60, 130, 200), (226, 222, 214), angry=0.4); m.proxy('hair_short04', col=(222, 220, 214), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.07); m.beard(0.27, (206, 202, 196)); m.out = m.done(); return m
 def guard(lod, tris):
     m = Man(lod, tris, sex='female', muscle=0.7, weight=0.45, skin='young_caucasian_female'); H = m.b.H; K = m.K; hc = m.b.hc; st = worn((172, 178, 192))
-    trousers(m, (70, 66, 70)); shirt(m, (112, 116, 126), (0.5, 0.6, 2.0, 0), off=0.014); boots(m, (70, 50, 38), top=0.8); gloves(m, (84, 60, 42), cuff=0.4); m.shell(torso(m, H['spine'][1] - 0.03, H['upperarm.l'][1] + 0.03) & (abs(m.b.P[:13380, 0]) < 0.15), 0.024, worn(T1), LEATHER, 1, smooth=8, rim=0.02); m.skirt(H['spine'][1], H['lowerleg.l'][1] + 0.12, 0.23, worn(T1), WOOL, 1, folds=8, amp=0.014, pad=0.026); belt(m, H['spine'][1], (80, 54, 36), buckle=(196, 150, 70))
+    trousers(m, (70, 66, 70)); shirt(m, (112, 116, 126), (0.45, 0.35, _M, 0), off=0.014); boots(m, (70, 50, 38), top=0.8); gloves(m, (84, 60, 42), cuff=0.4); m.shell(torso(m, H['spine'][1] - 0.03, H['upperarm.l'][1] + 0.03) & (abs(m.b.P[:13380, 0]) < 0.15), 0.024, worn(T1), LEATHER, 1, smooth=8, rim=0.02); m.skirt(H['spine'][1], H['lowerleg.l'][1] + 0.12, 0.23, worn(T1), WOOL, 1, folds=8, amp=0.014, pad=0.026); belt(m, H['spine'][1], (80, 54, 36), buckle=(196, 150, 70))
     for x in 'lr': pauldron(m, x, st, r=0.095, n=3, trim=(180, 136, 64))
-    m.head([(0.112, 0.0), (0.118, 0.006), (0.114, 0.06), (0.09, 0.115), (0.045, 0.145), (0.012, 0.155), (0.0, 0.2)], st, STEEL, 30, z=1.17, dz=-0.01); K.box((0.02, 0.08, 0.02), hc + [0, -0.01, 0.13], st, STEEL, 3, rad=0.006); m.proxy('eyes_low-poly', image='eyes_blue.png', rm=(0.12, 0, 0, 0)); m.proxy('hair_long01', col=(176, 122, 62), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.02)
+    m.head([(0.112, 0.045), (0.119, 0.05), (0.112, 0.082), (0.09, 0.122), (0.045, 0.145), (0.012, 0.155), (0.0, 0.2)], st, STEEL, 30, z=1.17, dz=-0.01); m.face((60, 150, 200), (150, 96, 44), lash=True, size=1.1, angry=0.3); m.proxy('hair_bob01', col=(176, 122, 62), rm=HAIR, cut=lambda p: p[1] > hc[1] + 0.10 or (p[2] > hc[2] + 0.035 and p[1] < hc[1] + 0.055 and abs(p[0]) < 0.078))
     m.cape(worn(T1), WOOL, 1, w1=0.28, y1=0.45); bow(m, 0.72, (112, 74, 42)); quiver(m, (92, 62, 42)); m.out = m.done(); return m
-MORE = (('witch', 1.8, (16000, 6500)), ('imps', 1.5, (9500, 4200)), ('golem', 2.6, (18000, 7000)), ('mole', 1.62, (16000, 6500)), ('king', 1.75, (16000, 6000)), ('guard', 1.62, (13000, 5000)))
+MORE = (('witch', 1.8, (16000, 6500)), ('imps', 1.5, (9500, 4200)), ('golem', 2.6, (18000, 7000)), ('mole', 1.62, (16000, 6500)), ('king', 1.75, (18000, 6500)), ('guard', 1.62, (17000, 6000)))
 
 # ---- Bewegungen: eigener Auftritt, mehrere Angriffe und passender Tod je Figur. Folge = (Bewegung, von, bis, Dauer) ----
 CLIPS = dict(
@@ -289,3 +289,6 @@ CLIPS = dict(
     harpoon=dict(atk2=('Ranged_2H_Shooting', 0, None), spawn=[('Jump_Idle', 0, 0.55, 0.55), ('Jump_Land', 0, 0.6, 0.35), ('Ranged_2H_Aiming', 0, 0.4, 0.4)]),
     mole=dict(atk3=('Melee_2H_Attack_Spinning', 0, None), spawn=[('Jump_Full_Short', 0.1, 1.1, 0.75), ('Idle_B', 0, 0.4, 0.4)]),
     guard=dict(atk2=('Ranged_Bow_Release_Up', 0, None)), king=dict(atk2=('Throw', 0.1, 1.2)))
+
+# ---- Comic-Proportionen je Figur, siehe toon.warp ----
+TOON = dict(knight=dict(head=1.62, torso=(1.22, 0.9, 1.25)), archers=dict(head=1.72, thick=1.18, torso=(1.08, 0.88, 1.12)), stomper=dict(head=1.45, torso=(1.25, 0.95, 1.25), thick=1.35, leg=0.6), harpoon=dict(head=1.68), witch=dict(head=1.7, thick=1.15, torso=(1.06, 0.88, 1.1)), imps=dict(head=1.9, thick=1.45, torso=(1.1, 0.86, 1.15)), golem=dict(head=1.35, thick=1.15, hand=1.25, foot=1.2, torso=(1.18, 0.95, 1.18), leg=0.62), mole=dict(head=1.6, leg=0.58, torso=(1.2, 0.86, 1.25)), king=dict(head=1.68, leg=0.6, torso=(1.25, 0.88, 1.3)), guard=dict(head=1.75, thick=1.18, torso=(1.08, 0.88, 1.12)))
