@@ -251,6 +251,18 @@ static func schreck(h, k: Kerker, art: String, p: Vector3) -> void:
 static func _stoff() -> StandardMaterial3D:
 	if _mat == null: _mat = StandardMaterial3D.new(); _mat.vertex_color_use_as_albedo = true; _mat.vertex_color_is_srgb = true; _mat.roughness = 0.88
 	return _mat
+static var _mats: StandardMaterial3D
+static func _steinstoff() -> StandardMaterial3D:
+	if _mats == null: _mats = StandardMaterial3D.new(); _mats.vertex_color_use_as_albedo = true; _mats.vertex_color_is_srgb = true; _mats.roughness = 0.72; _mats.albedo_texture = load("res://assets/boden/fels.webp"); _mats.albedo_color = Color(2.1, 2.1, 2.1); _mats.normal_enabled = true; _mats.normal_texture = load("res://assets/boden/fels_n.webp"); _mats.normal_scale = 1.8; _mats.uv1_triplanar = true; _mats.uv1_scale = Vector3.ONE * 0.55
+	return _mats
+static func _uneben(v: PackedVector3Array, ix: PackedInt32Array) -> PackedVector3Array:
+	# Oberfläche mit Rauschen verbiegen und die Normalen neu berechnen
+	var ra := FastNoiseLite.new(); ra.frequency = 0.9; ra.fractal_octaves = 3
+	for i in v.size(): var p := v[i]; var a := Vector3(p.x, 0, p.z); v[i] += Vector3(ra.get_noise_3dv(p * 1.4), 0, ra.get_noise_3dv(p * 1.4 + Vector3(9, 4, 2))) * (0.20 + 0.25 * a.length())
+	var n := PackedVector3Array(); n.resize(v.size()); 
+	for i in range(0, ix.size(), 3): var k := (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]); for j in 3: n[ix[i + j]] += k
+	for i in v.size(): n[i] = n[i].normalized()
+	return n
 static func netz(name: String, teile: Array) -> Mesh:
 	# mehrere Grundkörper zu einem Netz mit Eckfarben; [Form, Farbe, Größe, Lage, Drehung]
 	if _gitter.has(name): return _gitter[name]
@@ -262,11 +274,12 @@ static func netz(name: String, teile: Array) -> Mesh:
 			"z": m = CylinderMesh.new(); m.top_radius = 0.5; m.bottom_radius = 0.5; m.height = 1.0; m.radial_segments = 10; m.rings = 0
 			"c": m = CylinderMesh.new(); m.top_radius = 0.02; m.bottom_radius = 0.5; m.height = 1.0; m.radial_segments = 8; m.rings = 0
 			"t": m = TorusMesh.new(); m.inner_radius = 0.38; m.outer_radius = 0.5; m.rings = 14; m.ring_segments = 6
-			_: m = SphereMesh.new(); m.radius = 0.5; m.height = 1.0; m.radial_segments = 10; m.rings = 6
+			_: m = SphereMesh.new(); m.radius = 0.5; m.height = 1.0; m.radial_segments = 12; m.rings = 7
 		var a := m.get_mesh_arrays(); var b := Basis.from_euler(t[4] if t.size() > 4 else Vector3.ZERO); var o := v.size(); var av: PackedVector3Array = a[0]; var an: PackedVector3Array = a[1]
 		for i in av.size(): v.append(b * (av[i] * g) + t[3]); n.append((b * (an[i] / g)).normalized()); c.append(t[1])
 		for i in a[12]: ix.append(o + i)
-	var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = v; f[1] = n; f[3] = c; f[12] = ix; var r := ArrayMesh.new(); r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); r.surface_set_material(0, _stoff()); _gitter[name] = r; return r
+	var fels := name.begins_with("tropf"); if fels: n = _uneben(v, ix)
+	var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = v; f[1] = n; f[3] = c; f[12] = ix; var r := ArrayMesh.new(); r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); r.surface_set_material(0, _steinstoff() if fels else _stoff()); _gitter[name] = r; return r
 static func _rohr(punkte: Array, r0: float, r1: float, f: Color) -> Array:
 	# gebogener, spitz zulaufender Stab als Kette von Zylindern
 	var o := []
