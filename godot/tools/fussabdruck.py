@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Kollisionsformen aus den sichtbaren Modellen: Schnitt des Netzes in Körperhöhe -> wenige gedrehte Kästen.
-   -> assets/welt/kollision.json  {modell: [[mx, mz, hx, hz, dreh, hoch], ...]}   (Modellkoordinaten, vor Drehung und Maßstab)"""
+   Ersetzt in assets/welt/welt.json die groben Kästen (koll) und ergänzt begehbare Stufen (tritte).
+   Nach jedem Lauf von tools/welt.py aufrufen."""
 import glob, json, math, sys
 import numpy as np
 from scipy import ndimage as nd
+SCHEIBE = np.hypot(*np.mgrid[-5:6, -5:6]) <= 5.2      # Lücken unter 80 cm schließen: da passt die Figur nicht durch
 R = .08                                   # Raster in m
 def netz(f):
     j = json.load(open(f)); d = f.rsplit('/', 1)[0]; b = open(d + '/' + j['buffers'][0]['uri'], 'rb').read(); T = []
@@ -53,20 +55,45 @@ def teile(M, tiefe=0):
     o = []
     for A in (best[1], ~best[1]): N = np.zeros_like(M); N[tuple(I[A].T)] = True; o += teile(N, tiefe + 1)
     return o
-if __name__ == '__main__':
-    welt = json.load(open('assets/welt/welt.json')); aus = {}; z = 0
-    for name in sorted({o[0] for o in welt['obj']}):
-        f = f'assets/{name}.gltf'
-        try: T = netz(f)
-        except FileNotFoundError: continue
-        lo = T.reshape(-1, 3).min(0); hi = T.reshape(-1, 3).max(0); h = hi[1]; l2 = lo[[0, 2]] - R * 4; n = tuple(np.ceil((hi[[0, 2]] - l2) / R).astype(int) + 5)
-        if h < .25: aus[name] = []; continue
+def runde(M, k):
+    f = M.sum() * R * R / (4 * k[2] * k[3]); return abs(k[2] - k[3]) < .16 * max(k[2], k[3]) and .68 < f < .90
+def stufen(T, h, l2, n, F):
+    """waagrechte Flächen in Tritthöhe neben den Wänden: Sockel, Schwellen, Treppenstufen"""
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); g = np.linalg.norm(N, axis=1); eben = np.abs(N[:, 1]) > .85 * np.maximum(g, 1e-9); y = T[:, :, 1].mean(1); o = []
+    for a in np.arange(.08, min(.56, h - .02), .12):
+        m = eben & (y >= a) & (y < a + .12)
+        if not m.any(): continue
+        B = nd.binary_opening(nd.binary_closing(schnitt(T[m], a - .1, a + .22, l2, n), iterations=2), iterations=3) & ~nd.binary_erosion(F, iterations=3); L, z = nd.label(B)
+        for i in range(1, z + 1):
+            if (L == i).sum() * R * R > .35: o += [[*k, float(y[m].mean())] for k in teile(L == i) if min(k[2], k[3]) > .2]
+    return o
+def modell(name):
+    T = netz(f'assets/{name}.gltf'); lo = T.reshape(-1, 3).min(0); hi = T.reshape(-1, 3).max(0); h = hi[1]; l2 = lo[[0, 2]] - R * 4; n = tuple(np.ceil((hi[[0, 2]] - l2) / R).astype(int) + 5)
+    mitte = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2]; aus = []; leer = np.zeros(n, bool)
+    if h >= .25:
         # Vom Knie bis zum Kopf: Dachüberstände und Sockelkanten stören nicht
-        B = schnitt(T, min(.35, h * .4), min(1.75, h), l2, n); B = nd.binary_closing(np.pad(B, 6), iterations=4)[6:-6, 6:-6]; F = nd.binary_fill_holes(B)
-        F = nd.binary_opening(F, iterations=1) | (B & ~nd.binary_dilation(nd.binary_opening(F, iterations=1), iterations=3))
-        L, m = nd.label(F, np.ones((3, 3))); o = []
+        B = schnitt(T, min(.35, h * .4), min(1.75, h), l2, n); B = nd.binary_closing(np.pad(B, 8), SCHEIBE)[8:-8, 8:-8]; F = nd.binary_fill_holes(B); Q = nd.binary_opening(F, iterations=1); F = Q | (B & ~nd.binary_dilation(Q, iterations=3)); leer = F
+        L, m = nd.label(F, np.ones((3, 3)))
         for i in range(1, m + 1):
-            for k in teile(L == i): o.append([round(k[0] + l2[0] + R / 2, 2), round(k[1] + l2[1] + R / 2, 2), round(k[2], 2), round(k[3], 2), round(k[4], 3), round(float(h), 1)])
-        o = [k for k in o if max(k[2], k[3]) > .09]; o.sort(key=lambda k: -k[2] * k[3]); aus[name] = o[:24]; z += len(aus[name])
-    json.dump(aus, open('assets/welt/kollision.json', 'w'), separators=(',', ':')); print(len(aus), 'Modelle', z, 'Kästen')
-    for n in ['orte/halle', 'orte/taverne', 'dinge/barrel_a', 'dinge/well_1_a']: print(n, len(aus.get(n, [])), aus.get(n, [])[:3])
+            M = L == i
+            if not M.any(): continue
+            pts = np.argwhere(M) * R; k = kasten(pts)[1]; l = [[k[0], k[1], (k[2] + k[3]) / 2, 0, 0]] if runde(M, k) else teile(M)
+            aus += [[a[0] + l2[0] + R / 2, a[1] + l2[1] + R / 2, a[2], a[3], a[4], h] for a in l if max(a[2], a[3]) > .09]
+    aus.sort(key=lambda k: -k[2] * max(k[3], k[2] if k[3] == 0 else 0)); return mitte, aus[:24], [[a[0] + l2[0] + R / 2, a[1] + l2[1] + R / 2, *a[2:]] for a in stufen(T, h, l2, n, leer)][:12]
+if __name__ == '__main__':
+    P = 'assets/welt/welt.json'; w = json.load(open(P))
+    if 'tritte' in w: sys.exit('schon angepasst; erst tools/welt.py laufen lassen')
+    M = {}; frei = {i: k for i, k in enumerate(w['koll'])}; neu = []; tr = []; r2 = lambda *a: [round(float(x), 3) for x in a]; ers = 0
+    for name, x, y, z, rot, s in [o[:6] for o in w['obj']]:
+        if name not in M:
+            try: M[name] = modell(name)
+            except FileNotFoundError: M[name] = None
+        if M[name] is None: continue
+        mi, ka, st = M[name]; c, q = math.cos(rot), math.sin(rot); ort = lambda a, b: (x + (a * c + b * q) * s, z + (-a * q + b * c) * s); cx, cz = ort(*mi)
+        for a in st: X, Z = ort(a[0], a[1]); tr.append(r2(X, Z, a[2] * s, a[3] * s, a[4] + rot, y + a[5] * s))
+        i = next((i for i, k in frei.items() if min(math.hypot(k[0] - cx, k[1] - cz), math.hypot(k[0] - x, k[1] - z)) < .06), None)
+        if i is None or not ka: continue
+        del frei[i]; ers += 1
+        for a in ka: X, Z = ort(a[0], a[1]); neu.append(r2(X, Z, a[2] * s, a[3] * s, a[4] + rot, a[5] * s))
+    print(len(M), 'Modelle;', ers, 'von', len(w['koll']), 'groben Formen ersetzt durch', len(neu), '; übrig', len(frei), '; Stufen', len(tr))
+    w['koll'] = list(frei.values()) + neu; w['tritte'] = tr; json.dump(w, open(P, 'w'), separators=(',', ':'), ensure_ascii=False)

@@ -44,7 +44,7 @@ func modell(n: String) -> Mesh:
 	return netz[n]
 
 func aufbau(q: int) -> void:
-	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _halme, _bewuchs, _gebaeude, _lampen, _wetter, _spiegel_bau]:
+	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _halme, _bewuchs, _gebaeude, _lampen, _wetter, _spiegel_bau, _kontakt_bau]:
 		var t := Time.get_ticks_msec(); f.call(); if OS.has_feature("editor"): print(f.get_method(), " ", Time.get_ticks_msec() - t)
 	setz_qual(q)
 
@@ -52,7 +52,7 @@ func setz_qual(q: int) -> void:
 	qual = q; var v := get_viewport()
 	v.scaling_3d_scale = clampf([560.0, 760.0, 1080.0][q] / maxf(1.0, get_window().size.y), 0.35, 1.0); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.shadow_enabled = q > 0; sonne.directional_shadow_max_distance = [0, 42, 80][q]
-	umg.ssao_enabled = q > 0; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
+	umg.ssao_enabled = q > 1; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
 	for x in schein: x.material_override = m_lampe if q > 0 else null; (x.mesh as QuadMesh).size = Vector2(6.8, 6.8) if q > 0 else Vector2(2.6, 2.6)
 	if spv: spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; m_wasser.set_shader_parameter("spiegel_an", 0.0); spv.mesh_lod_threshold = [8.0, 6.0, 3.0][q]
 	_halme_qual(q)
@@ -86,7 +86,7 @@ func _himmel() -> void:
 	# Himmelslicht: schwaches kühles Licht von der sonnenfernen Seite. Es formt die Schattenseiten, die sonst flach wären.
 	himmelslicht = DirectionalLight3D.new(); himmelslicht.shadow_enabled = false; himmelslicht.light_specular = 0.0; himmelslicht.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(himmelslicht)
 	# Umgebungsverdeckung: dunkelt Ecken, Traufen und den Boden dicht an Gegenständen ab
-	umg.ssao_radius = 1.4; umg.ssao_intensity = 5.0; umg.ssao_power = 1.6
+	umg.ssao_radius = 1.4; umg.ssao_intensity = 2.4
 
 func _gelaende() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
@@ -351,8 +351,10 @@ func schritt(dt: float, p: Vector3) -> void:
 	if _streif == 0: m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
 	wolkrect.position.y = _streif * 64.0; m_wolk.set_shader_parameter("ab", _streif / 8.0); kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; _streif = (_streif + 1) % 8
 	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
+	if qual > 0 and not kerk: _kontakt(p)
+	if kontakt: kontakt.visible = qual > 0 and not kerk; kontakt.material_override.set_shader_parameter("kraft", lerpf(0.40, 0.54, t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
-	umg.ambient_light_energy *= lerpf(0.80, 0.66, t); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.42, 0.62, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
+	umg.ambient_light_energy *= lerpf(0.80, 0.66, t); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.54, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
 	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040]) + regen * 0.002 + nebelplus
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15, 0.84, t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012)
@@ -391,3 +393,25 @@ func _licht(p: Vector3, nachtf: float, dunkel: float, kerk: bool) -> void:
 		schein[i].visible = i < _nah.size() and (an > 0.02 or kerk)
 		if schein[i].visible and qual > 0: schein[i].position = _nah[i][1]; schein[i].transparency = 0.0; schein[i].set_instance_shader_parameter("kraft", (1.0 if kerk else an) * lichter[mini(i, lichter.size() - 1)].light_energy / 8.0 if i < lichter.size() else 0.8 * an)
 		elif schein[i].visible: schein[i].position = _nah[i][1]; schein[i].transparency = 1.0 - 0.55 * (1.0 if kerk else an) * (0.85 + 0.15 * sin(z * 11.0 + i))
+
+# ── Kontaktschatten: jeder Gegenstand und Stamm in der Nähe dunkelt den Boden an seinem Fuß ab ──
+var kontakt: MultiMeshInstance3D
+var _kort := Vector3(1e9, 0, 0)
+func _kontakt_bau() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 8
+	for j in n + 1: for i in n + 1: st.add_vertex(Vector3(i * 2.0 / n - 1.0, 0, j * 2.0 / n - 1.0))
+	for j in n: for i in n: var a := j * (n + 1) + i; for q in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: st.add_index(q)
+	var m := ShaderMaterial.new(); m.shader = load("res://shader/kontakt.gdshader"); m.set_shader_parameter("hoehe", m_boden.get_shader_parameter("hoehe")); m.set_shader_parameter("halb", W.HALF); m.render_priority = -2
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = st.commit(); mm.instance_count = 160; mm.visible_instance_count = 0
+	kontakt = MultiMeshInstance3D.new(); kontakt.multimesh = mm; kontakt.material_override = m; kontakt.cast_shadow = 0; kontakt.layers = 2; kontakt.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 300, 6000)); add_child(kontakt)
+func _kontakt(p: Vector3) -> void:
+	if kontakt == null or p.distance_squared_to(_kort) < 25.0: return
+	_kort = p; var mm := kontakt.multimesh; var n := 0; var da := {}; var c := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0)); var ring := []
+	for j in range(-5, 6): for i in range(-5, 6): if i * i + j * j < 29: ring.append(Vector2i(i, j))
+	ring.sort_custom(func(a, b): return a.length_squared() < b.length_squared())
+	for z in ring:
+		for k in W.hind(c + z):
+			if n >= mm.instance_count: break
+			var id := Vector2i(roundi(k[0] * 20.0), roundi(k[1] * 20.0)); if da.has(id) or k[5] < 0.3: continue
+			da[id] = true; var kr: bool = k[3] == 0; mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, k[4]), Vector3(k[0], 0, k[1]))); mm.set_instance_custom_data(n, Color(k[2], k[2] if kr else k[3], 1.0 if kr else 0.0, 1.0)); n += 1
+	mm.visible_instance_count = n

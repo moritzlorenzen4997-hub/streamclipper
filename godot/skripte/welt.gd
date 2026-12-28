@@ -19,6 +19,7 @@ func _init() -> void:
 	normal = _lies("normal.bin")
 	info = JSON.parse_string(_lies("welt.json").get_string_from_utf8())
 	for k in info.koll: hindernis(k)
+	for k in info.get("tritte", []): _tritt(k)
 	var st := _lies("stamm.bin").to_float32_array()
 	for i in range(0, st.size(), 3): hindernis([st[i], st[i + 1], st[i + 2], 0.0, 0.0, 12.0])
 
@@ -34,9 +35,23 @@ func hindernis(k: Array) -> void:
 			if not gitter.has(q): gitter[q] = []
 			gitter[q].append(k)
 
+# Begehbare Stufen und Sockel: [x, z, halbe Breite, halbe Tiefe, Drehung, Höhe über Null], eigenes 4-m-Raster
+var tritte := {}
+func _tritt(k: Array) -> void:
+	var r := Vector2(k[2], k[3]).length() + 0.5
+	for a in range(floori((k[0] - r) / 4.0), floori((k[0] + r) / 4.0) + 1): for b in range(floori((k[1] - r) / 4.0), floori((k[1] + r) / 4.0) + 1):
+		var q := Vector2i(a, b); if not tritte.has(q): tritte[q] = []
+		tritte[q].append(k)
 func H(x: float, z: float) -> float:
 	if kerker: return kerker.boden(x, z)
-	return HL(x, z)
+	var h := HL(x, z); var l = tritte.get(Vector2i(floori(x / 4.0), floori(z / 4.0))); if l == null: return h
+	var o := h
+	for k in l:
+		if k[5] <= o or k[5] > h + 0.75: continue
+		# Die letzten 45 cm vor der Kante steigen an, damit die Figur hinaufgleitet statt zu springen
+		var dx: float = x - k[0]; var dz: float = z - k[1]; var c := cos(k[4]); var s := sin(k[4]); var u := maxf(0.0, absf(dx * c - dz * s) - k[2]); var v := maxf(0.0, absf(dx * s + dz * c) - k[3])
+		var d := sqrt(u * u + v * v); if d < 0.45: o = maxf(o, lerpf(k[5], h, smoothstep(0.0, 1.0, d / 0.45)))
+	return o
 
 func HL(x: float, z: float) -> float:
 	var a := clampf((x + HALF) / CELL, 0, N - 1.001)
@@ -94,11 +109,13 @@ func schieb(p: Vector3, r: float) -> Vector3:
 		else:
 			var c := cos(k[4]); var s := sin(k[4])
 			var u := dx * c - dz * s; var v := dx * s + dz * c
-			var a: float = k[2] + r; var b: float = k[3] + r
-			if absf(u) < a and absf(v) < b:
-				if a - absf(u) < b - absf(v): u = a * (1.0 if u > 0 else -1.0)
-				else: v = b * (1.0 if v > 0 else -1.0)
-				p.x = k[0] + u * c + v * s; p.z = k[1] - u * s + v * c
+			# Nächster Punkt des Kastens: Ecken wirken rund, die Figur gleitet um sie herum statt hängen zu bleiben
+			var eu := clampf(u, -k[2], k[2]); var ev := clampf(v, -k[3], k[3]); var du := u - eu; var dv := v - ev; var d2 := du * du + dv * dv
+			if d2 >= r * r: continue
+			if d2 > 1e-8: var f := r / sqrt(d2); u = eu + du * f; v = ev + dv * f
+			elif k[2] - absf(u) < k[3] - absf(v): u = (k[2] + r) * (1.0 if u > 0 else -1.0)
+			else: v = (k[3] + r) * (1.0 if v > 0 else -1.0)
+			p.x = k[0] + u * c + v * s; p.z = k[1] - u * s + v * c
 	return p
 
 func frei(x: float, z: float, r := 0.5) -> bool:
@@ -115,7 +132,17 @@ func geh(p: Vector3, d: Vector3, r: float, tief := -1.1) -> Vector3:
 			if not _wand(a, y, tief): q = a
 			elif not _wand(b, y, tief): q = b
 			else: q = p
-	q = schieb(schieb(q, r), r); q.y = H(q.x, q.z); return q
+	# In Innenecken schieben mehrere Kästen nacheinander; bleibt die Figur stecken, gilt der alte Ort
+	for i in 3: var a := schieb(q, r); var fertig := a.distance_squared_to(q) < 1e-8; q = a; if fertig: break
+	if q.distance_squared_to(p) > 1.0 and d.length() < 0.6: q = p
+	# Kantenhilfe: Wer an einem Pfosten oder einer Hausecke hängt und daneben Platz hat, wird sanft herumgeführt
+	var l := d.length()
+	if l > 0.001 and Vector2(q.x - p.x, q.z - p.z).length_squared() < l * l * 0.10:
+		var v := d / l; var quer := Vector3(v.z, 0, -v.x)
+		for w in [quer, -quer]:
+			var a: Vector3 = p + w * 0.45; var b: Vector3 = a + v * 0.55
+			if schieb(a, r * 0.95).distance_squared_to(a) < 1e-4 and schieb(b, r * 0.95).distance_squared_to(b) < 1e-4 and not _wand(b, HL(p.x, p.z), tief): q = schieb(p + w * l * 0.75, r); break
+	q.y = H(q.x, q.z); return q
 func _wand(q: Vector3, y: float, tief: float) -> bool:
 	var h := HL(q.x, q.z)
 	return (steil(q.x, q.z) < 0.70 and h > y + 0.005) or (h < tief and h < y)
@@ -184,3 +211,5 @@ func fest(p: Vector3) -> bool:
 		else:
 			var c := cos(k[4]); var s := sin(k[4]); if absf(dx * c - dz * s) < k[2] and absf(dx * s + dz * c) < k[3]: return true
 	return false
+
+func hind(q: Vector2i) -> Array: return gitter.get(q, [])
