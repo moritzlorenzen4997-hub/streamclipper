@@ -33,7 +33,7 @@ func _ready() -> void:
 		for k in 24: var a := r.randf() * TAU; var v := r.randf_range(2.0, 8.5); mm.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(r.randf(), r.randf(), r.randf()) * 6.0).scaled(Vector3.ONE * r.randf_range(0.08, 0.34)), Vector3(cos(a), 0, sin(a)) * 0.5)); mm.set_instance_custom_data(k, Color(cos(a) * v, r.randf_range(5.0, 13.0), sin(a) * v, r.randf_range(-9, 9)))
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; var m := _mat("brocken"); n.material_override = m; n.cast_shadow = 0; n.visible = false; n.extra_cull_margin = 16; add_child(n); brocken.append({"n": n, "m": m, "t": 9.0})
 	for i in 3:
-		staub.append(_wolke(22, 2.6, Color(0.34, 0.29, 0.24, 0.42), 3.2, 1.0, 7.5, -0.2, 88.0)); rauch.append(_wolke(26, 5.0, Color(0.085, 0.078, 0.075, 0.8), 4.2, 1.5, 6.5, 0.9, 38.0, 0.55)); glut.append(_funken())
+		staub.append(_wolke(22, 2.6, Color(0.34, 0.29, 0.24, 0.42), 3.2, 1.0, 7.5, -0.2, 88.0)); rauch.append(_wolke(20, 4.6, Color(0.15, 0.14, 0.135, 0.62), 4.2, 1.5, 6.5, 0.9, 38.0, 0.55)); glut.append(_funken())
 	var pm := PlaneMesh.new(); pm.size = Vector2(9, 9)
 	for i in 3: var n := MeshInstance3D.new(); n.mesh = pm; var m := _mat("riss"); m.render_priority = 1; n.material_override = m; n.cast_shadow = 0; n.visible = false; add_child(n); risse.append({"n": n, "m": m, "t": 99.0})
 	for i in 4:
@@ -50,6 +50,7 @@ func _wolke(n: int, zeit: float, f: Color, gr: float, vmin: float, vmax: float, 
 	var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = expl; c.amount = n; c.lifetime = zeit; c.direction = Vector3.UP; c.spread = streu; c.flatness = 0.0; c.initial_velocity_min = vmin; c.initial_velocity_max = vmax; c.damping_min = 1.5; c.damping_max = 3.0; c.gravity = Vector3(0, schwer, 0); c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.7
 	c.angle_max = 360; c.angular_velocity_min = -20; c.angular_velocity_max = 20; c.scale_amount_min = 0.6; c.scale_amount_max = 1.3; var k := Curve.new(); k.max_value = 2.0; k.add_point(Vector2(0, 0.35)); k.add_point(Vector2(0.25, 1.0)); k.add_point(Vector2(1, 1.7 if not hell else 0.2)); c.scale_amount_curve = k; var g := Gradient.new(); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); g.offsets = PackedFloat32Array([0, 0.08, 1]); c.color_ramp = g
 	var q := QuadMesh.new(); q.size = Vector2(gr, gr); var m := StandardMaterial3D.new(); m.shading_mode = 0 if hell else 1; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = 1; m.albedo_color = f; m.albedo_texture = _qualm() if not hell else h.u._punkt(); m.vertex_color_use_as_albedo = true; m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; if hell: m.blend_mode = 1; m.disable_fog = true
+	if not hell: m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 2.5; m.distance_fade_max_distance = 11.0
 	q.material = m; c.mesh = q; c.cast_shadow = 0; c.local_coords = false; add_child(c); return c
 func _funken() -> CPUParticles3D:
 	var c := _wolke(34, 1.5, Color(1.6, 0.9, 0.45, 1), 0.11, 4.0, 15.0, -11.0, 70.0, 0.96, true); c.damping_min = 0.2; c.damping_max = 0.8; return c
