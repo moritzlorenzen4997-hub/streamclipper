@@ -48,7 +48,7 @@ func melde(t: String, art := "") -> void:
 	meld.append([t, 4.2 if art == "auftrag" else 3.2, art]); if meld.size() > 5: meld.pop_front()
 func zahl(p: Vector3, t: String, c: Color) -> void: zahlen.append([p, t, c, 0.9]); if zahlen.size() > 14: zahlen.pop_front()
 func ruf(n: Node3D, t: String) -> void:
-	if rufe.size() > 1: return
+	if rufe.size() > 0: return
 	rufe = rufe.filter(func(r): return r[0] != n); rufe.append([n, t, 2.8])
 
 # ── Eingabe ──

@@ -38,21 +38,18 @@ jobs:
           cd godot
           ~/godot/godot --headless --path . --export-debug Handy build/Schattenklinge2.apk 2>&1 | tail -30
           ~/godot/godot --headless --path . --export-debug Probe build/probe.apk 2>&1 | tail -5
-          ~/godot/godot --headless --path . --export-debug ProbeGL build/probe-gl.apk 2>&1 | tail -5
           ls -l build; test -s build/Schattenklinge2.apk; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs build/Schattenklinge2.apk
       - uses: actions/upload-artifact@v7
         with: { path: godot/build/Schattenklinge2.apk, archive: false, retention-days: 90 }
       - uses: actions/upload-artifact@v7
         with: { path: godot/build/probe.apk, archive: false, retention-days: 3 }
-      - uses: actions/upload-artifact@v7
-        with: { path: godot/build/probe-gl.apk, archive: false, retention-days: 3 }
   probe:
     needs: bauen
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Der Emulator zeichnet ohne Grafikkarte; sein Ausfall sagt nichts über die APK
     continue-on-error: true
-    strategy: { fail-fast: false, matrix: { include: [{ apk: probe.apk, gpu: lavapipe }, { apk: probe-gl.apk, gpu: swiftshader_indirect }, { apk: probe-gl.apk, gpu: swangle_indirect }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ apk: probe.apk, gpu: swiftshader_indirect }, { apk: probe.apk, gpu: swangle_indirect }] } }
     env: { APK: '${{ matrix.apk }}', GPU: '${{ matrix.gpu }}' }
     steps:
       - uses: actions/checkout@v7
