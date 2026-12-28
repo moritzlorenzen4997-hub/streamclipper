@@ -35,6 +35,7 @@ func _schreib() -> void:
 func warte() -> void: if _schreiber: _schreiber.wait_to_finish(); _schreiber = null
 func _exit_tree() -> void: warte()
 func laden() -> void:
+	warte()
 	if not gibt(): return
 	var x = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
 	if x is Dictionary:

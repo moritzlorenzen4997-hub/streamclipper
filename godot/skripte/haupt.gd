@@ -95,7 +95,7 @@ func _rundgang() -> void:
 		wetter.raeumen(); zauber.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
-	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; Engine.max_fps = int(S.d.opt.get("rate", 0)) if int(S.d.opt.get("rate", 0)) > 0 else 60
+	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; setz_takt(9 if int(S.d.opt.get("rate", 0)) == 30 else 0)
 var _TREFF := [func(l: Array): l[0].blitz(true), func(l: Array): l[1].geist(), func(l: Array): for f in l: if f.mensch: f.gib("w_schwert"); f.gib("schild_0", "shield"); return]
 
 func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
@@ -742,7 +742,7 @@ func _orte() -> void:
 
 # ── Takt ──
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.06); zeit += dt; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false, "aktion": false, "pause": false, "karte": false}
+	dt = _glatt(dt); zeit += dt; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false, "aktion": false, "pause": false, "karte": false}
 	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; held.schritt(dt, leer); u.schritt(dt, held.position); Ton.lage({"titel": true}, dt); stimmung.schritt(dt); return
 	held.kdist = 4.0; if zustand == "menue": u.schritt(0.0, held.position); return
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
@@ -760,17 +760,49 @@ func _process(dt: float) -> void:
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
 	_flieg(dt); zauber.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
-	if _takt > 0.33:
-		_takt = 0.0; ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion(); _auftrag()
-		if kerker == null: _bewohner(); _streue(); _ev_takt(); _orte(); Fundorte.takt(self)
-		else: for d in dinge: if not d.has("n3"): _baue(d)
+	# Die Rundgänge verteilen sich reihum auf einzelne Bilder, statt alle in dasselbe zu fallen
+	if _takt > 0.04:
+		_takt = 0.0; _reihe_ = (_reihe_ + 1) % 8; _runde(_reihe_)
 	elif aktion and aktion.art == "mensch" and not is_instance_valid(aktion.b): aktion = null
 	for l in _stueck.values(): for x in l: if x is Figur: x.schritt(dt, x.position.distance_to(held.position))
-	if _sich > 45.0 and ruhig and zustand == "spiel": _sich = 0.0; sichern()
+	if _sich > 45.0 and ruhig and zustand == "spiel": _sich = 0.0; _was = "sichern"; sichern()
 	_klang(dt); _kamwisch(dt); _leistung(dt)
+var _reihe_ := 0
+func _runde(n: int) -> void:
+	match n:
+		0: ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion()
+		1, 5: _auftrag(); if n == 5: _suche_aktion()
+		2:
+			if kerker == null: _was = "bewohner"; _bewohner()
+			else: for d in dinge: if not d.has("n3"): _baue(d)
+		3: if kerker == null: _was = "streuen"; _streue()
+		4: if kerker == null: _ev_takt()
+		6: if kerker == null: _was = "orte"; _orte()
+		7: if kerker == null: Fundorte.takt(self)
+
+# Gleichmäßige Zeitschritte: Das Betriebssystem meldet Bilder mal etwas früher, mal später. Ungeglättet zittert jede Bewegung.
+var _dtg := 0.0167
+var _rest := 0.0
+var _was := ""
+var haker := []             # letzte lange Bilder: [Spielzeit, ms, womit]
+func _glatt(roh: float) -> float:
+	if roh > maxf(0.030, _dtg * 1.9) and zeit > 3.0 and zustand == "spiel": haker.append([zeit, roi(roh * 1000.0), _was]); if haker.size() > 40: haker.pop_front()
+	_was = ""; var x := minf(roh, 0.06); _dtg = lerpf(_dtg, x, 0.10 if x < _dtg * 1.6 else 0.03); _rest += x - _dtg; var zug := clampf(_rest * 0.12, -_dtg * 0.12, _dtg * 0.12); _rest = clampf(_rest - zug, -0.05, 0.05); return _dtg + zug
+func roi(x: float) -> int: return roundi(x)
+func hakbericht() -> String:
+	if haker.is_empty(): return "Keine langen Bilder in dieser Sitzung."
+	var o := []; for k in haker.slice(-8): o.append("%d ms%s" % [k[1], " (%s)" % k[2] if k[2] != "" else ""])
+	return "%d lange Bilder in %d Minuten. Zuletzt: %s. Bildtakt %d, Bildschirm %d Hz, %s, Grafik %d, Schärfe %d %%" % [haker.size(), ceili(zeit / 60.0), ", ".join(o), Engine.max_fps, roundi(hz()), RenderingServer.get_video_adapter_name(), u.qual, roundi(get_viewport().scaling_3d_scale * 100)]
+# Bildtakte, die glatt in die Bildschirmfrequenz passen. 60 Bilder auf einem 90-Hz-Bildschirm ruckeln immer.
+func hz() -> float: var r := DisplayServer.screen_get_refresh_rate(); return r if r > 20.0 else 60.0
+func takte() -> Array:
+	var o := []; for t in 5: var f := hz() / (t + 1.0); if f < 62.0 and f > 27.0: o.append(f)
+	return o if o.size() else [60.0]
+func setz_takt(n: int) -> void: _taktn = clampi(n, 0, takte().size() - 1); Engine.max_fps = ceili(takte()[_taktn]) + 1
+var _taktn := 0
 func _trifft(g: Dictionary, p: Vector3) -> bool:
 	if p.y < W.H(p.x, p.z) + 0.05 or (kerker != null and kerker.wand(p)): return true
-	if kerker == null and g.art != "gift" and g.t > 0.08 and W.strahl(p - g.v.normalized() * 0.18, g.v.normalized(), 0.36) < 0.3: return true
+	if g.t > 0.05 and W.fest(p): return true
 	if g.h:
 		for w in wesen:
 			if absf(w.position.x - p.x) > 3.0 or absf(w.position.z - p.z) > 3.0 or not w.lebt(): continue
@@ -822,15 +854,16 @@ func _leistung(dt: float) -> void:
 	# darum lieber feste 30 Bilder als ein ständiges Springen zwischen 35 und 60.
 	if DisplayServer.get_name() == "headless" or zustand != "spiel": return
 	var wahl := int(S.d.opt.get("rate", 0)); _fpst += dt; _fpsn += 1
-	if wahl > 0 and Engine.max_fps != wahl: Engine.max_fps = wahl
+	if wahl == 30 and _taktn != takte().size() - 1: setz_takt(9)
+	elif wahl == 60 and _taktn != 0: setz_takt(0)
 	if _fpst < 5.0: return
 	var f := _fpsn / _fpst; _fpst = 0.0; _fpsn = 0; if not auto_qual or zeit < 6.0: return
-	var v := get_viewport(); var ziel: float = minf(1.0, [560.0, 760.0, 1080.0][u.qual] / maxf(1.0, get_window().size.y)); var s := v.scaling_3d_scale; var soll := Engine.max_fps if Engine.max_fps > 0 else 60
+	var v := get_viewport(); var ziel: float = minf(1.0, [560.0, 760.0, 1080.0][u.qual] / maxf(1.0, get_window().size.y)); var s := v.scaling_3d_scale; var soll: float = takte()[_taktn]
 	if f < soll * 0.88:
 		_tief += 1; _gut = 0; if _tief < 2: return
 		_tief = 0
 		if s > ziel * 0.80: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
-		elif soll > 30 and wahl == 0: Engine.max_fps = 30; v.scaling_3d_scale = ziel
+		elif _taktn < takte().size() - 1 and wahl == 0: setz_takt(_taktn + 1); v.scaling_3d_scale = ziel
 		elif u.qual > 0: u.setz_qual(u.qual - 1)
 	else: _tief = 0
 var _fpsn := 0

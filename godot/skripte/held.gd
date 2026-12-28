@@ -110,10 +110,14 @@ func schritt(dt: float, e: Dictionary) -> void:
 	match st:
 		"frei":
 			if l > 0.08:
-				var ziel := 6.8 if l > 0.9 and e.renn else 4.6 * l; ziel *= 0.55 if schwimmt or tief > 0.45 else 1.0; ziel *= 0.8 if fluch > 0.0 else 1.0; tempo = lerpf(tempo, ziel, minf(1, dt * 8)); yaw = lerp_angle(yaw, atan2(b.x, b.z), minf(1.0, dt * 11.0)); g = tempo
-			else: tempo = lerpf(tempo, 0.0, minf(1, dt * 12)); g = tempo
+				var ziel := 6.8 if l > 0.9 and e.renn else 4.6 * l; ziel *= 0.55 if schwimmt or tief > 0.45 else 1.0; ziel *= 0.8 if fluch > 0.0 else 1.0; var wend := absf(angle_difference(yaw, atan2(b.x, b.z))); if wend > 1.9 and tempo > 2.0: ziel *= 0.25
+				tempo = move_toward(tempo, ziel, dt * (22.0 if tempo < 3.0 else 19.0 if tempo < ziel else 34.0)); yaw = lerp_angle(yaw, atan2(b.x, b.z), 1.0 - exp(-dt * (15.0 if tempo < 3.0 else 11.0))); g = tempo
+			else: tempo = move_toward(tempo, 0.0, dt * 36.0); g = tempo
 			laufart = "steh" if tempo < 0.35 else "geh" if tempo < 2.6 else "lauf" if tempo < 5.6 else "renn"
-			fig.spiel(laufart, 1.0 if laufart == "steh" else tempo / {"geh": 1.5, "lauf": 4.4, "renn": 6.6}[laufart])
+			if laufart == "steh": fig.spiel("steh")
+			else:
+				var neu_: bool = fig.akt != laufart; fig.spiel(laufart, fig.dauer(laufart) / ABLAUF[laufart][0] * tempo / schrittlaenge(tempo))
+				if neu_: fig.ap.seek(fposmod(gang + ABLAUF[laufart][1], 1.0) / ABLAUF[laufart][0] * fig.dauer(laufart), false)
 		"rolle":
 			g = lerpf(9.4, 3.6, t / 0.6)
 			if t > 0.6: st = "frei"; tempo = 3.0
@@ -141,7 +145,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	fig.rotation.y = yaw + dreh
 	schritt_t += minf(echt, 9.0) * dt
 	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.schritt("wasser" if tief > 0.02 else "stein" if h.kerker or W.mask(position.x, position.z, 1) > 0.4 else "erde" if W.mask(position.x, position.z, 0) > 0.4 else "gras", laufart == "renn"); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
-	fig.schritt(dt, 0.0); _arme(dt)
+	fig.schritt(dt, 0.0); _beine(dt, tempo if echt > tempo * 0.4 else 0.0); _arme(dt)
 	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
 	flamme.set_shader_parameter("kraft", (0.55 if S.waffe().m == "" else 0.25) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
@@ -175,13 +179,57 @@ func _arme(dt: float) -> void:
 		var zieh := smoothstep(0.02, 0.34, q) * (1.0 - smoothstep(0.36, 0.42, q)); _arm(["b5", "b6", "b7"], Vector3(0.10, 1.42, 0.60), Vector3(1, -0.4, 0), Basis(), _aw); _arm(["b8", "b9", "b10"], Vector3(-0.02, 1.42, 0.45 - 0.42 * zieh), Vector3(-1, 0.1, -0.2), Basis(), _aw)
 	else:
 		var s := smoothstep(0.0, 0.24, q) * (1.0 - smoothstep(0.26, 0.40, q)); var vor := smoothstep(0.26, 0.40, q) * (1.0 - smoothstep(0.62, 1.0, q)); var z := 0.18 - 0.36 * s + 0.44 * vor; var y := 1.22 + 0.06 * kombo; var b := Basis(Vector3.RIGHT, 0.04 + 0.10 * s); _arm(["b5", "b6", "b7"], Vector3(0.17, y, z), Vector3(1, -0.7, -0.5), b, _aw); _arm(["b8", "b9", "b10"], Vector3(0.10, y + 0.02, z + 0.34), Vector3(-1, -0.6, 0), b, _aw)
-func _arm(k: Array, ziel: Vector3, knick: Vector3, hand: Basis, g: float) -> void:
-	if _bone.is_empty(): for n in ["b2", "b5", "b6", "b7", "b8", "b9", "b10"]: _bone[n] = fig.sk.find_bone(n)
-	var sk := fig.sk; var a: int = _bone[k[0]]; var b: int = _bone[k[1]]; var c: int = _bone[k[2]]; var eltern := sk.get_bone_global_pose(_bone.b2).orthonormalized(); var s := eltern * sk.get_bone_rest(a).origin; var l1 := 0.30; var l2 := 0.27
-	var d := ziel - s; var l := clampf(d.length(), 0.08, l1 + l2 - 0.005); d = d.normalized(); var seite_ := (knick - d * knick.dot(d)).normalized(); var x := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l); var el := s + d * x + seite_ * sqrt(maxf(0.0, l1 * l1 - x * x)); var ha := s + d * l
+func _arm(k: Array, ziel: Vector3, knick: Vector3, hand: Basis, g: float) -> void: _glied("b2", k, ziel, knick, hand, g, 0.30, 0.27)
+# Zweigelenk: führt das Ende der Kette k zum Ziel (Raum der Figur), Knick zeigt zum Ellbogen oder Knie
+func _knochen(n: String) -> int:
+	if not _bone.has(n): _bone[n] = fig.sk.find_bone(n)
+	return _bone[n]
+func _glied(oben: String, k: Array, ziel: Vector3, knick: Vector3, hand: Basis, g: float, l1: float, l2: float) -> void:
+	var sk := fig.sk; var a := _knochen(k[0]); var b := _knochen(k[1]); var c := _knochen(k[2]); var eltern := sk.get_bone_global_pose(_knochen(oben)).orthonormalized(); var s := eltern * sk.get_bone_rest(a).origin
+	var d := ziel - s; var l := clampf(d.length(), 0.08, l1 + l2 - 0.004); d = d.normalized(); var seite_ := (knick - d * knick.dot(d)).normalized(); var x := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l); var el := s + d * x + seite_ * sqrt(maxf(0.0, l1 * l1 - x * x)); var ha := s + d * l
 	var alt := [sk.get_bone_pose_rotation(a), sk.get_bone_pose_rotation(b), sk.get_bone_pose_rotation(c)]
-	var u1 := Basis(Quaternion(Vector3.DOWN, (el - s).normalized())); var u2 := Basis(Quaternion(Vector3.DOWN, (ha - el).normalized())); var r1 := eltern.basis.inverse() * u1; var r2 := u1.inverse() * u2; var r3 := u2.inverse() * hand
+	var u1 := _roll((el - s).normalized(), seite_); var u2 := _roll((ha - el).normalized(), seite_); var r1 := eltern.basis.inverse() * u1; var r2 := u1.inverse() * u2; var r3 := u2.inverse() * hand
 	sk.set_bone_pose_rotation(a, alt[0].slerp(r1.get_rotation_quaternion(), g)); sk.set_bone_pose_rotation(b, alt[1].slerp(r2.get_rotation_quaternion(), g)); sk.set_bone_pose_rotation(c, alt[2].slerp(r3.get_rotation_quaternion(), g))
+func _roll(ab: Vector3, _s: Vector3) -> Basis: return Basis(Quaternion(Vector3.DOWN, ab))
+
+# ── Gang: Der Standfuß bleibt an der Stelle stehen, an der er aufgesetzt hat; Schrittlänge und Takt folgen dem Tempo ──
+var gang := 0.0                          # Zyklus 0..1, linker Fuß setzt bei 0 auf
+var fuss := [{"fest": false, "p": Vector3.ZERO, "w": Vector3.ZERO}, {"fest": false, "p": Vector3.ZERO, "w": Vector3.ZERO}]
+var _bw := 0.0
+const ABLAUF := {"geh": [3.0, 0.64], "lauf": [3.0, 0.80], "renn": [6.0, 0.60]}   # Zyklen je Clip, Versatz beim Aufsetzen links
+const KNOECHEL := 0.095
+static func schrittlaenge(v: float) -> float: return lerpf(1.10, 1.45, clampf(v / 1.6, 0.0, 1.0)) if v < 1.6 else lerpf(1.45, 2.45, (v - 1.6) / 2.8) if v < 4.4 else lerpf(2.45, 3.35, clampf((v - 4.4) / 2.4, 0.0, 1.2))
+static func standanteil(v: float) -> float: return lerpf(0.62, 0.58, v / 1.6) if v < 1.6 else lerpf(0.58, 0.33, (v - 1.6) / 2.8) if v < 4.4 else lerpf(0.33, 0.245, clampf((v - 4.4) / 2.4, 0.0, 1.0))
+func _beine(dt: float, v: float) -> void:
+	var geht := st == "frei" and not schwimmt; _bw = move_toward(_bw, 1.0 if geht else 0.0, dt * (7.0 if geht else 12.0))
+	if _bw <= 0.01: for f in fuss: f.fest = false; return
+	var sk := fig.sk; var tr := sk.global_transform; var inv := tr.affine_inverse(); var gr: float = tr.basis.get_scale().y; var lauf := v > 0.35; var L := schrittlaenge(v); var beta := standanteil(v); var vor := Vector3(sin(yaw), 0, cos(yaw)); var re := Vector3(cos(yaw), 0, -sin(yaw)); var senk := 0.0; var ziele := []
+	if lauf: gang = fmod(gang + v / L * dt, 1.0)
+	for i in 2:
+		var f: Dictionary = fuss[i]; var ph := fmod(gang + 0.5 * i, 1.0); var s := 1.0 if i == 0 else -1.0; var halb := beta * L * 0.5; var spur_ := re * s * lerpf(0.115, 0.07, clampf(v / 5.0, 0.0, 1.0)); var hebt := 0.0; var neig := 0.0; var w: Vector3
+		if not lauf:
+			# Stand: Füße stehen lassen, nur bei großem Abstand nachsetzen
+			w = position + re * s * 0.13 + vor * (0.05 if i == 0 else -0.03)
+			if f.fest and Vector2(f.p.x - w.x, f.p.z - w.z).length() < 0.20: w = f.p
+			else: w = f.w.lerp(w, minf(1.0, dt * 14.0)); f.fest = Vector2(f.w.x - w.x, f.w.z - w.z).length() < 0.012; hebt = 0.0 if f.fest else 0.035; f.p = w
+		elif ph < beta:
+			if not f.fest: f.fest = true; f.p = position + spur_ + vor * (halb - ph * L)
+			w = f.p; var q := ph / beta; neig = -0.28 * (1.0 - smoothstep(0.0, 0.18, q)) + 0.75 * smoothstep(0.62, 1.0, q); hebt = 0.10 * smoothstep(0.62, 1.0, q)
+			if Vector2(w.x - position.x, w.z - position.z).length() > 0.72: f.fest = false; w = position + spur_ + vor * clampf(vor.dot(w - position), -0.6, 0.6)
+		else:
+			var q := (ph - beta) / (1.0 - beta); f.fest = false; var e := q * q * (3.0 - 2.0 * q); w = position + spur_ + vor * lerpf(-halb, halb, e); var kick := clampf((v - 1.8) / 4.5, 0.0, 1.0); hebt = 0.10 * (1.0 - smoothstep(0.0, 0.25, q)) + sin(PI * pow(q, 0.75)) * lerpf(0.07, 0.36, kick); neig = lerpf(0.75, -0.28, smoothstep(0.0, 0.8, q)) + 0.5 * kick * sin(PI * minf(1.0, q * 1.5))
+		w.y = lerpf(f.w.y, W.H(w.x, w.z), minf(1.0, dt * 22.0)) if f.w != Vector3.ZERO and absf(f.w.y - position.y) < 1.2 else W.H(w.x, w.z); f.w = w
+		var z := inv * (w + Vector3(0, KNOECHEL * gr + hebt, 0)); z.y = clampf(z.y, -0.45, 0.75); ziele.append([z, neig, hebt, w])
+	# Becken so weit senken, dass das Standbein den Boden erreicht
+	var b0 := _knochen("b0"); var bp := sk.get_bone_pose_position(b0)
+	for i in 2:
+		if not fuss[i].fest: continue
+		var hu := sk.get_bone_global_pose(b0) * sk.get_bone_rest(_knochen("b11" if i == 0 else "b14")).origin; var z: Vector3 = ziele[i][0]; var quer := Vector2(z.x - hu.x, z.z - hu.z).length(); senk = minf(senk, z.y + sqrt(maxf(0.09, 0.822 * 0.822 - quer * quer)) - hu.y)
+	_senk = lerpf(_senk, clampf(senk, -0.32, 0.0), minf(1.0, dt * 16.0)); sk.set_bone_pose_position(b0, bp + Vector3(0, _senk * _bw, 0))
+	for i in 2:
+		var n := Vector3.UP if W.kerker else W.nrm(ziele[i][3].x, ziele[i][3].z); var lok := (inv.basis * n).normalized(); var fb := Basis(Quaternion(Vector3.UP, lok.slerp(Vector3.UP, clampf(ziele[i][2] * 6.0, 0.0, 1.0)).normalized())) * Basis(Vector3.RIGHT, ziele[i][1])
+		_glied("b0", ["b11", "b12", "b13"] if i == 0 else ["b14", "b15", "b16"], ziele[i][0], Vector3(0.10 * (1 if i == 0 else -1), 0, 1), fb, _bw, 0.42, 0.41)
+var _senk := 0.0
 
 var seite := 1.0
 var leiche: Tod = null
@@ -220,8 +268,11 @@ func trink() -> void:
 	if S.d.hp >= S.max_hp() - 1: S.sag("Du bist gesund"); return
 	S.nimm("trank", -1); st = "trink"; t = 0.0; fig.in_zeit("trink", 0.9); Ton.spiel("potion"); S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * 0.45); fluch = 0.0; h.fx("heil", position + Vector3(0, 1, 0))
 
+var _bl := Vector2.ZERO
 func _kamera(dt: float, e: Dictionary) -> void:
-	kyaw = wrapf(kyaw - e.blick.x, -PI, PI); kpitch = clampf(kpitch - e.blick.y, -1.1, 0.55); wackel = maxf(0.0, wackel - dt * 1.6)
+	# Fingerbewegungen kommen stoßweise an; über wenige Hundertstel verteilen
+	_bl += e.blick; var zieh := _bl * (1.0 - exp(-dt * 32.0)); _bl -= zieh
+	kyaw = wrapf(kyaw - zieh.x, -PI, PI); kpitch = clampf(kpitch - zieh.y, -1.1, 0.55); wackel = maxf(0.0, wackel - dt * 1.6)
 	if h.zustand == "rede" and h.partner != null and is_instance_valid(h.partner):
 		var q: Vector3 = h.partner.position; yaw = lerp_angle(yaw, atan2(q.x - position.x, q.z - position.z), minf(1, dt * 6)); kyaw = lerp_angle(kyaw, yaw + PI + 0.42, minf(1, dt * 4)); kpitch = lerpf(kpitch, -0.02, minf(1, dt * 4))
 	var ziel := position + Vector3(0, 1.62, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); var weit := kdist if h.zustand != "rede" else 2.3

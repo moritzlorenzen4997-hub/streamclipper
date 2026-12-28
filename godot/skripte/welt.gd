@@ -170,3 +170,17 @@ func ort(id: String) -> Dictionary:
 func dorf(id: String) -> Dictionary:
 	for p in info.zonen + info.get("weiler", []): if p.id == id: return p
 	return {}
+
+# Steckt der Punkt in einem Hindernis? Für Pfeile und Zauber (auch runde Stämme)
+func fest(p: Vector3) -> bool:
+	if kerker: return kerker.wand(p)
+	var l = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
+	if l == null: return false
+	for k in l:
+		if p.y > HL(k[0], k[1]) + k[5]: continue
+		var dx: float = p.x - k[0]; var dz: float = p.z - k[1]
+		if k[3] == 0:
+			if dx * dx + dz * dz < k[2] * k[2]: return true
+		else:
+			var c := cos(k[4]); var s := sin(k[4]); if absf(dx * c - dz * s) < k[2] and absf(dx * s + dz * c) < k[3]: return true
+	return false

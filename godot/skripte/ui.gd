@@ -216,7 +216,7 @@ func pause() -> void:
 	for a in [["Aufträge", buch], ["Ausrüstung", tasche], ["Karte", kartenbild]]: var b := _knopf_neu(z, a[0], a[1]); b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text(v, "Einstellungen", 26, GOLD)
 	var q: int = h.u.qual; _reihe(v, "Grafik: " + ["Niedrig (flüssiger)", "Mittel", "Hoch"][q], "Ändern", func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause())
-	var ra := int(d.opt.get("rate", 0)); _reihe(v, "Bildrate: " + {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], "Ändern", func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; Engine.max_fps = 60 if ra != 0 else 30; pause())
+	var ra := int(d.opt.get("rate", 0)); _reihe(v, "Bildrate: " + {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], "Ändern", func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; pause())
 	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Dialoge vorlesen"], ["fps", "Bilder pro Sekunde anzeigen"]]: _reihe(v, o[1], "An" if d.opt[o[0]] else "Aus", func(): d.opt[o[0]] = not d.opt[o[0]]; pause())
 	for o in [["ton", "Geräusche"], ["musik", "Musik"]]: _reihe(v, "%s: %d %%" % [o[1], roundi(d.opt[o[0]] * 100)], "Ändern", func(): d.opt[o[0]] = 0.0 if d.opt[o[0]] > 0.95 else minf(1.0, d.opt[o[0]] + 0.2); pause())
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
