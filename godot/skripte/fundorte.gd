@@ -432,7 +432,11 @@ static func _teich(n: Node3D, _h, ort: String, r: float) -> void:
 	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = 0.02; c.radial_segments = 28; c.rings = 0; c.material = _wasser; var tief: float = W.HL(o.x, o.z); var m := _an(n, c, Vector3(o.x, tief + (0.5 if r > 3.0 else 0.32), o.z) - n.position, 0.0, 1.0, 120.0); m.cast_shadow = 0
 
 # ── Höhlenmund ──
-const EINGANG := {"hoehle": "fels", "grab": "wurzel", "krypta": "gruft", "mine": "stollen", "keller": "stollen", "stock": "wurzel", "beinhaus": "gruft", "schmelze": "stollen", "wolfsbau": "fels", "glashaus": "wurzel", "eisgruft": "fels", "thron": "gruft"}
+const EINGANG := {"hoehle": "fels", "grab": "wurzel", "krypta": "gruft", "mine": "stollen", "keller": "stollen", "stock": "wurzel", "beinhaus": "gruft", "schmelze": "stollen", "wolfsbau": "fels", "glashaus": "wurzel", "eisgruft": "fels", "thron": "gruft",
+	"suhle": "schlamm", "baerenhoehle": "baer", "pilz": "pilz", "bad": "bad", "bibliothek": "buch", "verlies": "gitter", "kristall": "kristall", "kathedrale": "eis"}
+# Öffnung je Bauart: [Bodenbild, Farbe, Breite, Höhe, Rauheit, eckig]
+const MUND := {"fels": ["fels", Color(0.8, 0.76, 0.7), 2.5, 2.75, 0.3, false], "wurzel": ["matsch", Color(0.8, 0.72, 0.6), 2.5, 2.75, 0.3, false], "gruft": ["pflaster", Color(0.75, 0.75, 0.8), 2.5, 2.75, 0.05, true], "stollen": ["fels", Color(0.7, 0.66, 0.62), 2.5, 2.75, 0.3, true],
+	"schlamm": ["matsch", Color(0.62, 0.5, 0.38), 3.1, 2.3, 0.45, false], "baer": ["fels", Color(0.66, 0.6, 0.52), 3.3, 3.2, 0.5, false], "pilz": ["matsch", Color(0.72, 0.66, 0.78), 2.5, 2.9, 0.4, false], "bad": ["pflaster", Color(0.72, 0.9, 0.86), 3.0, 2.9, 0.03, true], "buch": ["pflaster", Color(0.5, 0.48, 0.58), 2.4, 3.3, 0.02, true], "gitter": ["pflaster", Color(0.5, 0.5, 0.5), 2.4, 2.5, 0.12, true], "kristall": ["fels", Color(0.55, 0.55, 0.72), 2.6, 3.0, 0.55, false], "eis": ["fels", Color(0.78, 0.92, 1.1), 2.6, 3.6, 0.2, false]}
 static func _mund(name: String, breit: float, hoch: float, tiefe: float, rau: float, eckig: bool) -> Mesh:
 	# Kragen aus Fels plus Gang, der nach hinten schwarz wird
 	if _gitter.has(name): return _gitter[name]
@@ -452,13 +456,13 @@ static func _mund(name: String, breit: float, hoch: float, tiefe: float, rau: fl
 	for q in [Vector3(-b0, -0.3, -tiefe * 0.8), Vector3(b0, -0.3, -tiefe * 0.8), Vector3(b0, h0, -tiefe * 0.8), Vector3(-b0, -0.3, -tiefe * 0.8), Vector3(b0, h0, -tiefe * 0.8), Vector3(-b0, h0, -tiefe * 0.8)]: z.add_vertex(q)
 	z.commit(m); var sw := StandardMaterial3D.new(); sw.albedo_color = Color.BLACK; sw.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sw.cull_mode = BaseMaterial3D.CULL_DISABLED; m.surface_set_material(1, sw); _gitter[name] = m; return m
 static func _fels(t: String, f: Color) -> StandardMaterial3D:
-	var k := "fels_" + t; if _fest.has(k): return _fest[k]
+	var k := "fels_" + t + f.to_html(); if _fest.has(k): return _fest[k]
 	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/boden/" + t + ".webp"); m.normal_enabled = true; m.normal_texture = load("res://assets/boden/" + t + "_n.webp"); m.roughness = 0.92; m.albedo_color = f; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; _fest[k] = m; return m
 static func eingang(h, n: Node3D, id: String) -> void:
 	# n steht drei Meter südlich der Ortsmitte; der Mund öffnet sich nach Süden (+z)
 	var art: String = EINGANG.get(id, "fels"); var u = h.u; var holz := Color(0.25, 0.17, 0.1); var stein := Color(0.42, 0.41, 0.42); var schein := func(c: Color, g: float, p: Vector3) -> void: var l: Node3D = u.leuchtpunkt(c, g); l.position = p; n.add_child(l)
-	var eck: bool = art in ["gruft", "stollen"]; var m := _an(n, _mund("mund_" + art, 2.5, 2.75, 2.8, 0.05 if art == "gruft" else 0.3, eck), Vector3(0, 0, -1.1), 0.0, 1.0, 170.0)
-	m.set_surface_override_material(0, _fels({"fels": "fels", "wurzel": "matsch", "gruft": "pflaster", "stollen": "fels"}[art], {"fels": Color(0.8, 0.76, 0.7), "wurzel": Color(0.8, 0.72, 0.6), "gruft": Color(0.75, 0.75, 0.8), "stollen": Color(0.7, 0.66, 0.62)}[art]))
+	var o: Array = MUND[art]
+	var m := _an(n, _mund("mund_" + art, o[2], o[3], 2.8, o[4], o[5]), Vector3(0, 0, -1.1), 0.0, 1.0, 170.0); m.set_surface_override_material(0, _fels(o[0], o[1]))
 	match art:
 		"fels":
 			for s in [-1.75, 1.75]: _an(n, netz("fackel", _fackel(holz)), Vector3(s, 0, -0.35)); schein.call(Color(1, 0.55, 0.18, 0.9), 1.6, Vector3(s, 1.95, -0.25))
@@ -480,4 +484,77 @@ static func eingang(h, n: Node3D, id: String) -> void:
 			for i in 7: t.append(["k", holz * 0.9, Vector3(1.25, 0.06, 0.18), Vector3(0, 0.04, -1.8 + i * 0.8)])
 			t += [["k", holz * 0.7, Vector3(0.05, 0.4, 0.05), Vector3(0.9, 2.52, -0.12)], ["k", Color(0.5, 0.36, 0.16), Vector3(0.18, 0.26, 0.18), Vector3(0.9, 2.2, -0.12)]]; _an(n, netz("stollen", t), Vector3.ZERO, 0.0, 1.0, 170.0); schein.call(Color(1, 0.6, 0.22, 0.95), 1.5, Vector3(0.9, 2.2, -0.02))
 			if id == "schmelze": schein.call(Color(1, 0.35, 0.08, 0.6), 3.2, Vector3(0, 1.0, -1.7))
+		_: _eingang_neu(n, id, art, schein, holz, stein)
+static func _glimm(f: Color, k: float) -> StandardMaterial3D:
+	var s := "glimm" + f.to_html(); if _fest.has(s): return _fest[s]
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.25; m.emission_enabled = true; m.emission = f; m.emission_energy_multiplier = k; _fest[s] = m; return m
+static func _eingang_neu(n: Node3D, id: String, art: String, schein: Callable, holz: Color, stein: Color) -> void:
+	# Eingänge des Außenrings, jeder mit eigenem Gesicht
+	var t := []; var r := RandomNumberGenerator.new(); r.seed = hash(id)
+	match art:
+		"schlamm":   # Wall aus Schlamm, Hauer und Pfähle um eine breite, niedrige Öffnung
+			var br := Color(0.2, 0.145, 0.095); var bein := Color(0.8, 0.74, 0.6)
+			for i in 15: var w := PI * i / 14.0; t.append(["s", br * r.randf_range(0.8, 1.25), Vector3(r.randf_range(1.0, 1.7), r.randf_range(0.8, 1.2), 1.5), Vector3(cos(w) * 2.35, sin(w) * 2.45 + 0.1, -0.8 + r.randf_range(-0.2, 0.2))])
+			for q in [-1.0, 1.0]:
+				t += _rohr([Vector3(q * 1.9, 0.0, 0.2), Vector3(q * 2.35, 1.1, 0.55), Vector3(q * 1.9, 2.2, 0.75), Vector3(q * 1.0, 2.9, 0.7)], 0.2, 0.03, bein)
+				t.append(["c", holz, Vector3(0.24, 2.4, 0.24), Vector3(q * 3.3, 1.0, 0.4), Vector3(0.1, 0, -q * 0.3)])
+			for i in 6: t.append(["s", br * 0.7, Vector3(r.randf_range(0.8, 1.8), 0.12, r.randf_range(0.6, 1.2)), Vector3(r.randf_range(-2.0, 2.0), 0.02, 0.8 + i * 0.4)])
+			schein.call(Color(1, 0.6, 0.25, 0.4), 1.6, Vector3(0, 1.0, -1.6))
+		"baer":      # Pranke über dem Maul, Kratzspuren, abgenagte Knochen
+			var g := Color(0.36, 0.33, 0.29); var kr := Color(0.09, 0.08, 0.07); var bein := Color(0.78, 0.74, 0.62)
+			for q in [-1.0, 1.0]: t += [["s", g, Vector3(1.6, 1.5, 1.5), Vector3(q * 1.75, 3.35, -0.9)], ["s", g * 0.8, Vector3(0.85, 0.85, 0.7), Vector3(q * 1.75, 3.6, -0.35)]]
+			t.append(["s", g * 1.1, Vector3(4.2, 2.0, 2.0), Vector3(0, 3.6, -1.6)])
+			for i in 6: var x := -1.15 + i * 0.46; t.append(["c", bein, Vector3(0.22, r.randf_range(0.5, 0.85), 0.22), Vector3(x, 2.75 - absf(x) * 0.3, -0.55), Vector3(PI, 0, 0)])
+			for q in [-1.0, 1.0]: for i in 4: t.append(["k", kr, Vector3(0.05, 1.3, 0.07), Vector3(q * (2.25 + i * 0.16), 1.5 + i * 0.06, 0.02 - i * 0.1), Vector3(0, 0, q * 0.28)])
+			for i in 5: t.append(["z", bein * 0.9, Vector3(0.08, r.randf_range(0.5, 0.9), 0.08), Vector3(r.randf_range(-2.2, 2.2), 0.06, r.randf_range(0.6, 2.0)), Vector3(PI / 2, r.randf() * PI, 0)])
+		"pilz":      # leuchtende Hüte in allen Größen
+			for i in 13:
+				var q := -1.0 if i % 2 else 1.0; var g := r.randf_range(0.35, 1.25); var p := Vector3(q * r.randf_range(1.75, 3.4), r.randf_range(-0.1, 0.1) if i < 8 else r.randf_range(1.6, 2.9), r.randf_range(-0.6, 0.9) if i < 8 else -0.55); var f := [Color(0.75, 0.25, 0.5), Color(0.35, 0.55, 0.85), Color(0.85, 0.55, 0.25)][i % 3] as Color
+				t += [["z", Color(0.85, 0.8, 0.7), Vector3(g * 0.24, g * 1.1, g * 0.24), p + Vector3(0, g * 0.5, 0)], ["s", f, Vector3(g, g * 0.55, g), p + Vector3(0, g * 1.1, 0)]]
+			for e in [[-4.6, 0.6, 3.4, Color(0.75, 0.25, 0.5)], [4.9, 0.2, 2.7, Color(0.35, 0.55, 0.85)], [-6.6, 1.8, 2.0, Color(0.85, 0.55, 0.25)], [6.8, 1.9, 1.7, Color(0.75, 0.25, 0.5)]]:   # vier Riesen am Weg
+				var g: float = e[2]; var f: Color = e[3]; t += [["z", Color(0.85, 0.8, 0.7), Vector3(g * 0.2, g * 1.3, g * 0.2), Vector3(e[0], g * 0.55, e[1])], ["s", f, Vector3(g, g * 0.5, g), Vector3(e[0], g * 1.2, e[1])], ["t", Color(0.95, 0.9, 0.8), Vector3(g * 0.42, 0.3, g * 0.42), Vector3(e[0], g * 0.86, e[1])]]
+				for i in 6: t.append(["s", Color(0.95, 0.9, 0.85), Vector3.ONE * g * 0.12, Vector3(e[0] + cos(i * 1.05) * g * 0.33, g * 1.37, e[1] + sin(i * 1.05) * g * 0.33)])
+			var i2 := _an(n, netz("tor_pilz", t), Vector3.ZERO, 0.0, 1.0, 170.0); i2.material_override = _glimm(Color(0.3, 0.12, 0.35), 0.55)
+			for q in [-1.0, 1.0]: schein.call(Color(0.75, 0.4, 1.0, 0.7), 2.2, Vector3(q * 2.3, 1.2, 0.2))
+			return
+		"bad":       # Säulenportal mit Giebel; im Gang steht das Wasser
+			var mar := Color(0.66, 0.68, 0.64); var moos := Color(0.24, 0.36, 0.24)
+			for x in [-2.1, 2.1]: t += [["z", mar, Vector3(0.62, 3.2, 0.62), Vector3(x, 1.5, -0.3)], ["k", mar * 0.9, Vector3(0.95, 0.25, 0.95), Vector3(x, 3.2, -0.3)], ["k", mar * 0.85, Vector3(0.95, 0.3, 0.95), Vector3(x, 0.05, -0.3)], ["z", moos, Vector3(0.66, 0.9, 0.66), Vector3(x, 0.4, -0.3)]]
+			t += [["k", mar, Vector3(5.6, 0.45, 1.2), Vector3(0, 3.55, -0.4)], ["k", mar * 0.95, Vector3(3.0, 0.3, 1.0), Vector3(-1.4, 4.2, -0.45), Vector3(0, 0, 0.36)], ["k", mar * 0.95, Vector3(3.0, 0.3, 1.0), Vector3(1.4, 4.2, -0.45), Vector3(0, 0, -0.36)], ["s", mar * 0.8, Vector3(0.8, 0.8, 0.3), Vector3(0, 4.05, 0.0)], ["k", moos, Vector3(2.2, 0.1, 0.5), Vector3(-1.2, 3.82, -0.1), Vector3(0, 0, 0.02)]]
+			for i in 7: t.append(["c", moos * r.randf_range(0.8, 1.3), Vector3(0.12, r.randf_range(0.5, 1.4), 0.08), Vector3(-2.2 + i * 0.72, 3.0, 0.18), Vector3(PI, 0, 0)])
+			schein.call(Color(0.25, 0.95, 0.85, 0.75), 3.0, Vector3(0, 0.6, -1.5))
+		"buch":      # hoher schwarzer Rahmen, Runen, Bücherstapel mit Kerzen
+			var sw := Color(0.14, 0.12, 0.17); var gold := Color(0.72, 0.54, 0.22)
+			for x in [-1.75, 1.75]: t += [["k", sw, Vector3(0.8, 4.2, 0.8), Vector3(x, 2.0, -0.7)], ["k", gold, Vector3(0.12, 3.6, 0.04), Vector3(x, 2.0, -0.28)], ["c", sw * 1.2, Vector3(0.8, 1.5, 0.8), Vector3(x, 4.8, -0.7)]]
+			t += [["k", sw * 1.15, Vector3(4.5, 0.6, 0.9), Vector3(0, 3.95, -0.7)], ["k", Color(0.42, 0.12, 0.12), Vector3(1.3, 0.12, 0.9), Vector3(0, 4.55, -0.5), Vector3(0.9, 0, 0)], ["k", Color(0.86, 0.8, 0.66), Vector3(0.62, 0.1, 0.8), Vector3(-0.33, 4.62, -0.42), Vector3(0.9, 0, 0.12)], ["k", Color(0.86, 0.8, 0.66), Vector3(0.62, 0.1, 0.8), Vector3(0.33, 4.62, -0.42), Vector3(0.9, 0, -0.12)]]
+			for q in [-1.0, 1.0]:
+				var y := 0.0
+				for i in 7: var d := r.randf_range(0.1, 0.18); t.append(["k", [Color(0.4, 0.1, 0.1), Color(0.12, 0.22, 0.36), Color(0.2, 0.3, 0.14), Color(0.42, 0.3, 0.12)][r.randi() % 4], Vector3(0.62, d, 0.46), Vector3(q * 2.6 + r.randf_range(-0.06, 0.06), y + d * 0.5, 0.3), Vector3(0, r.randf_range(-0.5, 0.5), 0)]); y += d
+				t.append(["z", Color(0.92, 0.88, 0.74), Vector3(0.1, 0.24, 0.1), Vector3(q * 2.6, y + 0.12, 0.3)]); schein.call(Color(1, 0.75, 0.35, 0.95), 1.2, Vector3(q * 2.6, y + 0.32, 0.3))
+			schein.call(Color(0.6, 0.3, 1.0, 0.5), 2.6, Vector3(0, 1.6, -1.5))
+		"gitter":    # halb hochgezogenes Fallgatter, Ketten, Handschellen
+			var ei := Color(0.17, 0.165, 0.17); t += [["k", stein * 0.7, Vector3(4.4, 0.8, 1.0), Vector3(0, 3.15, -0.8)]]
+			for x in [-1.8, 1.8]: t.append(["k", stein * 0.8, Vector3(0.95, 3.0, 1.0), Vector3(x, 1.4, -0.8)])
+			for i in 7: t += [["z", ei, Vector3(0.09, 1.0, 0.09), Vector3(-1.05 + i * 0.35, 2.4, -0.5)], ["c", ei, Vector3(0.14, 0.24, 0.14), Vector3(-1.05 + i * 0.35, 1.8, -0.5), Vector3(PI, 0, 0)]]
+			t += [["k", ei, Vector3(2.5, 0.09, 0.07), Vector3(0, 2.25, -0.5)], ["k", ei, Vector3(2.5, 0.09, 0.07), Vector3(0, 2.65, -0.5)]]
+			for q in [-1.0, 1.0]: for i in 9: t.append(["t", ei * 1.3, Vector3(0.2, 0.3, 0.2), Vector3(q * 1.85, 2.7 - i * 0.19, -0.22), Vector3(PI / 2, (i % 2) * PI / 2, 0)])
+			for q in [-1.0, 1.0]: _an(n, netz("fackel", _fackel(holz)), Vector3(q * 2.7, 0, 0.1)); schein.call(Color(1, 0.35, 0.15, 0.8), 1.5, Vector3(q * 2.7, 1.95, 0.2))
+		"kristall":  # Drusen, die aus dem Fels brechen
+			for i in 26:
+				var w := PI * r.randf(); var l := r.randf_range(0.7, 2.4); var p := Vector3(cos(w) * r.randf_range(1.8, 2.6), sin(w) * r.randf_range(2.4, 3.2), -0.5); var f := Color(0.35, 0.6, 1.0).lerp(Color(0.85, 0.4, 1.0), r.randf()); t.append(["c", f, Vector3(l * 0.26, l, l * 0.26), p, Vector3(r.randf_range(0.2, 1.0), 0, w - PI / 2 + r.randf_range(-0.5, 0.5))])
+			var i2 := _an(n, netz("tor_kristall", t), Vector3.ZERO, 0.0, 1.0, 190.0); i2.material_override = _glimm(Color(0.2, 0.3, 0.8), 0.9)
+			for q in [-1.0, 1.0]: schein.call(Color(0.45, 0.6, 1.0, 0.9), 2.6, Vector3(q * 2.1, 1.6, 0.1))
+			return
+		"eis":       # Spitzbogen aus Eis zwischen zwei Türmen, darüber eine Rosette
+			var ei := Color(0.66, 0.85, 1.0)
+			for q in [-1.0, 1.0]:
+				t += [["k", ei * 0.85, Vector3(0.9, 5.0, 0.9), Vector3(q * 2.2, 2.3, -0.8)], ["c", ei, Vector3(1.2, 3.4, 1.2), Vector3(q * 2.2, 6.4, -0.8)], ["c", ei, Vector3(0.5, 1.6, 0.5), Vector3(q * 3.0, 4.4, -0.8)]]
+				for i in 4: var a0 := i / 4.0; var a1 := (i + 1) / 4.0; t += _rohr([Vector3(q * 1.7 * (1.0 - a0 * a0), 3.1 + a0 * 2.4, -0.6), Vector3(q * 1.7 * (1.0 - a1 * a1), 3.1 + a1 * 2.4, -0.6)], 0.2, 0.18, ei)
+			t.append(["c", ei, Vector3(0.7, 2.6, 0.7), Vector3(0, 6.7, -0.7)])
+			t.append(["t", ei, Vector3(1.5, 1.0, 1.5), Vector3(0, 4.3, -0.6), Vector3(PI / 2, 0, 0)])
+			for i in 6: t.append(["k", ei, Vector3(0.07, 1.3, 0.07), Vector3(0, 4.3, -0.6), Vector3(0, 0, i * PI / 6.0)])
+			for i in 9: t.append(["c", ei * 1.1, Vector3(0.14, r.randf_range(0.4, 1.0), 0.14), Vector3(-1.2 + i * 0.3, 3.2 - absf(i - 4) * 0.16, -0.5), Vector3(PI, 0, 0)])
+			var i2 := _an(n, netz("tor_eis", t), Vector3.ZERO, 0.0, 1.0, 210.0); i2.material_override = _glimm(Color(0.12, 0.3, 0.5), 0.7)
+			schein.call(Color(0.5, 0.85, 1.0, 0.8), 3.4, Vector3(0, 2.0, -1.4)); schein.call(Color(0.6, 0.9, 1.0, 0.6), 2.0, Vector3(0, 4.3, -0.4)); return
+	_an(n, netz("tor_" + art, t), Vector3.ZERO, 0.0, 1.0, 170.0)
 static func _fackel(holz: Color) -> Array: return [["k", holz, Vector3(0.09, 1.7, 0.09), Vector3(0, 0.85, 0), Vector3(0.05, 0, 0)], ["c", Color(0.12, 0.1, 0.09), Vector3(0.24, 0.24, 0.24), Vector3(0, 1.72, 0.04), Vector3(PI, 0, 0)]]

@@ -1,17 +1,17 @@
 extends Node
 # Landschaftsdaten: Höhe, Masken, Hindernisse, Wegsuche
-# Diese Maße gehören zu tools/welt.py; Shader bekommen sie über shader/maasse.gdshaderinc
-const N := 1537
+# Diese Maße gehören zu tools/welt_aussen.py; Shader bekommen sie über shader/maasse.gdshaderinc
+const N := 2049
 const CELL := 1.5
-const HALF := 1152.0
+const HALF := 1536.0
 const ZELLE := 64.0          # Kantenlänge einer Bewuchszelle
-const NZ := 36               # Bewuchszellen je Kante
+const NZ := 48               # Bewuchszellen je Kante
 const GRENZE := HALF - 13.0  # weiter hinaus geht niemand
 const FELD := 8.0            # Raster der Hindernisse
-const NF := 288
+const NF := 384
 const FROST := -768.0        # nördlich davon liegt die Frostkrone
 const RS := 24.0             # Raster der Gegnerstufe
-const NS := 97
+const NS := 129
 var hoehe: PackedFloat32Array
 var maske: PackedByteArray
 var normal: PackedByteArray
