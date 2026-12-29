@@ -8,7 +8,8 @@ permissions: { contents: read }
 concurrency: { group: 'godot-${{ github.ref }}', cancel-in-progress: true }
 env: { GODOT: 4.6-stable }
 jobs:
-  # Effekseer gibt es nicht fertig für Android: einmal selbst bauen, danach kommt es aus dem Zwischenspeicher
+  # Effekseer gibt es nicht fertig für Android: einmal selbst bauen, danach kommt es aus dem Zwischenspeicher.
+  # NDK 28 wie Godot 4.6: neuere verlangen Symbole, die der mitgelieferten libc++_shared.so fehlen
   effekseer:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -17,14 +18,14 @@ jobs:
     steps:
       - uses: actions/cache@v6
         id: fertig
-        with: { path: addons, key: 'effekseer-8706d29-${{ matrix.platform }}-${{ matrix.arch }}-1' }
+        with: { path: addons, key: 'effekseer-8706d29-${{ matrix.platform }}-${{ matrix.arch }}-2' }
       - if: steps.fertig.outputs.cache-hit != 'true'
         run: |
           git init -q efk && cd efk && git fetch -q --depth 1 https://github.com/effekseer/EffekseerForGodot4 $STAND && git checkout -q FETCH_HEAD
           git submodule update --init --recursive --depth 1
           pip install -q scons==4.9.1; cd Dev/Cpp; mkdir -p ../Godot/addons/effekseer/bin/${{ matrix.platform }}; python3 build.py gen_bindings_only
-          X=; [ ${{ matrix.platform }} = android ] && X="use_static_cpp=yes ndk_version=$(ls $ANDROID_HOME/ndk | sort -V | tail -1)"
-          scons -j$(nproc) platform=${{ matrix.platform }} arch=${{ matrix.arch }} target=template_release $X 2>&1 | tail -20
+          ls $ANDROID_HOME/ndk; X=; [ ${{ matrix.platform }} = android ] && X="use_static_cpp=yes ndk_version=$(ls $ANDROID_HOME/ndk | grep -E "^2[78]\." | sort -V | tail -1)"
+          echo "Zusatz: $X"; scons -j$(nproc) platform=${{ matrix.platform }} arch=${{ matrix.arch }} target=template_release $X 2>&1 | tail -20
           cd ../../..; mkdir -p addons; cp -r efk/Dev/Godot/addons/effekseer addons/; ls -l addons/effekseer/bin/*; test -s addons/effekseer/bin/${{ matrix.platform }}/libeffekseer.${{ matrix.arch }}.so
       - uses: actions/upload-artifact@v7
         with: { name: 'effekseer-${{ matrix.platform }}-${{ matrix.arch }}', path: addons, retention-days: 3 }

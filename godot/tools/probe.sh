@@ -17,7 +17,8 @@ tipp(){ adb shell input tap $((B * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }
 tipp 233 689 12; foto 2-start
 # Figur erstellen: zweimal Weiter, dann Aufbrechen; danach die Begrüßung wegtippen
 for i in 1 2 3; do tipp 897 928 8; done; for i in 1 2 3 4 5 6; do tipp 500 860 3; done; sleep 6; foto 3-spiel
-adb shell input swipe $((B/6)) $((H*3/4)) $((B/6)) $((H/3)) 5000; sleep 1; foto 4-gelaufen; adb shell input keyevent 4; sleep 3; foto 5-menue
+adb shell input swipe $((B/6)) $((H*3/4)) $((B/6)) $((H/3)) 5000; sleep 1; foto 4-gelaufen; tipp 812 733 1; foto 4a-zauber; sleep 1; foto 4b-zauber; adb shell input keyevent 4; sleep 3; foto 5-menue
 echo "Läuft: $(adb shell pidof $P)"; adb logcat -d -s godot:* GodotEngine:* Godot:* AndroidRuntime:E DEBUG:* TextToSpeech:E > probe/log.txt; grep -v "^-" probe/log.txt | cut -c1-260 | tail -70
 for f in probe/*.png; do convert "$f" -resize 900x -quality 60 k.jpg && echo "BILD $(basename "$f") $(base64 -w0 k.jpg)"; done
-A=$(adb shell pidof $P); adb emu kill || true; [ -n "$A" ]
+grep "SK Erweiterungen\|loading extension" probe/log.txt; F=$(grep -c "Error loading extension" probe/log.txt)
+A=$(adb shell pidof $P); adb emu kill || true; [ -n "$A" ] && [ "$F" = 0 ]
