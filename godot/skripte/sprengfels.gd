@@ -106,10 +106,11 @@ static func schieb(p: Vector3, r: float) -> Vector3:
 	return p
 # ── Graben ──
 func _grab(p: Vector3, r: float) -> Array:
-	var a := ((p - Vector3.ONE * (r + 1.0) - o) / C).floor(); var b := ((p + Vector3.ONE * (r + 1.0) - o) / C).ceil(); var n := 0
+	var a := ((p - Vector3.ONE * (r + 0.7) - o) / C).floor(); var b := ((p + Vector3.ONE * (r + 0.7) - o) / C).ceil(); var n := 0
 	for k in range(maxi(0, int(a.z)), mini(NX, int(b.z) + 1)): for j in range(maxi(0, int(a.y)), mini(NY, int(b.y) + 1)): for i in range(maxi(0, int(a.x)), mini(NX, int(b.x) + 1)):
-		var q := o + Vector3(i, j, k) * C; if q.y < W.HL(q.x, q.z) + 0.05: continue
-		var e := (k * NY + j) * NX + i; var d := r - q.distance_to(p) + _r.get_noise_3dv(q * 3.0) * 0.18 * r; if d > f[e] + 0.05 and d > 0.0: n += 1
+		var q := o + Vector3(i, j, k) * C; var e := (k * NY + j) * NX + i; var d := r - q.distance_to(p)
+		if d + 0.2 * r <= f[e] or q.y < W.HL(q.x, q.z) + 0.05: continue
+		d += _r.get_noise_3dv(q * 3.0) * 0.18 * r; if d > f[e] + 0.05 and d > 0.0: n += 1
 		if d > f[e]: f[e] = d; if fertig: buf.set_voxel_f(d / C, i, j, k, 1)
 	return [n, a, b]
 # Explosion oder Hieb. Gibt zurück, ob Stein getroffen wurde
