@@ -243,13 +243,16 @@ func _finde(z: Dictionary, namen: Array) -> Array:
 func _dorfdaten(k: String) -> Dictionary:
 	if k == "H": var p = W.ort("hub"); return {"id": "H", "v": [0, 0], "r": 34, "haus": p.haus, "dorf": "Kreuzweg", "name": "Kreuzweg"}
 	for w in W.info.get("weiler", []): if w.id == k: return w
-	return W.dorf(k)
-func tuer(b: Dictionary) -> Vector3: var z := _dorfdaten(b.z); var hs: Array = z.haus.filter(func(x): return x.has("tx")); var i: Dictionary = hs[absi(hash(b.id)) % hs.size()]; return Vector3(i.tx, 0, i.tz)
+	var st := Stadt.ort(k); return st if not st.is_empty() else W.dorf(k)
+func tuer(b: Dictionary) -> Vector3:
+	if b.has("tuer"): return Vector3(b.tuer[0], 0, b.tuer[1])
+	var z := _dorfdaten(b.z); var hs: Array = z.haus.filter(func(x): return x.has("tx")); var i: Dictionary = hs[absi(hash(b.id)) % hs.size()]; return Vector3(i.tx, 0, i.tz)
 func _haus(z: Dictionary, t: String) -> Dictionary:
 	for q in z.haus: if (q.n as String).contains(t): return q
 	return z.haus[0]
 func platz_fuer(b: Dictionary, tun: String) -> Array:
 	# -> [Ort, Bewegung, Blickziel, Werkzeug]
+	if b.has("anker"): var sp := Stadt.platz(self, b, tun); if sp.size(): return sp
 	var z := _dorfdaten(b.z); var c := Vector3(z.v[0], 0, z.v[1]); var hh: int = absi(hash(b.id)); var be: String = b.get("beruf", "")
 	if tun == "schlaf": return [tuer(b), "steh", null]
 	if tun == "arbeit" and b.has("tu"): return [_platz(c + Vector3(b.tu[0], 0, b.tu[1])), b.tu[2], null, b.tu[3]]
@@ -281,6 +284,16 @@ func platz_fuer(b: Dictionary, tun: String) -> Array:
 			var l: Array = u.lampen.filter(func(q): return Vector2(q.x - c.x, q.z - c.z).length() < 70); return [_platz(l[randi() % l.size()] if l.size() else c), "steh", null]
 	var a2 := randf() * TAU; return [_platz(c + Vector3(cos(a2), 0, sin(a2)) * z.r * randf_range(0.1, 0.75)), "stehf" if b.has("frau") else "steh2", null]
 func _bewohner() -> void:
+	# Städter erscheinen einzeln rund um den Helden, nicht die ganze Stadt auf einmal
+	if kerker == null: Stadt.schilder(self, held.position)
+	for b in Stadt.volk():
+		var p := Vector2(held.position.x, held.position.z); var da := leute.has(b.id)
+		if da:
+			var n = leute[b.id]; if n.b.has("innen"): continue
+			if kerker != null or p.distance_to(Vector2(n.position.x, n.position.z)) > 135.0: n.queue_free(); leute.erase(b.id)
+		elif kerker == null and p.distance_to(Stadt.anker(b)) < 72.0:
+			if S.d.tot.has(b.id) and (int(S.d.tot[b.id]) < 0 or int(S.d.tag) < int(S.d.tot[b.id])): continue
+			var n := Buerger.new(self, b); add_child(n); leute[b.id] = n; return
 	for b in Leute.L:
 		var z := _dorfdaten(b.z); var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); var da := leute.has(b.id)
 		if kerker == null and d < 125 and not da:
@@ -349,10 +362,12 @@ func sprich(b: Buerger) -> void:
 	if Neben.sprich(self, b, wer): return
 	var z: Array = []; if S.g.rede.has(id): z = S.g.rede[id]["0"]
 	elif Leute.REDE.has(id): z = Leute.REDE[id]
+	elif b.b.has("spruch"): z = [b.b.spruch[randi() % b.b.spruch.size()]]
 	else: z = Leute.REDE.wache if b.wache else [S.g.rufe[b.b.get("rufe", "folk")][randi() % 3]]
 	z = z.duplicate(); var w := []
 	if id == "e3" and "kuchen" in d.eier and not "kuchen2" in d.eier: ui.rede(n, ["Du hast ihn GEFUNDEN! Und … angebissen. Na gut. Ein Stück Kuchen ist ein Stück Vertrauen."], func(_a): _ei("kuchen2", "Kuchenfrieden"); S.nimm("trank", 2), wer); return
-	if b.b.has("laden"): w.append(["Was hast du zu verkaufen?", func(): ui.laden(n, id)])
+	if b.b.has("laden") and Stadt.handelt(b.b): w.append(["Was hast du zu verkaufen?", func(): ui.laden(n, b.b.laden if b.b.laden is String else id)])
+	w.append_array(Stadt.dienste(self, b.b))
 	if b.b.has("schmiede"): w.append(["Ich will etwas schmieden.", func(): ui.schmiede()])
 	if b.b.has("suehne"):
 		var k := 0; for q in d.kopfgeld: k += int(d.kopfgeld[q])
@@ -480,6 +495,7 @@ func _bereite() -> void:
 	for i in 16:
 		for v in 60:
 			var w: Array = W.info.wege[r.randi() % 20 if i < 10 else r.randi_range(20, W.info.wege.size() - 1)]; var q: Array = w[r.randi() % w.size()]; var p := Vector3(q[0], 0, q[1]); var gut := W.steil(p.x, p.z) > 0.85
+			for z in Stadt.alle(): if Vector2(z.v[0] - p.x, z.v[1] - p.z).length() < float(z.r) + 40.0: gut = false
 			for z in W.ORD + ["H"]: if Vector2(_dorfdaten(z).v[0] - p.x, _dorfdaten(z).v[1] - p.z).length() < 90: gut = false
 			for x in fest: if x.art == "ereignis" and x.p.distance_to(p) < 110: gut = false
 			if gut: f.call(_platz(p + Vector3(3, 0, 2)), {"art": "ereignis", "id": "e%d" % i, "was": ["ueberfall", "verletzt", "haendler"][i % 3], "txt": ""}); break
@@ -551,7 +567,7 @@ func _streue() -> void:
 		var m := Vector2(k.x * 64.0 + 32, k.y * 64.0 + 32); if m.distance_to(Vector2(held.position.x, held.position.z)) > 128: continue
 		neu += 1; _zelle[k] = true; var r := RandomNumberGenerator.new(); r.seed = hash(k) + 3; var weg: Dictionary = S.d.get_or_add("weg", {}); var im_dorf := false; var dorf := ""
 		for z in W.ORD + ["H"]: var q := _dorfdaten(z); if Vector2(q.v[0], q.v[1]).distance_to(m) < float(q.r) + 34: im_dorf = true; dorf = z
-		for w in W.info.get("weiler", []): if Vector2(w.v[0], w.v[1]).distance_to(m) < float(w.r) + 34: im_dorf = true; dorf = w.tal
+		for w in W.info.get("weiler", []) + Stadt.alle(): if Vector2(w.v[0], w.v[1]).distance_to(m) < float(w.r) + 34: im_dorf = true; dorf = w.tal
 		var p := Vector3.ZERO; var ok := false; var zo := W.zone(m.x, m.y)
 		for v in 12: p = Vector3(k.x * 64 + r.randf() * 64, 0, k.y * 64 + r.randf() * 64); if absf(p.x) < W.HALF - 50 and absf(p.z) < W.HALF - 50 and W.HL(p.x, p.z) > 0.7 and W.steil(p.x, p.z) > 0.82 and W.frei(p.x, p.z, 0.8): ok = true; break
 		if not ok: continue
@@ -701,6 +717,7 @@ func _angeln(ort: String) -> void:
 	if ort == "see" and randf() < 0.15 and not "karpfen" in S.d.eier: ui.rede("Der alte Karpfen", ["*Er sieht dich an. Du siehst ihn an.*", "*Ohne zu wissen warum, sagst du: Entschuldigung.*"], func(_a): _ei("karpfen", "Der alte Karpfen")); return
 	if randf() < 0.72: S.nimm("fisch"); S.erfahrung(4)
 	else: S.sag(["Ein Stiefel. Er passt nicht.", "Nichts.", "Er war SO groß."][randi() % 3])
+func kutschfahrt(o: Dictionary) -> void: u.stunde = fmod(u.stunde + 1.0, 24.0); reise(o)
 func reise(o: Dictionary) -> void:
 	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return
 	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.sofort(oben); u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
@@ -978,7 +995,7 @@ func _klang(dt: float) -> void:
 	var p := held.position
 	if _ufer_t < 0.0:
 		_ufer_t = 0.5; _ufer = 0.0; _lava = 0.0; _indorf = false
-		for z in W.orte_(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < 55.0: _indorf = true
+		for z in W.orte_(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < (55.0 if not z.has("laeden") else float(z.r)): _indorf = true
 		if kerker == null:
 			for o in [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]:
 				if W.HL(p.x + o.x, p.z + o.y) < W.wasser(p.x + o.x, p.z + o.y): _ufer += 0.34

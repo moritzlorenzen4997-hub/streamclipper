@@ -274,6 +274,8 @@ func _m_mini(c: Control) -> void:
 	var p: Vector3 = h.held.position; var a: Dictionary = h.auftrag
 	for o in _orte:
 		var q := _mp(o[1] - p); if q.length() < MR - 9.0 and o[4] != "i_haus": St.mal(c, o[4], q, 17, Color(1.2, 1.12, 0.95, 0.95) if o[0] in S.d.orte else Color(0.8, 0.8, 0.85, 0.5))
+	for s in Stadt.alle(): if absf(s.v[0] - p.x) < 220.0 and absf(s.v[1] - p.z) < 220.0:
+		for l in s.laeden: var q := _mp(Vector3(l.h.tx - p.x, 0, l.h.tz - p.z)); if q.length() < MR - 9.0: c.draw_circle(q, 9.0, Color(0.08, 0.05, 0.04, 0.75)); St.mal(c, Stadt.ART[l.art].i, q, 15, Color(1.2, 1.12, 0.95))
 	for e in _offen: var q := _mp(e.p - p); if q.length() < MR - 6.0: _s(c, q + Vector2(0, 7), "!", 22, Color(1.0, 0.85, 0.3), "alegreya-700", true)
 	for w in h.wesen:
 		if not w.lebt() or w.a.has("tier") and w.st != "jagd" and w.st != "angriff": continue
@@ -343,7 +345,7 @@ func _selten() -> void:
 	_nah.clear(); if W.kerker != null: _gebiet = "#"; return
 	if _orte.is_empty():
 		for z in W.info.zonen: _orte.append([z.id, Vector3(z.v[0], 0, z.v[1]), z.dorf, float(z.r) * 1.1, "i_haus"])
-		for o in W.info.poi: _orte.append([o.id, Vector3(o.x, 0, o.z), o.name, maxf(28.0, float(o.get("r", 20)) * 1.1), "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort"])
+		for o in W.info.poi: _orte.append([o.id, Vector3(o.x, 0, o.z), o.name, maxf(28.0, float(o.get("r", 20)) * 1.1), "i_schloss" if o.has("stadt") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort"])
 	var l := []; var hier := ""
 	for o in _orte:
 		var q := Vector2(o[1].x - p.x, o[1].z - p.z).length(); if q < 260.0 and q > 14.0: l.append([q, o[1], o[4], o[0] in S.d.orte])

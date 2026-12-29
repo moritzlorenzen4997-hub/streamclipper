@@ -297,11 +297,11 @@ func _waehle() -> String:
 # ── Ortswahl ──
 func im_ort(p: Vector3, rand := 45.0) -> bool:
 	if Vector2(p.x, p.z).length() < 34.0 + rand: return true
-	for z in W.info.zonen: if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < float(z.r) + rand: return true
+	for z in W.info.zonen + Stadt.alle(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < float(z.r) + rand: return true
 	return false
 func ort_nah(p: Vector3, rand := 12.0) -> Dictionary:
 	if Vector2(p.x, p.z).length() < 34.0 + rand: return {"id": "H", "dorf": "Kreuzweg"}
-	for z in W.info.zonen: if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < float(z.r) + rand: return z
+	for z in W.info.zonen + Stadt.alle(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < float(z.r) + rand: return z
 	return {}
 func im_wald(p: Vector3) -> bool: return W.mask(p.x, p.z, 2) > 0.35 or _staemme(p) > 5
 func _staemme(p: Vector3) -> int:

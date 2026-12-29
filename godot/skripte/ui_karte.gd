@@ -16,13 +16,13 @@ func _init(u: Ui) -> void: ui = u; h = u.h; clip_contents = true; mouse_filter =
 func _ready() -> void:
 	for q in W.info.zonen: orte.append({"id": q.id, "name": q.dorf, "x": q.v[0], "z": q.v[1], "dorf": 1, "r": q.get("r", 40)})
 	orte.append_array(W.info.poi); orte.sort_custom(func(a, b): return _rang(a) < _rang(b)); resized.connect(func(): if _erst and size.y > 50: _erst = false; z = 2.1; zentrum())
-func _rang(o: Dictionary) -> int: return 0 if o.has("dorf") else 2 if o.has("klein") else 1
+func _rang(o: Dictionary) -> int: return 0 if o.has("dorf") or o.has("stadt") else 2 if o.has("klein") else 1
 func _maß() -> float: return maxf(size.x, size.y) * z
 func kart(x: float, y: float) -> Vector2: return Vector2(x + W.HALF, y + W.HALF) / (W.HALF * 2.0)
 func bild(x: float, y: float) -> Vector2: return (kart(x, y) - m) * _maß() + size * 0.5
 func zentrum() -> void: m = kart(h.oben.x, h.oben.z); _fest()
 func zoom(f: float, um = null) -> void:
-	var p: Vector2 = size * 0.5 if um == null else um; var k := m + (p - size * 0.5) / _maß(); z = clampf(z * f, minf(size.x, size.y) / maxf(size.x, size.y), 5.0); m = k - (p - size * 0.5) / _maß(); _fest()
+	var p: Vector2 = size * 0.5 if um == null else um; var k := m + (p - size * 0.5) / _maß(); z = clampf(z * f, minf(size.x, size.y) / maxf(size.x, size.y), 9.0); m = k - (p - size * 0.5) / _maß(); _fest()
 func _fest() -> void: var r := size * 0.5 / _maß(); m = Vector2(clampf(m.x, r.x, 1.0 - r.x) if r.x < 0.5 else 0.5, clampf(m.y, r.y, 1.0 - r.y) if r.y < 0.5 else 0.5); queue_redraw()
 func _t(p: Vector2, t: String, g: int, c := Color(1, 0.95, 0.85), f := "grenze-500") -> void: var s: Font = St.schrift(f); p.x -= s.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x * 0.5; draw_string_outline(s, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, g, 6, Color(0.05, 0.03, 0.08, 0.88)); draw_string(s, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, g, c)
 func _draw() -> void:
@@ -34,12 +34,15 @@ func _draw() -> void:
 		var s: Vector2i = ui.hud.spanne(q); var c: Array = q.get("c", q.v); var p := bild(c[0], c[1]) + Vector2(0, -0.105 * g); if not Rect2(Vector2.ZERO, size).grow(80).has_point(p): continue
 		_t(p, q.name, int(27 * gr), Color(1.0, 0.86, 0.60)); var t := "Stufe %d bis %d" % [s.x, s.y]; _t(p + Vector2(0, 21 * gr), t, int(18 * gr), Rpg.stufenfarbe(s.x, int(S.d.stufe)), "alegreya-700"); var b: float = St.schrift("grenze-500").get_string_size(q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(27 * gr)).x; voll.append(Rect2(p - Vector2(b * 0.5, 24 * gr), Vector2(b, 48 * gr)))
 	for o in orte: if o.id in S.d.orte and not (o.has("klein") and z < 1.9): var q := bild(o.x, o.z); var b := 24.0 * gr; voll.append(Rect2(q - Vector2(b, b) * 0.5, Vector2(b, b)))
+	if z > 3.0:
+		for s in Stadt.alle(): if s.id in S.d.orte and Rect2(Vector2.ZERO, size).grow(300).has_point(bild(s.v[0], s.v[1])):
+			for l in s.laeden: var p := bild(l.h.tx, l.h.tz); draw_circle(p, 14, Color(0.07, 0.04, 0.05, 0.72)); St.mal(self, Stadt.ART[l.art].i, p, 23, Color(1.15, 1.1, 1.0)); voll.append(Rect2(p - Vector2(14, 14), Vector2(28, 28)))
 	for o in orte:
 		if o.has("klein") and z < 1.9: continue
 		var p := bild(o.x, o.z); if not Rect2(Vector2.ZERO, size).grow(40).has_point(p): continue
-		var da: bool = o.id in S.d.orte; var gb := (34.0 if o.has("dorf") else 27.0 if not o.has("klein") else 20.0) * gr
+		var da: bool = o.id in S.d.orte; var gb := (40.0 if o.has("stadt") else 34.0 if o.has("dorf") else 27.0 if not o.has("klein") else 20.0) * gr
 		if wahl.get("id", "") == o.id: draw_arc(p, gb * 0.72, 0, TAU, 28, Color(1, 0.9, 0.6), 3.0, true)
-		if da: draw_circle(p, gb * 0.50, Color(0.07, 0.04, 0.05, 0.62)); St.mal(self, "i_haus" if o.has("dorf") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort", p, gb * 0.86, Color(1.15, 1.1, 1.0)); _name(p, o, voll, gb)
+		if da: draw_circle(p, gb * 0.50, Color(0.07, 0.04, 0.05, 0.62)); St.mal(self, "i_schloss" if o.has("stadt") else "i_haus" if o.has("dorf") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort", p, gb * 0.86, Color(1.15, 1.1, 1.0)); _name(p, o, voll, gb)
 		elif not voll.any(func(v): return v.grow(4).has_point(p)): _t(p + Vector2(0, 7), "?", int(21 * gr), Color(0.85, 0.80, 0.72, 0.8))
 	for i in ks.size(): var p := bild(ks[i].v[0], ks[i].v[1]) + Vector2(-29, 2) * gr; draw_circle(p, 12 * gr, Color(0.34, 0.06, 0.04)); draw_arc(p, 12 * gr, 0, TAU, 22, St.GOLD, 1.8, true); _t(p + Vector2(0, 6 * gr), ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i], int(16 * gr), Color.WHITE, "alegreya-700")
 	for e in Neben.ziele(h): if e.has("p") and e.id != h.auftrag.get("id", ""): _kreis(e, Color(0.62, 0.80, 1.0), 0.8)

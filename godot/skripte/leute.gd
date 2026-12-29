@@ -156,4 +156,5 @@ const REDE := {
 }
 static func tal(z: String) -> String:
 	# Weiler gehören zu ihrem Tal: "wE1" -> "E"; Ruf und Kopfgeld zählen dort
+	var s := Stadt.tal(z); if s != "": return s
 	return z[1] if z.length() > 2 and z[0] == "w" else z

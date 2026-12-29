@@ -240,9 +240,9 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 const NETZ_AN := 340.0
 var _bau := []               # [Ort, Netz, Mitte, Größe, nächste Zeile]
 var _netz_t := 0
-func orte_() -> Array: return info.zonen + info.get("weiler", []) + [{"id": "H", "v": [0, 0], "r": 40}]
+func orte_() -> Array: return info.zonen + info.get("weiler", []) + info.get("staedte", []) + [{"id": "H", "v": [0, 0], "r": 40}]
 func _netz_an(z: Dictionary) -> void:
-	var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
+	var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90 if not z.has("laeden") else ceili((float(z.r) + 14.0) * 2.0 / 1.5); var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
 	_bau = [z, g, c, n, 0]
 func _netz_weiter(zeilen: int) -> void:
 	var g: AStarGrid2D = _bau[1]; var n: int = _bau[3]; var bis := mini(n, int(_bau[4]) + zeilen)
@@ -284,7 +284,7 @@ func ort(id: String) -> Dictionary:
 	for p in info.poi: if p.id == id: return p
 	return {}
 func dorf(id: String) -> Dictionary:
-	for p in info.zonen + info.get("weiler", []): if p.id == id: return p
+	for p in info.zonen + info.get("weiler", []) + info.get("staedte", []): if p.id == id: return p
 	return {}
 
 # Steckt der Punkt in einem Hindernis? Für Pfeile und Zauber (auch runde Stämme)
