@@ -19,7 +19,9 @@ var pfeilmesh: Mesh
 var _nr := 0
 
 func _init(haupt: Haupt) -> void: h = haupt
-static func farben() -> Array: return FLAMME[clampi(int(S.d.figur.get("flamme", 0)), 0, 5)]
+static func farben() -> Array:
+	var i := int(S.d.figur.get("flamme", 0)); if i <= 0: return FLAMME[0]
+	var f: Array = load("res://skripte/ui_neu.gd").FLAMME; var a: Array = f[mini(i, f.size() - 1)]; return [a[1], a[2]]
 
 static func trichter(r0: float, r1: float, hoehe: float, biegung := 1.6, seg := 26, ringe := 9) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)

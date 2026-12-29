@@ -58,7 +58,7 @@ func ruest() -> void:
 	var w: Dictionary = S.waffe(); klinge.visible = w.m == ""
 	flm.scale = Vector3.ONE if w.m == "" else Vector3(1, 1, 0.8)
 	var bo: bool = w.art == "bogen"; if w.m != "": waffe = fig.gib(w.m, "b7", Vector3(PI / 2, 0, 0) if not bo else Vector3(0, PI, 0), Vector3(0, -0.075, 0.03 if w.art != "stab" else 0.18), 1.2 if w.art != "stab" else 0.85)
-	flm.visible = not bo; var fi: Dictionary = S.d.figur; umhang.set_shader_parameter("ton", UMHANG[clampi(int(fi.get("umhang", 0)), 0, UMHANG.size() - 1)]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
+	flm.visible = not bo; var fi: Dictionary = S.d.figur; var um: Array = load("res://skripte/ui_neu.gd").UMHANG; umhang.set_shader_parameter("farbe", um[clampi(int(fi.get("umhang", 0)), 0, um.size() - 1)][1]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
 	var f: Array = Zauber.farben(); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
 
 func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO
@@ -150,7 +150,6 @@ func schritt(dt: float, e: Dictionary) -> void:
 	flamme.set_shader_parameter("kraft", (0.55 if S.waffe().m == "" else 0.25) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
 
-const UMHANG := [Color(1, 1, 1), Color(0.55, 0.62, 1.15), Color(1.25, 0.50, 0.45), Color(0.62, 1.05, 0.60), Color(1.15, 0.95, 0.50), Color(0.85, 0.55, 1.10), Color(0.45, 0.45, 0.48), Color(1.35, 1.32, 1.28)]
 func _zauberwahl(e: Dictionary) -> String:
 	var n := int(e.get("zauber", -1)); if n < 0 and e.magie: n = 0
 	return S.d.zauber[n] if n >= 0 else ""
