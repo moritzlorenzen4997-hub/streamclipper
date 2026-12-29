@@ -55,7 +55,7 @@ func setz_qual(q: int) -> void:
 	umg.ssao_enabled = q > 1; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
 	for x in schein: x.material_override = m_lampe if q > 0 else null; (x.mesh as QuadMesh).size = Vector2(6.8, 6.8) if q > 0 else Vector2(2.6, 2.6)
 	if spv: spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; m_wasser.set_shader_parameter("spiegel_an", 0.0); spv.mesh_lod_threshold = [8.0, 6.0, 3.0][q]
-	_halme_qual(q)
+	_halme_qual(q); v.msaa_3d = Viewport.MSAA_2X if q > 1 else Viewport.MSAA_DISABLED
 	m_wolk.set_shader_parameter("schritte", [14, 20, 28][q])
 	for t in typen.values(): t.mat_weit(float([0.62, 0.85, 1.15][q]))
 	letzte = Vector2i(999, 999)   # Bewuchs behutsam nachziehen statt alles wegzuwerfen
@@ -204,6 +204,19 @@ func _bewuchs() -> void:
 				var a: BaseMaterial3D = t.mesh.surface_get_material(s); var m: ShaderMaterial
 				if t.gras: m = ShaderMaterial.new(); m.shader = load("res://shader/gras.gdshader"); m.set_shader_parameter("bild", a.albedo_texture); m.set_shader_parameter("weit", t.weit); m.set_shader_parameter("ton", TON.get(n, Color.WHITE))
 				else: m = laub(a.albedo_texture, a.transparency != 0, t.weit, 0.0 if fels else 1.0)
+				if g == "baum" and not t.gras and not fels and a.transparency != 0:
+					var k := AABB(); var vs: PackedVector3Array = t.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]; k = AABB(vs[0], Vector3.ZERO)
+					for i in range(0, vs.size(), 7): k = k.expand(vs[i])
+					var hz: float = k.end.y; var km := Vector3.ZERO; var kn := 0; var r0 := 0.0
+					for i in range(0, vs.size(), 3):
+						var q := vs[i]; if q.y > hz * 0.3: km += q; kn += 1
+						elif q.y < hz * 0.08: r0 = maxf(r0, Vector2(q.x, q.z).length())
+					km /= maxf(1.0, kn); var ks := 0.0; var unten := []
+					for i in range(0, vs.size(), 3):
+						if vs[i].y > hz * 0.3: ks += (vs[i] - km).length()
+						if Vector2(vs[i].x, vs[i].z).length() > r0 * 2.2: unten.append(vs[i].y)
+					unten.sort(); ks = maxf(0.5, ks / maxf(1.0, kn) * 1.35); m.set_shader_parameter("krone", Vector4(km.x, km.y, km.z, ks)); m.set_shader_parameter("rinde", load("res://assets/boden/rinde.png"))
+					m.set_shader_parameter("stamm", Vector2(r0, maxf(hz * 0.06, unten[unten.size() / 50] if unten.size() else hz * 0.3)))
 				t.mats.append(m); t.mesh.surface_set_material(s, m)
 			typen[n] = t
 	# Fernbäume: je Großzelle (256 m) ein Aufruf, die Puffer liegen fertig sortiert in fern.bin
@@ -409,7 +422,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	if kontakt: kontakt.visible = qual > 0 and not kerk; kontakt.material_override.set_shader_parameter("kraft", lerpf(0.40, 0.54, t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
 	umg.ambient_light_energy *= lerpf(0.80, 0.66, t); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.54, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
-	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040, 0.0034]) + regen * 0.002 + nebelplus
+	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040, 0.0034]) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08, 1.06]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.16 * g[4], t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
@@ -418,7 +431,7 @@ func schritt(dt: float, p: Vector3) -> void:
 		for c in get_children(): if c is GeometryInstance3D and not (c is MeshInstance3D and c in schein): c.visible = not kerk
 	var wg := p; if kam: wg = kam.global_position
 	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen * (1.0 - g[4])); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
-	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2, 1.5]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p)
+	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2, 1.5]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p); var sr := sonne.global_basis.z; RenderingServer.global_shader_parameter_set("sonnr", Vector4(sr.x, sr.y, sr.z, 0.0 if kerk else t * (1.0 - regen)))
 	if not kerk: _streu(wg); _lade(1.3); _bau_lade(0.5)
 	_licht(p, 1.0 - t, g[2], kerk)
 	if kam: _spiegel(dt, kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))

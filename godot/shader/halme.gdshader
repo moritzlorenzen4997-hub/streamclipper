@@ -4,7 +4,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 // Dichtes Gras um die Kamera: das Feld wandert mit, jede Staude findet Höhe und Boden selbst
 uniform sampler2D hoehe : filter_nearest, repeat_disable; uniform sampler2D maske : filter_linear, repeat_disable; uniform sampler2D normalen : filter_linear, repeat_disable; uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
 uniform float feld = 36.0; uniform vec2 mitte;
-global uniform vec4 windf; global uniform vec3 heldpos;
+global uniform vec4 windf; global uniform vec4 sonnr; global uniform vec3 heldpos;
 uniform sampler2D krater : filter_nearest, repeat_disable; uniform int kraterzahl = 0;
 varying vec3 fa; varying vec3 vn;
 float H(vec2 p) { vec2 a = clamp((p + HALB) / ZELLE, vec2(0.0), vec2(float(LETZT) - 1.0)); ivec2 q = ivec2(a); vec2 f = a - vec2(q); return mix(mix(texelFetch(hoehe, q, 0).r, texelFetch(hoehe, q + ivec2(1, 0), 0).r, f.x), mix(texelFetch(hoehe, q + ivec2(0, 1), 0).r, texelFetch(hoehe, q + ivec2(1, 1), 0).r, f.x), f.y); }
@@ -23,4 +23,4 @@ void vertex() {
 	vec3 un = zw.x * vec3(0.060, 0.105, 0.022) + zw.y * vec3(0.060, 0.120, 0.024) + zw.z * vec3(0.058, 0.054, 0.040) + zw.w * vec3(0.060, 0.062, 0.042) + zf * vec3(0.30, 0.30, 0.28), ob = zw.x * vec3(0.235, 0.27, 0.080) + zw.y * vec3(0.25, 0.32, 0.095) + zw.z * vec3(0.17, 0.155, 0.115) + zw.w * vec3(0.21, 0.19, 0.115) + zf * vec3(0.62, 0.62, 0.58);
 	fa = mix(un, ob, UV.y) * (0.72 + 0.5 * ra + 0.2 * (z2 - 0.5)); fa = mix(fa, fa * vec3(1.35, 1.12, 0.7), step(0.86, z)); float bl = step(0.62, UV.y) * step(0.80, z2) * step(0.35, zw.y) * step(0.42, ra); fa = mix(fa, mix(mix(vec3(0.75, 0.30, 0.42), vec3(0.80, 0.55, 0.16), step(0.88, z2)), vec3(0.55, 0.36, 0.72), step(0.94, z2)), bl);
 }
-void fragment() { ALBEDO = fa; ROUGHNESS = 1.0; NORMAL = normalize(vn); BACKLIGHT = fa * 0.5; }
+void fragment() { ALBEDO = fa; ROUGHNESS = 1.0; NORMAL = normalize(vn); float durch = pow(max(dot(-VIEW, (VIEW_MATRIX * vec4(sonnr.xyz, 0.0)).xyz), 0.0), 3.0) * sonnr.w; BACKLIGHT = fa * (0.5 + 1.4 * durch); }

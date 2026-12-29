@@ -40,6 +40,7 @@ void fragment() {
 	vec4 c = vec4(0.0); vec3 n = vec3(0.0, 0.0, 1.0); float g = -1.0; float best = 0.0; float l1 = 2.0, l2 = 0.0; float w2 = 0.0;
 	for (int i = 0; i < 4; i++) { if (zw[i] > best) { l2 = l1; w2 = best; best = zw[i]; l1 = float(i); } else if (zw[i] > w2) { w2 = zw[i]; l2 = float(i); } }
 	c = texture(farbe, vec3(uv, l1)); n = texture(norm, vec3(uv, l1)).xyz * 2.0 - 1.0;
+	{ vec2 u2 = mat2(vec2(0.68, 0.735), vec2(-0.735, 0.68)) * uv * 0.61 + 3.7; float v = smoothstep(0.38, 0.62, texture(rausch, wp / 23.0).b); v = max(v * 0.85, 0.5 * smoothstep(18.0, 70.0, d)); vec4 c2 = texture(farbe, vec3(u2, l1)); float w = clamp((v - 0.5) * 2.4 + (c2.a - c.a) * 1.2 + 0.5, 0.0, 1.0); c = mix(c, c2, w); n = normalize(mix(n, texture(norm, vec3(u2, l1)).xyz * 2.0 - 1.0, w)); }
 	float rau = RAU[int(l1)]; misch(c, n, rau, l2, uv, w2, 3.0);
 	float eis = nn.a * step(0.5, zf); float acker = nn.a - eis; float st = 1.0 - N.y;
 	misch(c, n, rau, 4.0, uv * 0.9, m.b * (1.0 - zw.z) * (1.0 - zf * 0.7) * 0.95, 2.0);
