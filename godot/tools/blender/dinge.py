@@ -12,7 +12,7 @@ class Ding(Bau):
         super().quader(m, ax, ay, hm, bild, ton, *a, **k)
     def stein(s, m, g, ton=None, w=None, wack=.16):
         """behauener Feldstein: Quader mit stark gebrochenen, verzogenen Kanten"""
-        w = s.r.uniform(0, 6.3) if w is None else w; g = np.asarray(g, float); t = s.zufall(.16) * (ton if ton is not None else (1, 1, 1)); s.quader(np.asarray(m, float), (math.cos(w), s.r.uniform(-.06, .06), math.sin(w)), Y, g, PUTZ, t * (.42, .435, .44), g.min() * .42, g.min() * wack)
+        w = s.r.uniform(0, 6.3) if w is None else w; g = np.asarray(g, float); t = s.zufall(.16) * (ton if ton is not None else (1, 1, 1)); s.quader(np.asarray(m, float), (math.cos(w), s.r.uniform(-.06, .06), math.sin(w)), Y, g, PUTZ, t * (.37, .405, .445), g.min() * .42, g.min() * wack)
     def reif(s, m, r, b, d, achse=Y, ton=EISEN, bild=LEINEN, n=18):
         """Ring um die Achse"""
         achse = einheit(achse); p = einheit(np.cross(achse, (1, 0, 0) if abs(achse[0]) < .9 else (0, 1, 0))); q = np.cross(achse, p); m = np.asarray(m, float)
@@ -101,7 +101,7 @@ def _brunnen(s, dach):
     k = 11
     for y in range(4):
         for i in range(k): w = (i + y * .5) / k * math.tau; r = .80; s.stein((math.cos(w) * r, .10 + y * .20, math.sin(w) * r), (.205, .098, .135), None, w + math.pi / 2, .14)
-    for i in range(9): w = i / 9 * math.tau + .2; s.quader(v3(math.cos(w) * .80, .865, math.sin(w) * .80), (-math.sin(w), 0, math.cos(w)), Y, (.265, .05, .17), PUTZ, s.zufall(.06) * (.47, .48, .48), .025, .008)
+    for i in range(9): w = i / 9 * math.tau + .2; s.quader(v3(math.cos(w) * .80, .865, math.sin(w) * .80), (-math.sin(w), 0, math.cos(w)), Y, (.265, .05, .17), PUTZ, s.zufall(.06) * (.41, .45, .49), .025, .008)
     s.dreh(lambda u, v: np.stack([np.cos(u * math.tau) * .66, .84 * v, np.sin(u * math.tau) * .66], -1), 16, 2, STEIN, (.32, .32, .32), (0, 0), None); T = s.T[0][-1]; T[1] = -T[1]; T[3] = T[3][:, ::-1]
     s.quader((0, .30, 0), X, Y, (.6, .01, .6), GLAS, (.18, .24, .30), .002)
 @ding
@@ -186,6 +186,124 @@ def basket_celt_a(s):
     for i in range(3): s.reif((0, .12 + i * .13, 0), r * (.86 + .05 * i), .016, .016, ton=(.62, .47, .32), bild=REET, n=14)
 @ding
 def block_granite(s): s.stein((0, .13, -.08), (.2, .13, .12), GRAU, 0, .12)
+# ── Grabsteine, Denkmäler, Säulen: glatter Stein ──
+FELS = np.array((.365, .405, .45)); MOOS = np.array((.36, .42, .27))
+def _moos(s, y0=.0, h=1.0, ton=FELS): return lambda u, v, P: (lambda m, d: ton * d[:, None] * (1 - m[:, None]) + MOOS * d[:, None] * m[:, None])(np.clip(np.exp(-np.clip(P[:, 1] - y0, 0, 99) / h) * .7 + s.wind(P, 2.3) * .3, 0, .8), 1 - .3 * np.exp(-np.clip(P[:, 1] - y0, 0, 99) * 4))
+def _block(s, m, g, ton=FELS, f=.03): s.quader(np.asarray(m, float), X, Y, g, PUTZ, s.zufall(.06) * ton, f, .006)
+@ding
+def gravestone(s):          # Mitte bei x = .39 wie beim alten Stein
+    n = 9; h = 1.28; b = .40; d = .10; kon = [(-b, -.31), (b, -.31), (b, .86)] + [(b * math.cos(w), .86 + .40 * math.sin(w)) for w in np.linspace(.25, math.pi - .25, n)] + [(-b, .86)]; m = v3(.39, 0, 0); k = len(kon); t = _moos(s, 0, .5)
+    for sg in (-1, 1):
+        P = np.array([(m[0] + x * .93, y * .985, sg * d) for x, y in kon] + [(m[0], .5, sg * d)]); F = np.array([[i, (i + 1) % k, k] for i in range(k)]); s.dazu(P, np.tile(v3(0, 0, sg), (k + 1, 1)), P[:, :2] / 1.6, s.richt(P, np.tile(v3(0, 0, sg), (k + 1, 1)), F), PUTZ, t(None, None, P))
+    for i in range(k):
+        a, c = kon[i], kon[(i + 1) % k]; q = v3(c[1] - a[1], a[0] - c[0], 0); q = einheit(q)
+        for z0, z1, r0, r1 in ((-d, -d * .6, .93, 1), (-d * .6, d * .6, 1, 1), (d * .6, d, 1, .93)): P = np.array([(m[0] + a[0] * r0, a[1], z0), (m[0] + c[0] * r0, c[1], z0), (m[0] + c[0] * r1, c[1], z1), (m[0] + a[0] * r1, a[1], z1)]); N = np.tile(einheit(q + v3(0, 0, np.sign(z0 + z1) * .7)), (4, 1)); s.dazu(P, N, P[:, 1:] / 1.6, s.richt(P, N, np.array([[0, 1, 2], [0, 2, 3]])), PUTZ, t(None, None, P))
+    for y, w, l in ((.78, 0, .20), (.86, 1, .17)):   # erhabenes Kreuz und Schriftzeilen
+        s.quader(m + Y * (y - .02 + .03 * w) + Z * d, X if w else Y, Y if w else X, (l, .035, .022), PUTZ, FELS * 1.12, .01)
+    for i in range(3): s.quader(m + Y * (.46 - i * .10) + Z * d, X, Y, (.24 - i * .04, .018, .006), PUTZ, FELS * .45, .002)
+    s.stein((.05, -.02, .10), (.13, .09, .10)); s.stein((.80, -.03, .06), (.11, .08, .10)); s.quader((.39, .015, .42), X, Y, (.36, .05, .32), REET, (.42, .44, .26), .04, .03)
+def _gestalt(s, m, h, frau=False, ton=FELS):
+    """verhüllte Figur in langem Gewand; h = Körpergröße"""
+    m = np.asarray(m, float); k = h / 1.8; pr = ([0, .05, .30, .55, .66, .76, .82], [.36, .34, .25, .19, .21, .235, .10]) if frau else ([0, .05, .30, .55, .70, .80, .86], [.37, .35, .29, .25, .27, .27, .13]); to = _moos(s, m[1], .7, np.asarray(ton) * 1.12)
+    f = lambda u, v: np.stack([m[0] + np.cos(u * math.tau) * k * np.interp(v * .86, *pr) * (1 + (.075 * np.sin(u * 69 + v * 2.5) + .05 * np.sin(u * 44)) * np.clip(1.15 - v * 1.25, .08, 1)), m[1] + v * .86 * h, m[2] + np.sin(u * math.tau) * k * np.interp(v * .86, *pr) * .74 * (1 + (.075 * np.sin(u * 69 + v * 2.5) + .05 * np.sin(u * 44)) * np.clip(1.15 - v * 1.25, .08, 1))], -1)
+    i0 = len(s.T[0]); s.dreh(f, 34, 12, PUTZ, (1, 1, 1), (m[0], m[2]), lambda u, v, P: np.c_[u * 1.2, v * 1.1]); T = s.T[0][-1]; T[4] = to(None, None, T[0])
+    kopf = m + v3(0, h * .905, .03 * k)     # Kapuze mit dunkler Öffnung, darunter das Kinn
+    s.dreh(lambda u, v: np.stack([kopf[0] + np.cos(u * math.tau) * k * .155 * np.sin(np.clip(v * 2.9 + .22, 0, 3.12)) * (1.1 - .1 * v), kopf[1] + (v - .52) * k * .40 + k * .02, kopf[2] - .02 * k + np.sin(u * math.tau) * k * .175 * np.sin(np.clip(v * 2.9 + .22, 0, 3.12)) + k * .035 * np.clip(np.sin(u * math.tau), 0, 1)], -1), 14, 8, PUTZ, np.asarray(ton) * 1.08, (kopf[0], kopf[2]), None)
+    s.quader(kopf + v3(0, -.03 * k, .150 * k), X, v3(0, 1, -.15), (.075 * k, .105 * k, .035 * k), PUTZ, np.asarray(ton) * (.95 if frau else .30), .03 * k)
+    for sg in (-1, 1): a = m + v3(sg * .235 * k, h * .775, 0); b = m + v3(sg * .27 * k, h * .585, .10 * k); c = m + v3(sg * .03 * k, h * .625, .27 * k); s.rund(a, b, .085 * k, .080 * k, 8, PUTZ, np.asarray(ton) * 1.05); s.rund(b, c, .092 * k, .060 * k, 8, PUTZ, np.asarray(ton) * 1.08)
+def _sockel(s, u, h, b, ton=FELS):
+    _block(s, (0, u + .11, 0), (b + .09, .11, b + .09), ton); _block(s, (0, (u + h) / 2, 0), (b - .03, (h - u) / 2 - .1, b - .03), ton * .94, .02); _block(s, (0, h - .08, 0), (b + .06, .08, b + .06), ton * 1.05)
+    for a, n in ((X, Z), (X, -Z), (Z, X), (Z, -X)): s.quader(n * (b - .03) + Y * (u + h) / 2, a, Y, (b * .62, (h - u) / 2 - .32, .012), PUTZ, ton * .72, .006)
+def _schwert(s, m, k, ton):
+    m = np.asarray(m, float); s.quader(m + Y * .50 * k, Y, X, (.50 * k, .045 * k, .015 * k), PUTZ, ton * 1.2, .012); s.quader(m + Y * 1.0 * k, X, Y, (.17 * k, .03 * k, .03 * k), PUTZ, ton * 1.1, .01); s.rund(m + Y * 1.0 * k, m + Y * 1.24 * k, .028 * k, n=7, bild=PUTZ, ton=ton)
+@ding
+def statues_roman(s): _sockel(s, 0, 1.55, .55); _gestalt(s, (0, 1.55, -.05), 2.7); _schwert(s, (0, 1.56, .46), 1.45, FELS)
+@ding
+def statue_aphrodite_small(s): _block(s, (0, .10, .1), (.42, .10, .42)); _gestalt(s, (0, .2, .1), 3.0, True)
+@ding
+def statue_aphrodite_huge(s): _sockel(s, 0, 1.6, .92); _gestalt(s, (0, 1.6, .05), 5.6, True); [s.quader((math.cos(i * 1.05) * 1.02, .05, math.sin(i * 1.05) * 1.02), (math.sin(i * 1.05), 0, -math.cos(i * 1.05)), Y, (.42, .16, .10), PUTZ, FELS * .9, .03) for i in range(6)]
+@ding
+def statues_ptol(s): T_ = FELS * .82; _sockel(s, -.55, 1.45, .62, T_); _gestalt(s, (0, 1.45, 0), 2.7, False, T_); s.rund((.42, 1.5, .30), (.42, 3.2, .30), .03, n=7, bild=PUTZ, ton=T_); s.quader((.42, 3.32, .30), Y, X, (.15, .10, .10), PUTZ, T_ * 1.2, .03)
+@ding
+def ptol_statues_dog_base(s):   # Steinsarg mit verschobenem Deckel
+    T_ = FELS * .85; _block(s, (0, -.35, .05), (.56, .75, 1.06), T_, .03); _block(s, (0, .44, .05), (.61, .06, 1.12), T_ * 1.05); s.quader((.05, .60, .07), v3(1, .015, .06), Y, (.63, .10, 1.13), PUTZ, T_ * 1.12, .06, .01); s.quader((.05, .71, .07), v3(.06, 0, -1), Y, (.70, .035, .045), PUTZ, T_ * 1.2, .012); s.quader((.05, .71, -.25), v3(1, .015, .06), Y, (.30, .035, .045), PUTZ, T_ * 1.2, .012)
+    for z in (-.7, -.1, .5): [s.quader((x * .565, .05, z + .1), Z, Y, (.22, .22, .012), PUTZ, T_ * .7, .005) for x in (-1, 1)]
+def _obelisk(s, ton):
+    _sockel(s, 0, 1.5, .80, ton); t = _moos(s, 1.4, 1.2, ton * 1.05); b0 = .56; b1 = .36; y0 = 1.5; y1 = 8.7
+    for a, n in ((X, Z), (-X, -Z), (Z, -X), (-Z, X)):
+        s.gitter(lambda u, v: n * (b0 + (b1 - b0) * v)[:, None] + a * ((u * 2 - 1) * (b0 + (b1 - b0) * v))[:, None] + Y * (y0 + (y1 - y0) * v)[:, None], 2, 12, PUTZ, aussen=n, tonf=t); s.gitter(lambda u, v: n * (b1 * (1 - v * .99))[:, None] + a * ((u * 2 - 1) * b1 * (1 - v * .99))[:, None] + Y * (y1 + .92 * v)[:, None], 1, 2, PUTZ, aussen=n + Y, ton=ton * 1.2)
+        for i in range(5): y = 2.6 + i * 1.05; r = b0 + (b1 - b0) * (y - y0) / (y1 - y0); w = i * 1.3; s.quader(n * r + Y * y, a, Y, (.20, .025, .012), PUTZ, ton * .5, .003); s.quader(n * r + Y * (y + .22), Y + a * math.sin(w), a, (.20, .025, .012), PUTZ, ton * .5, .003); s.quader(n * r + Y * (y + .22), Y - a * math.cos(w), a, (.16, .022, .012), PUTZ, ton * .5, .003)
+@ding
+def obelisk(s): _obelisk(s, FELS * 1.05)
+@ding
+def obelisk_b(s): _obelisk(s, FELS * .62)
+def _schaft(s, a, b, r0, r1, bruch=0.0):
+    """kannelierter Säulenschaft"""
+    a = np.asarray(a, float); b = np.asarray(b, float); d = einheit(b - a); x = einheit(np.cross(d, Z if abs(d[2]) < .9 else X)); y = np.cross(d, x); n = 40; m = 7; w = np.arange(n + 1) / n * math.tau; kl = np.where(np.arange(n + 1) % 2 == 0, 1.0, .925); P = []; N = []; U = []; L = np.linalg.norm(b - a); to = _moos(s, 0, .7, FELS * 1.15)
+    for i in range(m):
+        t = i / (m - 1); r = (r0 + (r1 - r0) * t) * kl; q = x * np.cos(w)[:, None] + y * np.sin(w)[:, None]; e = (np.sin(w * 2 + 1) * bruch + np.sin(w * 5) * bruch * .4) * (i == m - 1); P.append(a + d * (L * t + e)[:, None] + q * r[:, None] if bruch else a + d * L * t + q * r[:, None]); N.append(q); U.append(np.c_[w * r0 / 2.6 * 1.6, np.full(n + 1, L * t / 2.6)])
+    i = (np.arange(m - 1)[:, None] * (n + 1) + np.arange(n)[None]).ravel(); F = np.concatenate([np.c_[i, i + 1, i + n + 2], np.c_[i, i + n + 2, i + n + 1]]); P = np.concatenate(P); N = np.concatenate(N); s.dazu(P, N, np.concatenate(U), s.richt(P, N, F), PUTZ, to(None, None, P))
+    for j, sg in ((0, -1), (m - 1, 1)): q = P[j * (n + 1):(j + 1) * (n + 1)]; c = np.vstack([q, q.mean(0) - d * sg * bruch * .5]); N_ = np.tile(d * sg, (n + 2, 1)); s.dazu(c, N_, np.c_[(c - a) @ x, (c - a) @ y] / 1.6, s.richt(c, N_, np.array([[k, k + 1, n + 1] for k in range(n)])), PUTZ, FELS * 1.1)
+@ding
+def column_doric(s): _block(s, (0, .12, 0), (.55, .12, .55)); _block(s, (0, .30, 0), (.49, .07, .49), FELS, .05); _schaft(s, (0, .36, 0), (0, 4.28, 0), .43, .34); s.dreh(lambda u, v: np.stack([np.cos(u * math.tau) * (.35 + .16 * v ** .6), 4.26 + v * .20, np.sin(u * math.tau) * (.35 + .16 * v ** .6)], -1), 20, 3, PUTZ, FELS * 1.1, (0, 0), None); _block(s, (0, 4.58, 0), (.55, .13, .55), FELS * 1.08)
+@ding
+def column_doric_fallen(s): _schaft(s, (0, .40, -2.9), (.03, .42, -.95), .44, .42, .05); _schaft(s, (.08, .38, -.72), (-.02, .38, 1.15), .42, .39, .06); _schaft(s, (-.10, .34, 1.45), (.16, .35, 2.85), .385, .36, .08); s.stein((.4, .08, -.8), (.16, .11, .12)); s.stein((-.35, .07, 1.3), (.13, .1, .11))
+@ding
+def column_doric_fallen_b(s): _schaft(s, (0, -.08, 0), (.10, 1.95, .02), .46, .41, .13); s.stein((.45, .08, .2), (.17, .12, .14)); s.stein((-.3, .06, .42), (.12, .09, .1))
+@ding
+def brick_pile_01(s):
+    for y, l in ((0, ((-.3, -.7), (.35, -.6), (-.25, 0), (.4, .05), (-.2, .55), (.75, .4))), (1, ((-.25, -.4), (.35, -.2), (.1, .3))), (2, ((.05, -.15),))):
+        for x, z in l: s.stein((x, .13 + y * .255, z), (.27, .125, .20), GRAU, s.r.uniform(-.25, .25), .10)
+@ding
+def anvil(s):
+    s.rund((.2, -.04, 0), (.2, .52, 0), .27, .25, 12, ton=(.75, .68, .60)); s.reif((.2, .42, 0), .25, .03, .012); e = (.19, .195, .21)
+    s.quader((.2, .56, 0), Z, Y, (.21, .05, .13), LEINEN, e, .02); s.quader((.2, .68, 0), Z, Y, (.13, .09, .075), LEINEN, e, .02); s.quader((.2, .83, .02), Z, Y, (.30, .075, .10), LEINEN, np.array(e) * 1.25, .015); s.rund((.2, .85, -.27), (.2, .88, -.60), .075, .012, 9, LEINEN, np.array(e) * 1.2)
+    s.balken((.12, .925, .15), (.42, .935, -.05), .035, .035, ton=(.8, .7, .6)); s.quader((.13, .945, .14), (.55, 0, .83), Y, (.075, .035, .035), LEINEN, e, .008)
+@ding
+def sword_rack(s):
+    t = s.zufall(.08)
+    for x in (-.80, .82): s.balken((x, -.05, 0), (x, 1.12, 0), .085, .085, Z, ton=t * .8); s.balken((x, .02, -.10), (x, .02, .08), .08, .09, ton=t * .75)
+    for y in (.30, .82): s.balken((-.82, y, -.03), (.84, y, -.03), .10, .05, Z, ton=t)
+    for i in range(6): x = -.62 + i * .25; e = np.array((.46, .48, .52)) * s.r.uniform(.85, 1.1); s.quader((x, .52, .03), Y, X, (.40, .026, .007), LEINEN, e, .005); s.quader((x, .93, .03), X, Y, (.085, .014, .017), LEINEN, (.30, .24, .13), .005); s.rund((x, .94, .03), (x, 1.12, .03), .016, n=6, bild=LEINEN, ton=(.20, .12, .08)); s.rund((x, 1.11, .03), (x, 1.15, .03), .028, n=7, bild=LEINEN, ton=(.34, .28, .15))
+@ding
+def awning_wood_large(s):   # Pfosten mit Tuchdach
+    t = s.zufall(.08)
+    for x in (-1, 1):
+        for z in (-1, 1): h = 2.42 if z < 0 else 2.05; s.balken((x * 1.62, -2.3, z * 1.12), (x * 1.62, h, z * 1.12), .12, .12, Z, ton=t); s.balken((x * 1.62, h - .45, z * 1.12), (x * 1.25, h - .02, z * 1.12), .07, .07, Z, ton=t * .85)
+        s.balken((x * 1.62, 2.47, -1.25), (x * 1.62, 2.05, 1.28), .11, .09, ton=t * .9)
+    for z, h in ((-1.12, 2.48), (1.12, 2.10)): s.balken((-1.8, h, z), (1.8, h, z), .11, .11, ton=t * .9)
+    for i in range(9):
+        a = -1.8 + i * .4; to = ((.55, .17, .13), (.82, .76, .62))[i % 2]; f = lambda u, v, a=a: np.stack([a + u * .4, 2.58 - v * .43 - .07 * np.sin(v * math.pi) - .015 * np.sin(u * math.pi), -1.27 + v * 2.56], -1); s.tuch(f, to, 1, 5, Y); s.tuch(lambda u, v: f(u, np.ones(len(u))) - Y * (v * (.14 + .08 * np.sin(u * math.pi)))[:, None], to, 3, 1, Z)
+# ── Ruinen verfallener Hütten ──
+def _bruchwand(s, a, b, n, hs, d=.24, u=-1.2):
+    """Mauerrest: Höhe folgt hs (Stützstellen längs der Wand)"""
+    a = v3(a[0], 0, a[1]); b = v3(b[0], 0, b[1]); n = np.asarray(n, float); L = np.linalg.norm(b - a); q = (b - a) / L; k = max(3, round(L / .5)); z = np.interp(np.linspace(0, 1, k + 1), np.linspace(0, 1, len(hs)), hs) + s.g.uniform(-.14, .14, k + 1); H = lambda t: np.interp(t, np.linspace(0, 1, k + 1), z)
+    for sg in (-1, 1): s.gitter(lambda t, v, sg=sg: a + q * (t * L)[:, None] + n * sg * d + Y * (u + (H(t) - u) * v)[:, None], k, 4, STEIN, aussen=n * sg, uv=lambda t, v, P: np.c_[t * L / 1.8, P[:, 1] / 1.8], tonf=lambda t, v, P: (.86 - .32 * np.exp(-np.clip(P[:, 1], 0, 9) * 3.5))[:, None] * np.array([1., 1.01, .93]))
+    s.gitter(lambda t, v: a + q * (t * L)[:, None] + n * ((v * 2 - 1) * d)[:, None] + Y * H(t)[:, None], k, 1, STEIN, aussen=Y, ton=(.8, .82, .72))
+    for t in (0, 1): p = a + (b - a) * t; s.feld([p - n * d + Y * u, p + n * d + Y * u, p + n * d + Y * H(t), p - n * d + Y * H(t)], STEIN, .6, aussen=q * (t * 2 - 1), ton=(.8, .8, .74))
+    x = .15
+    while x < L - .1: w = s.r.uniform(.14, .26); s.stein(a + q * min(L - w, x + w * .8) + Y * (H(min(1, (x + w) / L)) + .04) + n * s.r.uniform(-.06, .06), (w, s.r.uniform(.08, .15), d * s.r.uniform(.75, 1.05)), None, math.atan2(q[2], q[0]) + s.r.uniform(-.2, .2), .25); x += w * 2.1
+def _truemmer(s, r, n, y=.05):
+    for _ in range(n): w = s.r.uniform(0, 6.3); d = r * math.sqrt(s.r.random()); g = s.r.uniform(.12, .30); s.stein((math.cos(w) * d, y + g * .2, math.sin(w) * d), (g, g * .65, g * .8), wack=.3)
+KOHLE = (.34, .31, .30)
+def _verbrannt(s, r, n):
+    for _ in range(n): w = s.r.uniform(0, 6.3); d = r * s.r.uniform(.1, .85); l = s.r.uniform(1.0, 2.4); q = s.r.uniform(0, 6.3); h = s.r.choice((.05, .1, .7, 1.4)); a = v3(math.cos(w) * d, .08, math.sin(w) * d); s.balken(a, a + v3(math.cos(q) * l, h, math.sin(q) * l), .17, .15, ton=s.zufall(.2) * KOHLE)
+@ding
+def destruct_stone_3x3(s): b = 4.4; _bruchwand(s, (-b, -b), (b, -b), Z, (1.9, 2.5, 1.4, .8, 1.2)); _bruchwand(s, (-b, -b), (-b, b), X, (1.9, 1.3, .7, .5)); _bruchwand(s, (b, -b), (b, b), X, (1.2, .9, .3, .6)); _bruchwand(s, (-b, b), (-.9, b), Z, (.5, .9, .4)); _bruchwand(s, (1.0, b), (b, b), Z, (.35, .6)); _truemmer(s, 3.4, 26); _verbrannt(s, 3.2, 7)
+@ding
+def destruct_stone_4x4(s): b = 6.0; _bruchwand(s, (-b, -b), (b, -b), Z, (2.6, 3.0, 1.6, 1.0, 1.9, 1.4)); _bruchwand(s, (-b, -b), (-b, b), X, (2.6, 1.9, .9, .6, .9)); _bruchwand(s, (b, -b), (b, b), X, (1.4, 1.7, .5, .3)); _bruchwand(s, (-b, b), (-1.1, b), Z, (.9, 1.5, .6)); _bruchwand(s, (1.2, b), (b, b), Z, (.5, .8, .3)); _bruchwand(s, (-b, .4), (-1.4, .4), Z, (1.1, .7, .3)); _truemmer(s, 4.8, 36); _verbrannt(s, 4.5, 10)
+def _geruest(s, b, h):
+    for x in (-1, 0, 1):
+        for z in (-1, 1): g = h * s.r.uniform(.45, 1.0); s.balken((x * b, -1.2, z * b), (x * b + s.r.uniform(-.2, .2), g, z * b + s.r.uniform(-.2, .2)), .22, .22, Z, ton=s.zufall(.2) * KOHLE)
+    s.balken((-b, h * .82, -b), (.2, h * .70, -b), .18, .18, ton=np.array(KOHLE) * 1.1); s.balken((-b, .3, -b), (-b, .35, b), .2, .2, ton=np.array(KOHLE)); s.balken((-b, h * .8, -b), (.6, .1, .8), .18, .16, ton=np.array(KOHLE) * .9)
+    for i in range(9): x = -b + .2 + i * .24; g = s.r.uniform(.5, 1.9); s.quader((x, g / 2 - .1, -b), Y, X, (g / 2 + .1, .10, .02), BRETT, s.zufall(.2) * KOHLE, .006, .01)
+def _dachrest(s, m, l, t, ton=(.42, .38, .32)):
+    m = np.asarray(m, float); s.gitter(lambda u, v: m + v3(0, 0, 0) + np.stack([(u - .5) * l, 1.25 * np.sin(v * 1.5) * (1 - .3 * np.sin(u * 7)) + .06 * np.sin(u * 19), (v - .5) * t], -1), 8, 5, REET, aussen=(0, 1, -.4), ton=ton); T = s.T[0][-1]; s.T[0].append([T[0] - v3(0, .12, 0), -T[1], T[2], T[3][:, ::-1], T[4] * .5, T[5], T[6]])
+@ding
+def destruct_wood_3x3(s): _geruest(s, 3.4, 3.1); _dachrest(s, (.7, .05, .6), 3.8, 3.0); _verbrannt(s, 3.6, 12); _truemmer(s, 3.4, 14)
+@ding
+def destruct_celt_pieces(s): _geruest(s, 4.4, 3.8); _bruchwand(s, (-4.6, 3.0), (-1.4, 4.6), einheit((-.4, 0, .9)), (.9, .7, .4)); _bruchwand(s, (4.6, -1.0), (4.4, 3.2), X, (1.2, .8, .4)); _dachrest(s, (1.0, .05, 1.0), 4.8, 3.8); _verbrannt(s, 4.6, 14); _truemmer(s, 4.6, 24)
+ORTE = 'gravestone destruct_stone_3x3 destruct_stone_4x4 destruct_wood_3x3 destruct_celt_pieces'.split()
 if __name__ == '__main__':
     o = sys.argv[1]; import zlib
-    for n in sys.argv[2:] or D: s = Ding(zlib.crc32(n.encode()) % 9999, (1, .97, .92), (.90, .88, .84), (1, 1, 1), (1, .98, .94)); D[n](s); print(n, sum(len(t[3]) for t in s.T[0])); s.fertig(o, n, 48, 1.4); p = f'{o}/{n}.gltf'; g = json.load(open(p)); g['asset']['extras'] = dict(stand=zlib.crc32(open(f'{o}/{n}.bin', 'rb').read())); json.dump(g, open(p, 'w'))   # sonst merkt Godot nicht, dass sich nur die .bin geändert hat
+    for n in sys.argv[2:] or D: s = Ding(zlib.crc32(n.encode()) % 9999, (1, .97, .92), (.90, .88, .84), (1, 1, 1), (1, .98, .94)); D[n](s); print(n, sum(len(t[3]) for t in s.T[0])); o_ = o.replace('/dinge', '/orte') if n in ORTE else o; s.fertig(o_, n, 48, 1.4); p = f'{o_}/{n}.gltf'; g = json.load(open(p)); g['asset']['extras'] = dict(stand=zlib.crc32(open(f'{o_}/{n}.bin', 'rb').read())); json.dump(g, open(p, 'w'))   # sonst merkt Godot nicht, dass sich nur die .bin geändert hat
