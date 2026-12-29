@@ -111,7 +111,7 @@ func _bau() -> void:
 	for q in pfad + seite:
 		var k: Array = kasten[q]; raeume.append(k); var m := welt(k[0] + k[2] * 0.5 - 0.5, k[1] + k[3] * 0.5 - 0.5)
 		for s in [[0, 0], [1, 1]]: fackeln.append(Vector3((k[0] + (0.12 if s[0] == 0 else k[2] - 0.12)) * C, Y + 2.3, (k[1] + (0.12 if s[1] == 0 else k[3] - 0.12)) * C))
-		for i in 3: var w: Mesh = h.u.modell("dinge/" + th.deko[r.randi() % th.deko.size()]); var mi := MeshInstance3D.new(); mi.mesh = w; mi.rotation.y = r.randf() * TAU; mi.position = Vector3((k[0] + (0.35 if r.randf() < 0.5 else k[2] - 0.35)) * C, Y, (k[1] + 0.6 + r.randf() * (k[3] - 1.2)) * C); add_child(mi)
+		for i in 3: var dn: String = th.deko[r.randi() % th.deko.size()]; var w: Mesh = h.u.modell("dinge/" + dn); var mi := MeshInstance3D.new(); mi.mesh = w; _merk(mi, dn); mi.rotation.y = r.randf() * TAU; mi.position = Vector3((k[0] + (0.35 if r.randf() < 0.5 else k[2] - 0.35)) * C, Y, (k[1] + 0.6 + r.randf() * (k[3] - 1.2)) * C); add_child(mi)
 		if q == pfad[6]:
 			if not schon:
 				boss_da = h.setze(th.boss, m, true); _mische(boss_da)
@@ -142,7 +142,7 @@ func _raumarten(pfad: Array, seite: Array, r: RandomNumberGenerator) -> Dictiona
 	else: o[frei[-1]] = "schatz"
 	return o
 func _stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); mi.mesh = h.u.modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; add_child(mi); return mi
+	var mi := MeshInstance3D.new(); mi.mesh = h.u.modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; add_child(mi); _merk(mi, n); return mi
 func _saeule(p: Vector3, rad: float) -> void:
 	var q := Vector2i(int(floor(p.x / C)), int(floor(p.z / C)))
 	if not saeulen.has(q): saeulen[q] = []
@@ -217,6 +217,18 @@ func _netz() -> void:
 	for q in [[g, th.boden], [w, th.wand]]:
 		q[0].index(); q[0].generate_normals(); q[0].generate_tangents(); var m := MeshInstance3D.new(); m.mesh = q[0].commit(); var mt := _mat(q[1]); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; add_child(m)
 
+# Zerbrechlicher Zierrat: Knochen, Fässer, Vasen
+func schlag_an(q: Vector3, r: float, n: float, _viele := false, vom_held := true) -> bool:
+	var traf := false
+	for c in get_children():
+		if not c.has_meta("bruch") or c.is_queued_for_deletion(): continue
+		var a: Array = Zerstoer.KLEIN[c.get_meta("bruch")]; var g: Vector3 = c.mesh.get_aabb().size * c.scale.x; if Vector2(c.global_position.x - q.x, c.global_position.z - q.z).length() > r + minf(1.2, maxf(g.x, g.z) * 0.4): continue
+		traf = true; var w: float = float(c.get_meta("wund", 0.0)) + n; c.set_meta("wund", w); h.zerst._klang(a[0], c.global_position, 0.7); h.fx("splitter" if a[0] == "holz" else "staub", c.global_position + Vector3(0, 0.5, 0)); if w < float(a[1]): continue
+		h.zerst.zerfall("dinge/" + c.get_meta("bruch"), c.global_transform, q, a[0], 2.4); if vom_held: h.zerst._beute(String(a[3]) if a[3] != "grab" else "", c.global_position)
+		for l in saeulen.values(): for s in l.duplicate(): if Vector2(s[0] - c.position.x, s[1] - c.position.z).length() < 0.3: l.erase(s)
+		c.queue_free()
+	return traf
+func _merk(m: MeshInstance3D, n: String) -> void: if Zerstoer.KLEIN.has(n.get_file()): m.set_meta("bruch", n.get_file())
 func hieb(p: Vector3) -> void:
 	if riss.x < 0: return
 	for q in get_meta("rissw"):

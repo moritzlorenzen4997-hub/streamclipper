@@ -2,12 +2,15 @@ class_name Zerstoer extends Node3D
 # Zerstörbare Welt: Kisten, Zäune und Möbel zerschlagen, Bäume fällen, Häuser sprengen.
 # Jedes Modell zerfällt in Stücke seines eigenen Netzes; die Stücke fallen als Jolt-Körper.
 #           Stoff, Schläge, zerbricht auch durch Anrempeln (Rolle), Beute, Wert für den Besitzer
-const KLEIN := {"barrel_a": ["holz", 2, false, "fass", 6], "barrel_a_empty_01": ["holz", 2, true, "", 4], "crate_a": ["holz", 2, true, "kiste", 6], "box": ["holz", 1, true, "kiste", 6], "basket_celt_a": ["stroh", 1, true, "korb", 3], "vase": ["ton", 1, true, "vase", 5], "amphorae": ["ton", 1, true, "vase", 8],
+const KLEIN := {"well_1_a": ["stein", 9, false, "", 20], "well_1_b": ["stein", 9, false, "", 20], "campfire": ["holz", 2, false, "holz", 0], "standing_stones": ["stein", 12, false, "", 0], "megalith_a": ["stein", 14, false, "", 0], "megalith_b1": ["stein", 14, false, "", 0],"barrel_a": ["holz", 2, false, "fass", 6], "barrel_a_empty_01": ["holz", 2, true, "", 4], "crate_a": ["holz", 2, true, "kiste", 6], "box": ["holz", 1, true, "kiste", 6], "basket_celt_a": ["stroh", 1, true, "korb", 3], "vase": ["ton", 1, true, "vase", 5], "amphorae": ["ton", 1, true, "vase", 8],
 	"bench_1": ["holz", 2, false, "holz", 6], "table1_short": ["holz", 3, false, "holz", 8], "table1_long": ["holz", 3, false, "holz", 10], "table_square": ["holz", 2, false, "holz", 8], "handcart_1": ["holz", 3, false, "holz", 15], "handcart_1_broken": ["holz", 2, false, "holz", 0], "wagon_two_wheel_empty": ["holz", 4, false, "holz", 25], "wagon_four_wheel_empty": ["holz", 5, false, "holz", 30], "hay_cart": ["holz", 4, false, "holz", 25],
 	"hay_small": ["stroh", 1, false, "", 2], "hay_large": ["stroh", 3, false, "", 5], "produce_bin_a": ["holz", 2, false, "korb", 6], "produce_bins": ["holz", 3, false, "korb", 10], "waterbin_a": ["holz", 2, false, "", 6], "woodcord": ["holz", 2, false, "holz2", 6], "wood_pile": ["holz", 2, false, "holz2", 6], "wood_sm_pile_a": ["holz", 2, false, "holz", 4], "plank_pile_big_01": ["holz", 3, false, "holz2", 8], "sword_rack": ["holz", 2, false, "eisen", 20], "wheel_laying": ["holz", 2, false, "holz", 4],
 	"palisade_rocks_short": ["holz", 4, false, "holz", 8], "palisade_rocks_long": ["holz", 5, false, "holz2", 10], "palisade_tall_spikes": ["holz", 4, false, "holz", 8], "palisade_small_spikes": ["holz", 3, false, "holz", 5], "food_sack": ["sack", 2, false, "korb", 5], "sack_1": ["sack", 2, false, "korb", 5], "snowman": ["stroh", 1, true, "schnee", 0], "skeleton": ["knochen", 1, true, "", 0], "skeleton_propped": ["knochen", 1, true, "", 0], "shipwreck_hull": ["holz", 6, false, "holz2", 0],
-	"fence_stone_long": ["stein", 5, false, "", 8], "fence_stone_short": ["stein", 4, false, "", 6], "fence_stone_stub": ["stein", 3, false, "", 4], "fence_rock_long": ["stein", 5, false, "", 8], "stone_pile": ["stein", 4, false, "eisen", 0], "column_doric": ["stein", 7, false, "", 0], "column_doric_fallen": ["stein", 5, false, "", 0], "column_doric_fallen_b": ["stein", 5, false, "", 0], "gravestone": ["stein", 4, false, "grab", 10], "statue_aphrodite_small": ["stein", 5, false, "", 40], "statue_aphrodite_huge": ["stein", 9, false, "", 120], "statues_roman": ["stein", 7, false, "", 80]}
-const HAUS := ["haus_", "taverne", "langhaus", "schmiede", "stall", "tent_", "lager", "holzturm", "werkstatt", "gehege", "markt", "hof"]
+	"fence_stone_long": ["stein", 5, false, "", 8], "fence_stone_short": ["stein", 4, false, "", 6], "fence_stone_stub": ["stein", 3, false, "", 4], "fence_rock_long": ["stein", 5, false, "", 8], "stone_pile": ["stein", 4, false, "eisen", 0], "column_doric": ["stein", 7, false, "", 0], "column_doric_fallen": ["stein", 5, false, "", 0], "column_doric_fallen_b": ["stein", 5, false, "", 0], "gravestone": ["stein", 4, false, "grab", 10], "statue_aphrodite_small": ["stein", 5, false, "", 40], "statue_aphrodite_huge": ["stein", 9, false, "", 120], "statues_roman": ["stein", 7, false, "", 80],
+	"statues_ptol": ["stein", 7, false, "", 80], "ptol_statues_dog_base": ["stein", 5, false, "", 30], "obelisk": ["stein", 8, false, "", 60], "obelisk_b": ["stein", 7, false, "", 40], "block_granite": ["stein", 6, false, "", 0], "dead_bull_head": ["knochen", 1, true, "", 0], "celt_sword_heap_01": ["holz", 2, false, "eisen", 0], "unyoked_chariot_celt": ["holz", 4, false, "holz2", 25],
+	"zeug_shovel": ["holz", 1, false, "holz", 3], "zeug_pick": ["holz", 1, false, "eisen", 3], "zeug_axe": ["holz", 1, false, "eisen", 3], "storehouse_tools_heap": ["holz", 2, false, "eisen", 6], "palisade_rocks_gate": ["holz", 6, false, "holz2", 15], "shipwreck_sail_boat": ["holz", 6, false, "holz2", 0], "shipwreck_ram_bow": ["holz", 6, false, "holz2", 0]}
+const HAUS := ["mauer", "burg", "tempel", "mausoleum", "boot", "halle", "kaserne", "turm", "haus_", "taverne", "langhaus", "schmiede", "stall", "tent_", "lager", "holzturm", "werkstatt", "gehege", "markt", "hof"]
+const HAUSSTUFE := 12                       # ab dieser Stufe bringt der Held Häuser zum Einsturz; beschädigen kann er sie immer
 const NACH := {"o": 3, "h": 6, "b": 7}     # nach so vielen Tagen steht es wieder
 const PLATZ := 56                           # höchstens so viele fallende Stücke
 var h
@@ -155,8 +158,41 @@ func _knoten(t: Dictionary, wo: Transform3D, s: float) -> MeshInstance3D:
 func _los(e: Dictionary) -> void:
 	if e.k: e.k.frei(); e.k = null
 	e.n.queue_free()
+# Großes Stück in höchstens acht kleinere zerlegen, nach Lage der Dreiecke; Farben und Material bleiben
+func _splitter(t: Dictionary, s: float) -> Array:
+	if t.has("klein"): return t.klein
+	var m: Mesh = t.mesh; var bau_ := {}; var hb: Vector3 = t.hb; var mitte := m.get_aabb().get_center()
+	for f in m.get_surface_count():
+		var a := m.surface_get_arrays(f); var ix = a[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var je := {}; var nz: int = ix.size() if ix != null and ix.size() else v.size()
+		for i in range(0, nz - 2, 3):
+			var d := [ix[i], ix[i + 1], ix[i + 2]] if ix != null and ix.size() else [i, i + 1, i + 2]; var c: Vector3 = (v[d[0]] + v[d[1]] + v[d[2]]) / 3.0 - mitte; var k := int(c.x > 0) + 2 * int(c.y > 0) + 4 * int(c.z > 0); (je.get_or_add(k, []) as Array).append_array(d)
+		for k in je: (bau_.get_or_add(k, []) as Array).append([a, je[k], m.surface_get_material(f)])
+	var l := []
+	for k in bau_:
+		var box := AABB(); var erst := true
+		for x in bau_[k]:
+			for i in x[1]:
+				var q: Vector3 = x[0][Mesh.ARRAY_VERTEX][i]
+				if erst: box = AABB(q, Vector3.ZERO); erst = false
+				else: box = box.expand(q)
+		var c := box.get_center(); var am := ArrayMesh.new()
+		for x in bau_[k]:
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a: Array = x[0]
+			for i in x[1]:
+				if a[Mesh.ARRAY_COLOR] != null: st.set_color(a[Mesh.ARRAY_COLOR][i])
+				if a[Mesh.ARRAY_TEX_UV] != null: st.set_uv(a[Mesh.ARRAY_TEX_UV][i])
+				if a[Mesh.ARRAY_NORMAL] != null: st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+				if a[Mesh.ARRAY_TANGENT] != null: st.set_tangent(Plane(a[Mesh.ARRAY_TANGENT][i * 4], a[Mesh.ARRAY_TANGENT][i * 4 + 1], a[Mesh.ARRAY_TANGENT][i * 4 + 2], a[Mesh.ARRAY_TANGENT][i * 4 + 3]))
+				st.add_vertex(a[Mesh.ARRAY_VERTEX][i] - c)
+			st.commit(am); am.surface_set_material(am.get_surface_count() - 1, x[2])
+		l.append({"mesh": am, "b": t.b, "m": t.m + t.b * c, "hb": (box.size * 0.5).max(Vector3.ONE * 0.04 / s), "teil": true})
+	t["klein"] = l; return l
 # Stück fliegen lassen
 func _flieg(t: Dictionary, wo: Transform3D, s: float, stoff: String, v: Vector3, bleibt: float) -> void:
+	# sperrige Stücke zerspringen: ein großer Quader um ein hohles Dachstück bliebe sonst in der Luft stehen
+	var g: Vector3 = t.hb * s; if minf(g.x, minf(g.y, g.z)) > 0.42 and not t.has("teil"):
+		for x in _splitter(t, s): _flieg(x, wo, s, stoff, v * randf_range(0.8, 1.15) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), bleibt)
+		return
 	if stuecke.size() >= PLATZ: _los(stuecke.pop_front())
 	var n := _knoten(t, wo, s); add_child(n); var hb: Vector3 = t.hb * s; var k := Koerper.new(hb * 0.86, stoff, Transform3D(n.basis.orthonormalized(), n.position), v, Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * minf(5.0, 1.6 / maxf(0.15, hb.length())), Vector3.ZERO, 60.0 if hb.length() > 0.9 else 0.0)
 	if hb.length() > 0.9: PhysicsServer3D.body_set_collision_mask(k.id, 1)
@@ -164,29 +200,60 @@ func _flieg(t: Dictionary, wo: Transform3D, s: float, stoff: String, v: Vector3,
 
 # ── Schläge und Explosionen ──
 # Klingenhieb: q Mitte, r Reichweite. Gibt true zurück, wenn etwas getroffen wurde
-func hieb(q: Vector3, r: float, waffe: String) -> bool:
-	var traf := false; var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var bw = -1; var bd := 1e9; var hammer: bool = waffe in ["hammer", "zweihammer"]; var axt: bool = waffe in ["axt", "grossaxt"]
+func hieb(q: Vector3, r: float, waffe: String, v := Vector3.ZERO, rund := false, auch_grosses := true) -> bool:
+	var traf := false; var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var l := []; var hammer: bool = waffe in ["hammer", "zweihammer"]; var axt: bool = waffe in ["axt", "grossaxt"]
 	for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []):
 		if h.u.weg.has(nr) or art(nr) != "o": continue
-		var d := _abstand(nr, q); if d < r and d < bd: bd = d; bw = nr
-	if bw >= 0:
+		var d := _abstand(nr, q); if d < r: l.append([d, nr])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	for e in l.slice(0, 6 if rund else 2):
+		var bw: int = e[1]
 		var a: Array = KLEIN[String(W.info.obj[bw][0]).get_file()]; traf = true
-		schlage(bw, (2.0 if hammer else 0.5) if a[0] == "stein" else 2.0 if axt and a[0] == "holz" else 1.0, q, 2.2, true)
-	if not traf:
-		var b := _baum_bei(q, r * 0.9); if b >= 0: traf = true; _hacke(b, 2.0 if axt else 0.6 if hammer or waffe in ["speer", "stab", "bogen"] else 1.0)
+		schlage(bw, (2.0 if hammer else 1.0) if a[0] == "stein" else 2.0 if axt and a[0] == "holz" else 1.0, q, 2.2, true)
+	if not traf and auch_grosses:
+		var b := _baum_bei(q, minf(1.0, r * 0.9)); if b >= 0: traf = true; _hacke(b, 2.0 if axt else 0.6 if hammer or waffe in ["speer", "stab", "bogen"] else 1.0)
+	if not traf and auch_grosses and v != Vector3.ZERO: traf = _wand(q, v, 2.0 if hammer or rund else 1.4 if axt else 1.0)
 	return traf
+# Klinge gegen etwas Festes: Häuser werden beschädigt, Fels und Burgmauern geben nur Splitter her
+func _wand(q: Vector3, v: Vector3, n: float) -> bool:
+	var p: Vector3 = h.held.position + Vector3(0, 1.15, 0); var x = null
+	for i in range(1, 9): if W.fest(p + v * i * 0.25): x = p + v * i * 0.25; break
+	if x == null: x = _stueck_bei(p + v * 1.3)
+	if x == null: return false
+	h.fx("splitter", x - v * 0.15); h.fx("staub", x - v * 0.15); h.held.wackel = maxf(h.held.wackel, 0.2); var nr := _haus_bei(x)
+	if nr < 0: Ton.bei("steinschlag", x, 0.6); h.fx("funken", x - v * 0.15); return true
+	Ton.bei("holzstoss", x, 0.9); _haus_treffer(nr, x, 0.1 * n, true); return true
+# Angeschlagene Häuser: auch Bretter, Dachkanten und Vorbauten ohne eigenes Hindernis lassen sich treffen
+func _stueck_bei(x: Vector3):
+	var nr := _haus_bei(x); if nr < 0 or not bau.has(nr): return null
+	var w: Dictionary = bau[nr]; var best = null; var bd := 1.2
+	for i in w.st: var t: Dictionary = w.ts[i]; var g: Transform3D = w.wo * Transform3D(t.b, t.m); var l: Vector3 = g.affine_inverse() * x; var z: Vector3 = g * l.clamp(-t.hb, t.hb); var d := z.distance_to(x); if d < bd: bd = d; best = z
+	return best
+func _haus_bei(x: Vector3) -> int:
+	var f := Vector2i(floori(x.x / 8.0), floori(x.z / 8.0)); var bw := -1; var bd := 2.2
+	for j in range(-3, 4): for i in range(-3, 4): for nr in raster.get(f + Vector2i(i, j), []):
+		if art(nr) != "h" or h.u.weg.has(nr) and (not bau.has(nr) or bau[nr].aus): continue
+		var d := _abstand(nr, x); if d < bd: bd = d; bw = nr
+	return bw
+# Ist das Haus noch heil genug, um hineinzugehen?
+func bewohnbar(nr: int) -> bool:
+	if bau.has(nr): return not bau[nr].aus and bau[nr].st.size() > bau[nr].max * 0.7
+	return stand().get_or_add("t", {}).has(str(nr))
+func zerfall(name: String, wo: Transform3D, q: Vector3, stoff: String, wucht: float) -> void:
+	zerlege(name, false, func(ts):
+		for t in ts.slice(0, 9): var d: Vector3 = wo * t.m - q; d.y = maxf(0.1, d.y); _flieg(t, wo, wo.basis.get_scale().x, stoff, d.normalized() * wucht * randf_range(0.7, 1.3) + Vector3(0, wucht * 0.45, 0), 14.0))
 func _abstand(nr: int, q: Vector3) -> float:
 	var le = h.lose.ort(nr); if le != null: return maxf(0.0, Vector2(le.x - q.x, le.z - q.z).length() - 0.45)
 	var o: Array = W.info.obj[nr]; if absf(float(o[2]) - q.y) > 4.0: return 1e9
 	var a: AABB = h.u.modell(o[0]).get_aabb(); var l := (Vector3(q.x - o[1], 0, q.z - o[3])).rotated(Vector3.UP, -o[4]) / float(o[5]); return Vector2(l.x - clampf(l.x, a.position.x, a.end.x), l.z - clampf(l.z, a.position.z, a.end.z)).length() * float(o[5])
 func schlage(nr: int, n: float, q: Vector3, wucht: float, vom_held: bool) -> void:
-	var name := String(W.info.obj[nr][0]); var hs := art(nr) == "h"; var a: Array = KLEIN.get(name.get_file(), ["holz", 4, false, "", 0]); var e: Array = staerke.get(nr, [0.0, _t]); if _t - e[1] > 40.0: e[0] = 0.0
+	var name := String(W.info.obj[nr][0]); var hs := art(nr) == "h"; var a: Array = KLEIN.get(name.get_file(), ["holz", 4, false, "", 0]); var e: Array = staerke.get(nr, [0.0, _t]); if _t - e[1] > 300.0: e[0] = 0.0
 	e[0] += n; e[1] = _t; staerke[nr] = e; var o: Array = W.info.obj[nr]; var fest: float = clampf(maass(nr).length() * 0.28, 2.0, 5.0) if hs else float(a[1])
 	if not hs: _klang(a[0], q, 0.7); h.fx("staub" if a[0] != "holz" else "splitter", q)
 	if vom_held and not hs and int(a[4]) > 0 and e[0] == n: _zeuge(o, 0, int(a[4]))
 	if hs and vom_held and e[0] == n: _zeuge(o, 1, 40)
 	if e[0] >= fest: _brich(nr, q, wucht, vom_held)
-func _klang(stoff: String, q: Vector3, l: float) -> void: Ton.bei({"holz": "holzstoss", "stein": "steinschlag", "ton": "klirr", "knochen": "knochen", "stroh": "holzstoss", "sack": "holzstoss"}[stoff], q, l)
+func _klang(stoff: String, q: Vector3, l: float) -> void: Ton.bei({"holz": "holzstoss", "stein": "steinschlag", "ton": "klirr", "knochen": "knochen", "stroh": "holzstoss", "sack": "holzstoss", "metall": "klirr"}[stoff], q, l)
 func _brich(nr: int, q: Vector3, wucht: float, vom_held: bool) -> void:
 	if h.u.weg.has(nr): return
 	var o: Array = W.info.obj[nr]; var hs := art(nr) == "h"; var a: Array = KLEIN.get(String(o[0]).get_file(), ["holz", 4, false, "", 0]); var wo := Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3])); var la = h.lose.lage(nr); if la != null: wo = la
@@ -252,24 +319,54 @@ func _last(w: Dictionary) -> Array:
 # Ein Treffer reißt heraus, was im Umkreis liegt; danach gibt nach, was keine Stütze mehr hat
 func _haus_treffer(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
 	var o: Array = W.info.obj[nr]; if bau.has(nr) and bau[nr].aus: return
-	if vom_held: _zeuge(o, 1, 40 if not bau.has(nr) else 15)
+	if vom_held and _t > _anz: _anz = _t + 2.5; _zeuge(o, 1 if kraft >= 0.3 else 0, (40 if not bau.has(nr) else 15) if kraft >= 0.3 else 10)
 	if bau.has(nr): _reiss(nr, q, kraft, vom_held); return
 	var da: bool = _bruch.has(o[0]); staerke[nr] = (staerke.get(nr, []) if staerke.get(nr) is Array else []) + [[q, kraft, vom_held]]; if staerke[nr].size() > 1 and not da: return
 	zerlege(o[0], true, func(ts):
 		if h.u.weg.has(nr): return
 		var l := []; for i in ts.size(): l.append(i)
-		_nimm(nr); _aufbau(nr, ts, l); stand().o[str(nr)] = int(S.d.tag); if h.has_method("haus_zerstoert"): h.haus_zerstoert(nr)
+		_nimm(nr); _aufbau(nr, ts, l); stand().o[str(nr)] = int(S.d.tag); stand().get_or_add("t", {})[str(nr)] = l
 		var tr: Array = staerke.get(nr, []); staerke.erase(nr); for x in tr: _reiss(nr, x[0], x[1], x[2]))
 func _reiss(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
 	var w: Dictionary = bau[nr]; if w.aus: return
+	if kraft < 0.3 or vom_held and int(S.d.stufe) < HAUSSTUFE: _lockern(nr, w, q, kraft, vom_held); return
 	var rb := 1.1 + 2.1 * kraft; var z := 0; var m: Mesh = h.u.modell(W.info.obj[nr][0]); q.y = maxf(q.y, w.wo.origin.y + 0.8)
 	for i in w.st.keys():
 		var t: Dictionary = w.ts[i]; var x: Vector3 = (w.wo * Transform3D(t.b, t.m)).affine_inverse() * q; var u: Vector3 = (x - x.clamp(-t.hb, t.hb)) * float(w.s); var d := u.length(); if d > rb * 1.8: continue
 		if d > rb: _hell(w.st[i], m, false); continue
 		var c: Vector3 = w.wo * t.m; var v := c - q; v.y = maxf(0.0, v.y) + 0.5; z += 1; plan.append([nr, i, _t + d * 0.02, v.normalized() * (2.0 + 6.5 * kraft * (1.0 - d / rb))])
 	var mi := q; Ton.bei("stein_zerfall", mi, 0.8); h.wetter._an(h.wetter._naechst("s", h.wetter.staub), mi); w["held"] = vom_held; w["mitte"] = q; w["pruef"] = _t + 0.12
+# Leichter Schaden: das getroffene Stück sitzt schief in der Wand, bekommt Ruß ab und fällt nach mehreren Treffern heraus.
+# Unter der nötigen Stufe bleiben alle tragenden Teile an ihrem Platz, das Haus stürzt also nie ein.
+var _anz := 0.0
+var _hinw := -99.0
+func _lockern(nr: int, w: Dictionary, q: Vector3, kraft: float, vom_held: bool) -> void:
+	var m: Mesh = h.u.modell(W.info.obj[nr][0]); var frei: bool = not vom_held or int(S.d.stufe) >= HAUSSTUFE; var l := []; var we: Dictionary = w.get_or_add("weh", {})
+	for i in w.st.keys():
+		var t: Dictionary = w.ts[i]; var x: Vector3 = (w.wo * Transform3D(t.b, t.m)).affine_inverse() * q; l.append([((x - x.clamp(-t.hb, t.hb)) * float(w.s)).length(), i])
+	l.sort_custom(func(a, b): return a[0] < b[0]); var viele := 1 if kraft < 0.3 else 3 if kraft < 0.5 else 5; var raus := 0
+	# was schon lose ist und tragen muss, bleibt: der nächste Hieb trifft daneben
+	var wo_ := l.filter(func(e): return float(we.get(e[1], 0.0)) < 4.0); if wo_.is_empty(): wo_ = l
+	for e in wo_.slice(0, viele):
+		if e[0] > (2.4 if kraft < 0.3 else 3.2): break
+		var i: int = e[1]; var t: Dictionary = w.ts[i]; var k: MeshInstance3D = w.st[i]; if k == null: continue
+		we[i] = float(we.get(i, 0.0)) + kraft * 10.0; var c: Vector3 = w.wo * t.m; var a := c - (w.wo.origin as Vector3); a.y = 0; a = a.normalized() if a.length() > 0.1 else Vector3.FORWARD
+		if kraft >= 0.28: _hell(k, m, false)
+		var g := minf(1.0, we[i] / 4.0); k.transform = Transform3D(Basis(Vector3(sin(i * 7.0), 0.4, cos(i * 5.0)).normalized(), 0.055 * g) * (w.wo * Transform3D(t.b, t.m)).basis, c - a * 0.09 * g - Vector3(0, 0.03 * g, 0)); h.fx("staub", q)
+		if we[i] >= 4.0 and raus < 2 and (frei or _entbehrlich(w, i)): raus += 1; plan.append([nr, i, _t + 0.03, a * (1.2 + 3.0 * kraft) + Vector3(0, 0.6, 0)])
+	Ton.bei("holzstoss" if kraft < 0.3 else "stein_zerfall", q, 0.8); if kraft >= 0.3: h.wetter._an(h.wetter._naechst("s", h.wetter.staub), q)
+	if raus > 0: w["held"] = vom_held; w["mitte"] = q; w["sanft"] = not frei; w["pruef"] = _t + 0.15
+	if not frei and raus == 0 and w.st.size() < w.max and _t > _hinw: _hinw = _t + 45.0; S.sag("Das Haus hält noch stand. Zum Einsturz bringst du es ab Stufe %d." % HAUSSTUFE)
+# Darf dieses Stück heraus, ohne dass etwas anderes nachgibt?
+func _entbehrlich(w: Dictionary, i: int) -> bool:
+	if w.st.size() - 1 < w.max * 0.72: return false
+	for x in plan: if bau.get(x[0]) == w: return false
+	var k = w.st[i]; w.st.erase(i); var c := _last(w); var gut := true
+	for j in w.st: if c[j] > w.c0[j] * 1.45 + 1.3 and not (w.c0[j] >= 1e6): gut = false; break
+	w.st[i] = k; return gut
 # Statik: wer keine oder eine viel zu lange Stütze hat, fällt, von unten nach oben und mit kleiner Verzögerung
 func _statik(nr: int, w: Dictionary) -> void:
+	if w.get("sanft", false): w.sanft = false; stand().get_or_add("t", {})[str(nr)] = w.st.keys(); return
 	var c := _last(w); var raus := 0; var fuss := 0; var los := {}; for x in plan: if x[0] == nr: los[x[1]] = true
 	for i in w.st.keys():
 		if w.ts[i].y * w.s < 0.7: fuss += 1
@@ -326,12 +423,12 @@ func _ruine(nr: int) -> void:
 
 # Explosion: zerbricht Kleines, fällt Bäume und beschädigt Häuser. kraft 1 = ein Meteor
 func knall(q: Vector3, r: float, kraft: float, vom_held: bool, haeuser := true) -> void:
-	if W.kerker: return
+	if W.kerker: W.kerker.schlag_an(q, r, kraft * 6.0, r > 1.5, vom_held); return
 	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var n := ceili(r / 8.0) + 1; var klein := 0
 	for j in range(-n, n + 1): for i in range(-n, n + 1): for nr in raster.get(f + Vector2i(i, j), []):
 		var hs := art(nr) == "h"; if h.u.weg.has(nr) and not (hs and bau.has(nr)): continue
 		if (hs and not haeuser) or (not hs and klein > 5) or _abstand(nr, q) > r: continue
-		if hs: if kraft >= 0.3: _haus_treffer(nr, q, kraft, vom_held)
+		if hs: _haus_treffer(nr, q, kraft, vom_held)
 		if not hs: klein += 1; schlage(nr, kraft * 6.0, q, 5.0, vom_held)
 	for i in 3:
 		var b := _baum_bei(q, r); if b < 0: break
@@ -342,7 +439,8 @@ var _ruf := 0.0
 func _zeuge(o: Array, stufe: int, wert: int) -> void:
 	# nur wer gesehen wird, bekommt Ärger; ein gesprengtes Haus hört jeder
 	var p := Vector3(o[1], o[2], o[3]); var weit: float = [16.0, 45.0, 90.0][stufe]; var b = null; var bd := weit
-	for x in h.leute.values(): if x.lebt() and not x.geist: var d: float = x.position.distance_to(p); if d < bd: bd = d; b = x
+	if stufe == 0: b = h.zeuge(p)
+	else: for x in h.leute.values(): if x.lebt() and not x.geist: var d: float = x.position.distance_to(p); if d < bd: bd = d; b = x
 	if b == null: return
 	S.verbrechen(b.b.z, wert, ["Sachbeschädigung", "Angriff auf das Dorf", "Haus zerstört"][stufe])
 	if stufe > 0:
@@ -389,7 +487,7 @@ func _lage(t, i: int) -> Transform3D:
 	var o: int = t.off + i * 48; var f := []; for q in 12: f.append(h.u.bew.decode_float(o + q * 4))
 	return Transform3D(Basis(Vector3(f[0], f[4], f[8]), Vector3(f[1], f[5], f[9]), Vector3(f[2], f[6], f[10])), Vector3(f[3], f[7], f[11]))
 func _hacke(s: int, n: float, von = null) -> void:
-	var e: Array = staerke.get(-1 - s, [0.0, _t]); if _t - e[1] > 60.0: e[0] = 0.0
+	var e: Array = staerke.get(-1 - s, [0.0, _t]); if _t - e[1] > 300.0: e[0] = 0.0
 	e[0] += n; e[1] = _t; staerke[-1 - s] = e; var x := W.stamm[s * 3]; var z := W.stamm[s * 3 + 1]; var r := W.stamm[s * 3 + 2]; var p := Vector3(x, W.H(x, z) + 1.0, z); var v: Vector3 = (p - (von if von != null else h.held.position)); v.y = 0; v = v.normalized() if v.length() > 0.05 else Vector3.FORWARD
 	Ton.bei("holzstoss", p, 1.0); h.fx("splitter", p - v * (r + 0.05)); h.held.wackel = maxf(h.held.wackel, 0.2)
 	if e[0] < clampf(r * 12.0, 3.0, 7.0): return
@@ -464,17 +562,21 @@ func _erschlage(e: Dictionary) -> void:
 func schritt(dt: float) -> void:
 	_t += dt; _fertig(); _nachgeben()
 	for f in fallend.duplicate(): if _sturz(f, dt): fallend.erase(f)
+	truemmer(dt)
+	# Rolle und Sprint durch Zerbrechliches
+	if h.held.st == "rolle":
+		var p: Vector3 = h.held.position; var f := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
+		for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []): if not h.u.weg.has(nr) and art(nr) == "o" and KLEIN[String(W.info.obj[nr][0]).get_file()][2] and _abstand(nr, p) < 0.75: schlage(nr, 9.0, p, 3.0, true)
+	_pruef -= dt; if _pruef < 0.0: _pruef = 5.0; if int(S.d.tag) != int(get_meta("tag", -1)): set_meta("tag", int(S.d.tag)); _neuer_tag()
+func truemmer(dt: float) -> void:
+	if W.kerker: _t += dt; _fertig()
 	for e in stuecke.duplicate():
 		e.t += dt
 		if e.k:
 			e.k.schau(dt); if e.k.stoss > 2.5 and e.t > 0.15 and randf() < 0.35: _klang(e.laut, e.n.position, clampf(e.k.stoss * 0.08, 0.1, 0.5))
 			if e.k.stoss > 3.0 and e.leg > 1e8 and not e.has("schlug") and e.t > 0.1: e["schlug"] = true; _erschlage(e)
 			var la: Transform3D = e.k.lage(); e.n.transform = la * Transform3D(Basis.from_scale(Vector3.ONE * e.s), Vector3.ZERO)
+			if la.origin.y < W.H(la.origin.x, la.origin.z) - 4.0: stuecke.erase(e); _los(e); continue
 			if e.k.ruht and e.t > 0.6 or e.t > 10.0: e.k.frei(); e.k = null
 		elif e.t > e.leg: e.n.position.y -= dt * 0.25; if e.t > e.leg + 4.0: stuecke.erase(e); _los(e)
 		if e.leg > 1e8 and e.n.position.distance_squared_to(h.held.position) > 14400.0: stuecke.erase(e); _los(e)
-	# Rolle und Sprint durch Zerbrechliches
-	if h.held.st == "rolle":
-		var p: Vector3 = h.held.position; var f := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
-		for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []): if not h.u.weg.has(nr) and art(nr) == "o" and KLEIN[String(W.info.obj[nr][0]).get_file()][2] and _abstand(nr, p) < 0.75: schlage(nr, 9.0, p, 3.0, true)
-	_pruef -= dt; if _pruef < 0.0: _pruef = 5.0; if int(S.d.tag) != int(get_meta("tag", -1)): set_meta("tag", int(S.d.tag)); _neuer_tag()

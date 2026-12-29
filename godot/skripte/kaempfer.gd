@@ -179,7 +179,7 @@ func _ki(dt: float) -> void:
 			if ro.has("heilt") and cd <= 0.0: var q = arena.wund(seite) if arena else h.held if S.d.hp < S.max_hp() * 0.6 else null; if q: _z = q; _denk = 1.0; _tu("heil", 0.9); fig.in_zeit(_an("magie"), 0.9); return
 			var nah: bool = l < float(ro.r) + zrad * 0.5
 			if cd <= 0.0 and nah:
-				if (ro.has("slam") and randf() < 0.35) or (ro.has("nova") and randf() < 0.6): _tu("ring", 1.1 - 0.25 * guete); fig.in_zeit(_an("slam"), dauer); h.ring(position, 3.6, dauer * 0.62, Color(1, 0.3, 0.1) if seite == 1 else Color(0.3, 0.6, 1)); return
+				if (ro.has("slam") and randf() < 0.35) or (ro.has("nova") and randf() < 0.6): _tu("ring", 1.1 - 0.25 * guete); fig.in_zeit(_an("slam"), dauer); return
 				folge = 0; laenge = 1 + int(randf() < 0.3 + 0.7 * guete) + int(randf() < guete); _hieb(schau); return
 			if cd <= 0.0 and ro.has("fern") and l < 22.0 and l > 3.0: yaw = schau; _tu("schuss", 0.85); fig.in_zeit(_an("magie") if not _npc or rolle != "schuetze" else "bogen", 0.85); Ton.bei("cast", position, 0.5); return
 			# Stellung: nahe heran, fern auf Abstand, dabei seitlich kreisen

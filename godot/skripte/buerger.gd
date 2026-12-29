@@ -196,7 +196,7 @@ func _drinnen(dt: float, p: Vector3, d: float) -> void:
 		var z: Vector3 = h.kerker.o + h.kerker.rb.start if h.kerker is Innen else position; _suche -= dt
 		if _suche < 0.0: _suche = 0.8; pfad = h.kerker.weg(position, z)
 		_lauf(dt, Vector3(pfad[0].x, 0, pfad[0].y), 4.4); fig.spiel("renn"); position.y = W.H(position.x, position.z); fig.rotation.y = yaw; fig.schritt(dt, d)
-		if position.distance_to(z) < 0.7 or t > 12.0: drin = true; visible = false; st = "frei"; h._alarm = h.zeit + 75.0; Ton.bei("tuer", position)
+		if position.distance_to(z) < 0.7 or t > 12.0: drin = true; visible = false; st = "frei"; Ton.bei("tuer", position); if has_meta("anzeige"): h.anzeige(self)
 		return
 	if st == "rede": if h.zustand != "rede" and t > 1.0: st = "frei"; t = 0.0
 	fig.redet = redet > 0.0 or (h.zustand == "rede" and h.partner == self); redet -= dt

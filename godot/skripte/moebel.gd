@@ -576,3 +576,88 @@ func _schlafdecke() -> void:
 	# Decke über einem Schläfer; wird auf ein Bett gelegt
 	hw = 0.5; tf = 2.0; ho = 0.8; fest = false; var i := r.randi() % 5; tuch(func(s, t):
 		var x: float = (s - 0.5) * 2.0; var bauch: float = maxf(0.0, 1.0 - pow(absf(x) / 0.62, 2.4)); return Vector3(x * 0.54, 0.555 + bauch * (0.27 - 0.05 * t + 0.02 * sin(t * 21.0)) + 0.012 * sin(s * 19.0 + t * 7.0) - 0.20 * pow(maxf(0.0, absf(x) - 0.86) / 0.14, 2.0), 0.60 + t * 1.38), 14, 14, LEINEN, KISSEN[1 + i], Vector2(3, 4), [KISSEN[1 + (i + 2) % 5] * 0.85, 0.5])
+
+# ── Kleinmöbel und Wandschmuck, mit denen Räume aufgefüllt werden (raumbau.gd: _fuelle) ──
+func _kasten(p: Vector3, s: Vector3, dr := 0.0) -> void:
+	var a := unter(p, dr); var hb := s.x * 0.5; var ht := s.z * 0.5; k(s - Vector3(0.03, 0.0, 0.03), Vector3(0, s.y * 0.5, 0), Vector3.ZERO, DIELEN)
+	for y in [0.05, s.y - 0.05]:
+		for z in [-ht, ht]: k(Vector3(s.x + 0.03, 0.07, 0.025), Vector3(0, y, z))
+		for x in [-hb, hb]: k(Vector3(0.025, 0.07, s.z), Vector3(x, y, 0))
+	for x in [-hb + 0.04, hb - 0.04]: for z in [-ht - 0.012, ht + 0.012]: k(Vector3(0.06, s.y, 0.02), Vector3(x, s.y * 0.5, z))
+	t0 = a
+func _kistenstapel() -> void:
+	hw = 0.62; tf = 0.72; ho = 1.25; _kasten(Vector3(-0.30, 0, 0.34), Vector3(0.56, 0.48, 0.56), 0.05); _kasten(Vector3(0.32, 0, 0.32), Vector3(0.50, 0.42, 0.52), -0.08); _kasten(Vector3(-0.18, 0.49, 0.32), Vector3(0.50, 0.40, 0.46), r.randf_range(-0.2, 0.2))
+	if r.randf() < 0.6: _kasten(Vector3(-0.15, 0.90, 0.30), Vector3(0.34, 0.26, 0.32), 0.3)
+	korb_(Vector3(0.36, 0.43, 0.32), r.randi() % 4, 0.75)
+func _krugreihe() -> void: hw = 0.42; tf = 0.34; ho = 0.45; fest = false; for i in 3: _kr(Vector3(-0.26 + i * 0.26, 0, 0.16 + 0.04 * (i % 2)), [Color(0.72, 0.50, 0.38), Color(0.62, 0.60, 0.56), Color(0.50, 0.56, 0.62)][(i + r.randi()) % 3], 1.45 + 0.35 * r.randf())
+func _besen() -> void:
+	hw = 0.16; tf = 0.36; ho = 1.4; fest = false; rohr([Vector3(0.0, 0.26, 0.28), Vector3(0.04, 1.45, 0.05)], 0.014, 0.012, HOLZ, f(hz)); dreh([[0.10, 0.0], [0.085, 0.12], [0.03, 0.30], [0.0, 0.30]], Vector3(0, 0.0, 0.29), 9, STROH, Color(0.92, 0.76, 0.48), Vector3(-0.12, 0, 0)); dreh([[0.05, 0.0], [0.05, 0.03]], Vector3(0, 0.22, 0.275), 9, EISEN)
+func _heugabel() -> void:
+	hw = 0.45; tf = 0.34; ho = 1.45; fest = false; rohr([Vector3(-0.15, 0.40, 0.24), Vector3(-0.10, 1.62, 0.04)], 0.016, 0.014, HOLZ, f(hz)); for x in [-0.09, 0.0, 0.09]: rohr([Vector3(-0.15, 0.42, 0.24), Vector3(-0.15 + x, 0.30, 0.26), Vector3(-0.155 + x, 0.01, 0.30)], 0.009, 0.005, EISEN, W, 5)
+	rohr([Vector3(0.22, 0.32, 0.25), Vector3(0.17, 1.40, 0.04)], 0.017, 0.015, HOLZ, f(hz)); k(Vector3(0.22, 0.30, 0.012), Vector3(0.225, 0.17, 0.27), Vector3(0.18, 0, 0), EISEN, W, 0.004)
+func _waschzuber() -> void:
+	hw = 0.42; tf = 0.84; ho = 0.48; dreh([[0.0, 0.02], [0.33, 0.0], [0.40, 0.42], [0.375, 0.42], [0.34, 0.30], [0.0, 0.30]], Vector3(0, 0, 0.42), 18, HOLZ, f(hz), Vector3.ZERO, false); for y in [0.08, 0.33]: dreh([[0.337 + y * 0.166, y - 0.016], [0.342 + y * 0.166, y + 0.016]], Vector3(0, 0, 0.42), 18, EISEN, W)
+	dreh([[0.0, 0.0], [0.345, 0.0]], Vector3(0, 0.31, 0.42), 16, GLATT, Color(0.60, 0.72, 0.76)); tuch(func(x, z): return Vector3(-0.38 + x * 0.30, 0.445 - 0.30 * pow(absf(z - 0.5) * 2.0, 2.0), 0.20 + z * 0.40), 3, 8, LEINEN, KISSEN[r.randi() % 6], Vector2(1, 1))
+func _blumentopf() -> void:
+	hw = 0.26; tf = 0.52; ho = 0.75; fest = false; var p := Vector3(0, 0, 0.26); dreh([[0.0, 0.0], [0.12, 0.0], [0.17, 0.24], [0.185, 0.24], [0.185, 0.28], [0.15, 0.28], [0.14, 0.23], [0.0, 0.23]], p, 14, GLATT, f(Color(0.72, 0.42, 0.28)))
+	for i in 11:
+		var a := i * 2.4; var l := r.randf_range(0.16, 0.30); var hh := r.randf_range(0.28, 0.48); var e := Vector3(cos(a) * l, 0.24 + hh, sin(a) * l); rohr([p + Vector3(0, 0.23, 0), p + Vector3(e.x * 0.35, 0.24 + hh * 0.6, e.z * 0.35), p + e], 0.007, 0.004, GLATT, Color(0.34, 0.50, 0.24), 4)
+		tuch(func(x, z): var b := sin(z * PI) * 0.07; return p + e * (0.55 + 0.65 * z) + Vector3(-sin(a), 0, cos(a)) * (x - 0.5) * 2.0 * b + Vector3(0, 0.03 * sin(z * PI), 0), 2, 4, GLATT, f(Color(0.38, 0.58, 0.28), 0.2)); if i % 3 == 0: dreh([[0.0, 0.0], [0.035, 0.01], [0.045, 0.03], [0.0, 0.018]], p + e, 7, GLATT, [Color(0.92, 0.48, 0.44), Color(0.96, 0.84, 0.46), Color(0.78, 0.60, 0.92)][r.randi() % 3])
+func _beistelltisch() -> void:
+	hw = 0.36; tf = 0.52; ho = 0.95; k(Vector3(0.70, 0.045, 0.50), Vector3(0, 0.70, 0.26), Vector3.ZERO, DIELEN); for x in [-0.29, 0.29]: for z in [0.07, 0.45]: k(Vector3(0.055, 0.68, 0.055), Vector3(x, 0.34, z))
+	k(Vector3(0.60, 0.03, 0.40), Vector3(0, 0.20, 0.26), Vector3.ZERO, DIELEN); k(Vector3(0.52, 0.12, 0.03), Vector3(0, 0.61, 0.49)); dreh([[0.0, 0.0], [0.018, 0.005], [0.012, 0.022], [0.0, 0.025]], Vector3(0, 0.61, 0.505), 8, EISEN, W, Vector3(PI / 2, 0, 0))
+	kerze(Vector3(-0.20, 0.725, 0.20), 0.13); buch(Vector3(0.12, 0.725, 0.24), 0.4); buch(Vector3(0.13, 0.772, 0.24), 0.15); becher(Vector3(-0.04, 0.725, 0.36)); korb_(Vector3(0.0, 0.215, 0.26), r.randi() % 4, 0.75)
+func _sessel() -> void:
+	hw = 0.40; tf = 0.80; ho = 1.12; var fa: Color = KISSEN[1 + r.randi() % 5]; for x in [-0.34, 0.34]: k(Vector3(0.07, 0.62, 0.07), Vector3(x, 0.31, 0.72)); k(Vector3(0.07, 1.10, 0.07), Vector3(x, 0.55, 0.10), Vector3(-0.06, 0, 0)); k(Vector3(0.085, 0.05, 0.70), Vector3(x, 0.64, 0.42))
+	k(Vector3(0.66, 0.08, 0.62), Vector3(0, 0.34, 0.42)); k(Vector3(0.62, 0.13, 0.60), Vector3(0, 0.43, 0.42), Vector3.ZERO, LEINEN, fa, 0.05); k(Vector3(0.62, 0.60, 0.10), Vector3(0, 0.78, 0.14), Vector3(-0.08, 0, 0), LEINEN, fa, 0.045); k(Vector3(0.72, 0.09, 0.07), Vector3(0, 1.10, 0.07))
+func _heuballen() -> void:
+	hw = 0.62; tf = 0.74; ho = 0.95; for q in [[Vector3(-0.31, 0.23, 0.36), 0.03], [Vector3(0.32, 0.23, 0.36), -0.04], [Vector3(-0.02, 0.69, 0.35), 0.10]]: k(Vector3(0.60, 0.45, 0.66) if q[0].y < 0.5 else Vector3(0.95, 0.44, 0.60), q[0], Vector3(0, q[1], 0), STROH, Color(1.0, 0.90, 0.64), 0.04); for x in [-0.17, 0.17]: k(Vector3(0.022, 0.462, 0.675), q[0] + Vector3(x, 0, 0), Vector3(0, q[1], 0), LEINEN, Color(0.72, 0.56, 0.36), 0.003)
+	for i in 26: var a := r.randf() * TAU; k(Vector3(0.22, 0.007, 0.007), Vector3(cos(a) * r.randf_range(0.3, 0.75), 0.012, 0.4 + absf(sin(a)) * r.randf_range(0.3, 0.6)), Vector3(0, r.randf() * PI, 0.05), STROH, Color(1.0, 0.92, 0.7), 0.001)
+func _boxwand() -> void:
+	hw = 0.07; tf = 2.2; ho = 1.35; for z in [0.08, 1.12, 2.12]: k(Vector3(0.12, 1.42, 0.12), Vector3(0, 0.71, z)); 
+	for i in 4: k(Vector3(0.035, 0.20, 2.10), Vector3(0.0, 0.32 + i * 0.29, 1.1), Vector3.ZERO, DIELEN)
+	k(Vector3(0.13, 0.06, 2.2), Vector3(0, 1.36, 1.1)); rohr([Vector3(0.03, 1.36, 1.55), Vector3(0.09, 1.0, 1.55), Vector3(0.09, 0.62, 1.58)], 0.013, 0.013, LEINEN, Color(0.74, 0.58, 0.38), 5)
+func _sattelbock() -> void:
+	hw = 0.34; tf = 0.95; ho = 1.15; for z in [0.16, 0.80]: for x in [-1, 1]: k(Vector3(0.06, 0.92, 0.06), Vector3(x * 0.17, 0.44, z), Vector3(0, 0, x * 0.24))
+	k(Vector3(0.12, 0.10, 0.90), Vector3(0, 0.88, 0.48)); var fa := Color(0.50, 0.29, 0.17); tuch(func(s, t): var x: float = (s - 0.5) * 2.0; return Vector3(x * 0.27, 1.02 - 0.48 * pow(absf(x), 1.7) + 0.13 * pow(absf(t - 0.45) * 2.0, 2.0) * (1.0 - absf(x)), 0.20 + t * 0.56), 12, 8, FELL, fa, Vector2(1, 1)); k(Vector3(0.05, 0.13, 0.05), Vector3(0, 1.12, 0.24), Vector3(-0.2, 0, 0), FELL, fa * 0.8, 0.02)
+	for x in [-1, 1]: rohr([Vector3(x * 0.27, 0.58, 0.44), Vector3(x * 0.30, 0.34, 0.44)], 0.010, 0.010, FELL, fa * 0.7, 4); rohr([Vector3(x * 0.30, 0.34, 0.44), Vector3(x * 0.30, 0.24, 0.36), Vector3(x * 0.30, 0.24, 0.52), Vector3(x * 0.30, 0.34, 0.44)], 0.008, 0.008, EISEN, W, 4)
+func _wagenrad() -> void:
+	hw = 0.52; tf = 0.30; ho = 1.03; fest = false; var a := unter(Vector3(0, 0.51, 0.16)); t0 = t0 * Transform3D(Basis.from_euler(Vector3(-0.17, 0, 0)), Vector3.ZERO)
+	for i in 14: var w := i * TAU / 14; k(Vector3(0.235, 0.075, 0.06), Vector3(cos(w), sin(w), 0) * 0.46, Vector3(0, 0, w + PI / 2)); k(Vector3(0.24, 0.014, 0.065), Vector3(cos(w), sin(w), 0) * 0.503, Vector3(0, 0, w + PI / 2), EISEN, W, 0.003)
+	for i in 8: var w := i * TAU / 8; k(Vector3(0.40, 0.04, 0.035), Vector3(cos(w), sin(w), 0) * 0.24, Vector3(0, 0, w))
+	dreh([[0.0, -0.09], [0.075, -0.09], [0.09, 0.0], [0.075, 0.09], [0.0, 0.09]], Vector3.ZERO, 12, HOLZ, f(hz), Vector3(PI / 2, 0, 0)); t0 = a
+func _seilrolle() -> void: hw = 0.26; tf = 0.54; ho = 0.28; fest = false; for y in 4: var pk := []; for i in 15: var a := i * TAU / 14; pk.append(Vector3(cos(a) * (0.20 + 0.012 * (y % 2)), 0.035 + y * 0.055, 0.27 + sin(a) * (0.20 + 0.012 * (y % 2)))); if i == 14: rohr(pk, 0.028, 0.028, LEINEN, Color(0.80, 0.64, 0.42), 5)
+func _wandbord() -> void:
+	hw = 0.55; tf = 0.26; ho = 1.95; fest = false; ao = false
+	for y in [1.35, 1.72]:
+		k(Vector3(1.06, 0.035, 0.22), Vector3(0, y, 0.12), Vector3.ZERO, DIELEN); for x in [-0.42, 0.42]: k(Vector3(0.035, 0.15, 0.16), Vector3(x, y - 0.09, 0.09), Vector3(0.35, 0, 0))
+		var x := -0.42
+		while x < 0.44:
+			match r.randi() % 5:
+				0: _kr(Vector3(x, y + 0.018, 0.12), [Color(0.72, 0.50, 0.38), Color(0.55, 0.62, 0.66)][r.randi() % 2], 0.95)
+				1: becher(Vector3(x, y + 0.018, 0.10)); becher(Vector3(x + 0.05, y + 0.018, 0.17))
+				2: buch(Vector3(x, y + 0.018, 0.12), r.randf_range(-0.3, 0.3)); buch(Vector3(x, y + 0.064, 0.12), r.randf_range(-0.3, 0.3))
+				3: dreh([[0.0, 0.0], [0.05, 0.0], [0.055, 0.10], [0.035, 0.13], [0.035, 0.15], [0.0, 0.15]], Vector3(x, y + 0.018, 0.12), 10, GLATT, f([Color(0.42, 0.60, 0.42), Color(0.80, 0.55, 0.28), Color(0.44, 0.50, 0.68)][r.randi() % 3]))
+				4: dreh([[0.0, 0.0], [0.03, 0.01], [0.11, 0.015], [0.12, 0.02], [0.0, 0.03]], Vector3(x, y + 0.135, 0.05), 12, GLATT, f(Color(0.84, 0.80, 0.70)), Vector3(PI / 2 - 0.2, 0, 0))
+			x += r.randf_range(0.17, 0.24)
+func _kraeuter() -> void:
+	hw = 0.55; tf = 0.20; ho = 1.95; fest = false; ao = false; rohr([Vector3(-0.54, 1.98, 0.10), Vector3(0.54, 1.98, 0.10)], 0.016, 0.016, HOLZ, f(hz)); for x in [-0.46, 0.46]: rohr([Vector3(x, 2.0, 0.0), Vector3(x, 1.98, 0.11)], 0.010, 0.010, EISEN, W, 4)
+	for i in 6:
+		var x := -0.42 + i * 0.168; var fa: Color = [Color(0.44, 0.56, 0.32), Color(0.62, 0.52, 0.72), Color(0.78, 0.62, 0.34), Color(0.94, 0.92, 0.84)][r.randi() % 4]
+		if i % 3 == 2: for j in 4: dreh([[0.0, 0.0], [0.028, 0.012], [0.030, 0.035], [0.008, 0.058], [0.0, 0.06]], Vector3(x + (0.018 if j % 2 else -0.018), 1.87 - j * 0.055, 0.10), 7, GLATT, Color(0.94, 0.88, 0.76)); continue
+		rohr([Vector3(x, 1.98, 0.10), Vector3(x, 1.88, 0.10)], 0.007, 0.012, STROH, Color(0.8, 0.7, 0.5), 4)
+		for j in 9: var a := j * 2.4; var w := 0.03 + 0.045 * r.randf(); rohr([Vector3(x, 1.89, 0.10), Vector3(x + cos(a) * w * 0.7, 1.76, 0.10 + sin(a) * w * 0.7), Vector3(x + cos(a) * w, 1.58 + 0.08 * r.randf(), 0.10 + sin(a) * w)], 0.005, 0.013, GLATT, f(fa, 0.2), 4)
+func _pfannen() -> void:
+	hw = 0.50; tf = 0.14; ho = 1.90; fest = false; ao = false; k(Vector3(1.0, 0.07, 0.035), Vector3(0, 1.88, 0.02))
+	for i in 4:
+		var x := -0.36 + i * 0.24; var g := 0.075 + 0.02 * (i % 3); rohr([Vector3(x, 1.88, 0.03), Vector3(x, 1.86, 0.07), Vector3(x, 1.64, 0.05)], 0.008, 0.010, EISEN, W, 4); dreh([[0.0, 0.0], [g, 0.0], [g * 1.15, 0.05], [g * 1.08, 0.05], [g * 0.95, 0.012], [0.0, 0.012]], Vector3(x, 1.64 - g, 0.03), 13, EISEN, Color(1.0, 0.72, 0.50) if i % 2 else W, Vector3(PI / 2, 0, 0))
+func _geweih() -> void:
+	hw = 0.42; tf = 0.34; ho = 2.25; fest = false; ao = false; k(Vector3(0.26, 0.36, 0.03), Vector3(0, 1.86, 0.02), Vector3.ZERO, HOLZ, null, 0.03); dreh([[0.0, 0.0], [0.055, 0.01], [0.07, 0.08], [0.045, 0.20], [0.0, 0.23]], Vector3(0, 1.93, 0.04), 10, GLATT, Color(0.90, 0.85, 0.74), Vector3(PI / 2 + 0.7, 0, 0))
+	for s in [-1.0, 1.0]:
+		var p := [Vector3(s * 0.03, 1.96, 0.06), Vector3(s * 0.15, 2.06, 0.12), Vector3(s * 0.30, 2.18, 0.16), Vector3(s * 0.36, 2.42, 0.18)]; rohr(p, 0.022, 0.007, GLATT, Color(0.80, 0.70, 0.54), 6); for i in [1, 2]: rohr([p[i], p[i] + Vector3(s * 0.01, 0.15, 0.08)], 0.013, 0.004, GLATT, Color(0.86, 0.78, 0.62), 5)
+func _haengelaterne() -> void:
+	# hängt; y = 0 ist die Mitte der Laterne
+	hw = 0.14; tf = 0.28; ho = 0.2; fest = false; ao = false; for y in [-0.15, 0.13]: k(Vector3(0.22, 0.025, 0.22), Vector3(0, y, 0), Vector3.ZERO, EISEN, W, 0.005)
+	for x in [-1, 1]: for z in [-1, 1]: k(Vector3(0.018, 0.28, 0.018), Vector3(x * 0.095, -0.01, z * 0.095), Vector3.ZERO, EISEN, W, 0.003)
+	dreh([[0.15, 0.0], [0.05, 0.09], [0.02, 0.11], [0.0, 0.11]], Vector3(0, 0.14, 0), 8, EISEN, W, Vector3.ZERO, false); rohr([Vector3(0, 0.24, 0), Vector3(0, 3.0, 0)], 0.008, 0.008, EISEN, W, 4); hell = 1.1; dreh([[0.0, 0.0], [0.03, 0.0], [0.035, 0.10], [0.0, 0.12]], Vector3(0, -0.13, 0), 8, GLATT, Color(1.0, 0.72, 0.38)); hell = 0.0; flamme(Vector3(0, 0.02, 0), 0.11, 0.0)
+func _tischlaterne() -> void: hw = 0.1; tf = 0.2; ho = 0.3; fest = false; ao = false; var a := unter(Vector3(0, 0, 0.1)); kerze(Vector3.ZERO, 0.16); kerze(Vector3(0.09, 0, 0.03), 0.10); kerze(Vector3(-0.06, 0, 0.08), 0.07); t0 = a

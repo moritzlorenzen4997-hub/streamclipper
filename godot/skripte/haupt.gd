@@ -91,7 +91,7 @@ func _rundgang() -> void:
 		var fn := 0; for d in Fundorte.orte():
 			if d.id.left(2) in ["ww", "wt", "wm"] and not d.id in ["ww0", "wt0", "wm0"]: continue
 			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
-		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); glanz.vorfuehren(p + Vector3(0, 1.0, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
+		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); glanz.vorfuehren(p + Vector3(0, 1.0, 6)); stimmung.alles(p + Vector3(0, 1, 5)); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
 		for z in W.ORD: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
@@ -99,7 +99,6 @@ func _rundgang() -> void:
 			bal.value += 7.0
 		unsch.visible = false; for f in l: f.queue_free()
 		wetter.raeumen(); zauber.raeumen(); ball.raeumen(); glanz.raeumen(); for c in stimmung.luft.values(): c.emitting = false
-		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
 	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; setz_takt(9 if int(S.d.opt.get("rate", 0)) == 30 else 0)
 var _TREFF := [func(l: Array): l[0].blitz(true), func(l: Array): l[1].geist(), func(l: Array): for f in l: if f.mensch: f.gib("w_schwert"); f.gib("schild_0", "shield"); return]
@@ -180,7 +179,7 @@ func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 		"blitz":
 			for w in wesen: if w != q and w.lebt() and not w.a.has("tier") and w.position.distance_to(q.position) < 6.0: zauber._bogen(0, q.position + Vector3(0, q.hoch * 0.6, 0), w.position + Vector3(0, w.hoch * 0.6, 0)); w.treffer(n * 0.4, q.position); break
 func hieb(hd: Held, rund := false) -> void:
-	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (2.1 if rund else 1.0) * randf_range(0.9, 1.12); if kerker == null and lose.stoss(held.position + v * 1.1, 1.0, 190.0 + 90.0 * hd.kombo, v): Ton.spiel("holzstoss", 0.5)
+	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (2.1 if rund else 1.0) * randf_range(0.9, 1.12); var weit := minf(1.3, float(w.r) * 0.5)
 	Mini.hieb(self, held.position); var traf := false; var feind := false; var eng := -2.0 if rund else 0.82 if w.art == "stich" else 0.25
 	for q in wesen.duplicate():
 		if not q.lebt(): continue
@@ -191,8 +190,12 @@ func hieb(hd: Held, rund := false) -> void:
 		for q in leute.values():
 			var d: Vector3 = q.position - hd.position; d.y = 0
 			if (q.lebt() or q.geist) and d.length() < minf(4.0, float(w.r)) + 0.3 and d.normalized().dot(v) > maxf(eng, 0.45): q.treffer(n, hd.position); traf = true
-	if kerker: kerker.hieb(hd.position)
-	elif not traf and w.art != "bogen": traf = zerst.hieb(hd.position + v * minf(1.3, float(w.r) * 0.5), 1.0, String(S.waffending().typ))
+	var wt := String(S.waffending().typ); var kraft := 2.0 if rund or wt in ["hammer", "zweihammer", "grossaxt"] else 1.0
+	if kerker: kerker.hieb(hd.position); traf = kerker.schlag_an(hd.position + v * weit * (0.4 if rund else 0.8), 1.9 if rund else 1.05, kraft, rund) or traf
+	elif w.art != "bogen":
+		# erst der Schaden, dann der Stoß: sonst flöge die Kiste davon, bevor die Klinge sie trifft
+		if zerst.hieb(hd.position + v * weit, 1.9 if rund else 1.25, wt, v, rund, not traf): traf = true
+		if lose.stoss(held.position + v * 1.1, 1.0, 110.0 + 50.0 * hd.kombo, v): Ton.spiel("holzstoss", 0.5)
 	if traf: hd.wackel = maxf(hd.wackel, 0.28 if hd.kombo < 2 else 0.45); S.d.mp = minf(S.max_mp(), S.d.mp + 2.0)
 func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "schatten", zp = null, el := "", rg := 0) -> void:
 	if art in ["pfeil", "feuerpfeil"]:
@@ -208,10 +211,9 @@ func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "sc
 	var c: Color = {"schatten": Color(0.7, 0.25, 1), "feuer": Color(1, 0.45, 0.1), "gift": Color(0.45, 0.9, 0.2)}[art]; var l: Node3D = u.leuchtpunkt(c, 1.5); add_child(l); l.position = p; var k: Node3D = u.leuchtpunkt(Color(1, 1, 1, 0.9), 0.5); l.add_child(k); var v := Vector3(sin(yaw), 0, cos(yaw)) * (21.0 if vom_held else 11.5)
 	if zp != null: v.y = (zp.y + 1.2 - p.y) / maxf(0.3, p.distance_to(zp) / 11.5)
 	geschosse.append({"n": l, "v": v, "t": 0.0, "z": ziel, "d": n, "h": vom_held, "art": art})
-func ring(p: Vector3, r: float, dauer: float, f := Color(1, 0.2, 0.1), ende := Callable()) -> void:
-	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(r, r) * 2.0; m.mesh = q; var mt := ShaderMaterial.new(); mt.shader = load("res://shader/ring.gdshader"); mt.set_shader_parameter("farbe", f); m.material_override = mt; m.cast_shadow = 0; add_child(m); m.position = Vector3(p.x, W.H(p.x, p.z) + 0.12, p.z)
-	if not kerker: var n := W.nrm(p.x, p.z); m.basis = Basis(Quaternion(Vector3.UP, n))
-	m.layers = 4; ringe.append({"n": m, "t": 0.0, "d": dauer, "e": ende, "m": mt})
+func ring(dauer: float, ende: Callable) -> void:
+	# Zeitgeber eines angekündigten Angriffs. Am Boden ist nichts zu sehen, die Ausholbewegung warnt
+	ringe.append({"t": 0.0, "d": dauer, "e": ende})
 func fx(art: String, p: Vector3) -> void:
 	if p.distance_to(held.position) > 45: return
 	if not _fx.has(art):
@@ -283,14 +285,39 @@ func _bewohner() -> void:
 # Zeugen holen die Wachen: eine Zeit lang kommen sie aus dem ganzen Dorf
 var _alarm := -1.0
 func untat(b: Buerger, was: String) -> void:
-	_alarm = zeit + 75.0
+	# Ärger gibt es nur, wenn es jemand gesehen hat. Überlebt das Opfer, zeigt es die Tat später selbst an.
+	var z = zeuge(b.position, b); if z != null: _alarm = zeit + 75.0
 	if was == "mord":
-		S.verbrechen(b.b.z, 130 if not b.wache else 180, "Mord"); S.d.getoetet = int(S.d.getoetet) + 1; S.d.unschuldig = int(S.d.unschuldig) + 1; var einzig: bool = not b.wache
+		b.remove_meta("anzeige")
+		if z != null:
+			S.verbrechen(b.b.z, 130 if not b.wache else 180, "Mord")
+			if z.b.get("beruf", "") != "kind": ui.ruf(z, ["Mord! MORD!", "Ich hab alles gesehen!", "Wachen! Hierher!"].pick_random())
+		else: S.sag("Niemand hat etwas gesehen.", "boese")
+		S.d.getoetet = int(S.d.getoetet) + 1; S.d.unschuldig = int(S.d.unschuldig) + 1; var einzig: bool = not b.wache
 		S.d.tot[b.id] = -1 if einzig else int(S.d.tag) + 2; S.gold(randi_range(4, 16)); S.erfahrung(5)
 		if einzig: S.sag("%s ist tot und kommt nicht zurück." % b.b.n, "boese"); if b.id in S.ZID.map(func(z): return S.g.auftrag[z].giver): S.sag("Der Auftrag steht jetzt am Aushang.", "auftrag")
 		sichern()
-	elif b.st != "flucht" and not b.wache or was == "angriff" and randf() < 0.3: S.verbrechen(b.b.z, 25, "Angriff")
-	for q in leute.values(): if q != b and q.position.distance_to(b.position) < 26: q.angst()
+	elif z == null:
+		if not b.has_meta("anzeige"): b.set_meta("anzeige", zeit + 30.0)
+	elif b.st != "flucht" and not b.wache or was == "angriff" and randf() < 0.3: b.remove_meta("anzeige"); S.verbrechen(b.b.z, 25, "Angriff")
+	if z == null: return
+	for q in leute.values(): if q != b and q.position.distance_to(b.position) < 26 and sieht(q, b.position): q.angst()
+# Kann diese Person die Stelle sehen? Schlafende, Geister und Leute hinter Wänden nicht; was im Rücken passiert, nur aus der Nähe
+func sieht(b: Buerger, p: Vector3) -> bool:
+	if not b.lebt() or b.geist or b.liegt or not b.visible: return false
+	var d := p - b.position; if absf(d.y) > 6.0: return false
+	d.y = 0; var l := d.length(); var weit := 9.0 if kerker != null else lerpf(16.0, 28.0, u.tag()); if l > weit: return false
+	if l > 7.0 and d.normalized().dot(Vector3(sin(b.yaw), 0, cos(b.yaw))) < -0.2: return false
+	if kerker is Innen: return kerker._frei_linie(Vector2(b.position.x - kerker.o.x, b.position.z - kerker.o.z), Vector2(p.x - kerker.o.x, p.z - kerker.o.z))
+	var a := b.position + Vector3(0, 1.55, 0); var e := p + Vector3(0, 1.2, 0); var n := int(l / 0.4)
+	for i in range(2, n - 1): if W.fest(a.lerp(e, float(i) / n)): return false
+	return true
+func zeuge(p: Vector3, ausser = null):
+	var best = null; var bd := 1e9
+	for b in leute.values(): if b != ausser: var d: float = b.position.distance_squared_to(p); if d < bd and sieht(b, p): bd = d; best = b
+	return best
+func anzeige(b: Buerger) -> void:
+	b.remove_meta("anzeige"); _alarm = zeit + 75.0; S.verbrechen(b.b.z, 25, "Angriff"); S.sag("%s hat dich angezeigt." % b.b.n, "boese")
 func verhaftung(b: Buerger, d: float) -> bool:
 	if zeit < _verh or d > 3.4 or held.st == "schlag" or zustand != "spiel" or b.hp < b.mhp: return false
 	var k := int(S.d.kopfgeld[Leute.tal(b.b.z)]); if k <= 0: return false
@@ -380,7 +407,8 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if not w.a.has("tier"): S.wut_plus(1.0 if w.boss() else 0.5 if w.elite else 0.2)
 	_beute(w); S.erlegt(w.art); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
 	if w.a.has("tier"):
-		if w.a.has("zahm"): S.verbrechen(z, 12, "Viehdiebstahl"); if w.art == "huhn": _huehner()
+		if w.a.has("zahm") and zeuge(w.position) != null: S.verbrechen(z, 12, "Viehdiebstahl")
+		if w.a.has("zahm"): if w.art == "huhn": _huehner()
 		return
 	S.gold(roundi(randi_range(3, 9) * (1.0 + 0.09 * w.stufe) * (2.5 if w.elite else 1.0) * (1.0 + 0.01 * int(S.att.glueck)) * (12 if w.boss() else 1) * (1.5 if S.hat("klee") else 1.0)))
 	if w.art in ["gauner", "brand"]: S.haupt_plus("E")
@@ -550,7 +578,7 @@ func _leere() -> void:
 	for w in wesen: w.queue_free()
 	wesen.clear(); _plan.clear(); for d in dinge.duplicate(): if not d in fest: _weg(d)
 	for g in geschosse: g.n.queue_free()
-	geschosse.clear(); for r in ringe: r.n.queue_free()
+	geschosse.clear()
 	ringe.clear(); _zelle.clear(); _seh.clear(); if spuk: spuk.n.queue_free(); spuk = null
 
 # ── Aktionen ──
@@ -785,6 +813,7 @@ func _orte() -> void:
 	if neu != "": S.sag(neu, "gross"); S.erfahrung(10); Ton.stinger("fund"); sichern()
 	gebiet = W.ORD[W.zone(p.x, p.z)] if Vector2(p.x, p.z).length() > 60 else "H"
 	if S.sterne(gebiet) >= 3 and ruhig and randf() < 0.012 and not wesen.any(func(w): return w.art == "jaeger"): for i in 2: var w := setze("jaeger", _platz(p + Vector3(20, 0, i * 3 - 14))); w.st = "jagd"; w.zorn = 60
+	for b in leute.values(): if b.lebt() and b.has_meta("anzeige") and zeit > float(b.get_meta("anzeige")): anzeige(b)
 	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and b.position.distance_to(p) < (80.0 if zeit < _alarm else 18.0): b.st = "kampf"; b.opfer = null
 
 # ── Takt ──
@@ -797,6 +826,7 @@ func _process(dt: float) -> void:
 	if e.karte and kerker == null: ui.kartenbild(); return
 	vorbei.schritt(dt)
 	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
+	else: zerst.truemmer(dt)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
 	for w in wesen.duplicate():
@@ -879,8 +909,7 @@ func _flieg(dt: float) -> void:
 			continue
 		if aus: fx({"schatten": "schatten", "feuer": "feuer", "gift": "saft", "pfeil": "funken", "feuerpfeil": "schatten"}[g.art], n.position); n.queue_free(); geschosse.erase(g)
 	for r in ringe.duplicate():
-		r.t += dt; r.m.set_shader_parameter("anteil", r.t / r.d)
-		if r.t >= r.d: r.n.queue_free(); ringe.erase(r); if r.e.is_valid(): r.e.call()
+		r.t += dt; if r.t >= r.d: ringe.erase(r); if r.e.is_valid(): r.e.call()
 func _klang(dt: float) -> void:
 	if kerker is Innen: kerker.klang(dt); return
 	var nah := 0.0; for l in u._nah: nah = maxf(nah, 1.0 - l[0] / 90.0)

@@ -63,8 +63,6 @@ func _sammle() -> void:
 	# volle Wut: die Klinge glimmt, der Boden um den Helden mit
 	var he = h.held
 	if float(S.d.wut) >= 1.0 and h.zustand == "spiel": var f: Array = Zauber.farben(); leuchte(he.position + Vector3(sin(he.yaw + 0.9), 0.0, cos(he.yaw + 0.9)) * 0.9 + Vector3(0, 1.0, 0), f[1].lerp(f[0], 0.3), 3.4 + 0.6 * sin(z * 3.2), 5.5)
-	# Warnringe werfen etwas Licht auf den Boden, je näher der Schlag, desto heller
-	for r in h.ringe: leuchte(r.n.position + Vector3(0, 0.7, 0), r.m.get_shader_parameter("farbe"), 1.5 * clampf(r.t / r.d, 0.0, 1.0), 4.5)
 
 func schritt(dt: float) -> void:
 	_wunsch.clear(); _sammle()

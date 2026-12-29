@@ -73,15 +73,15 @@ func beginne(k: String, zp: Vector3) -> void:
 	zug = k; i = 0; w.st = "angriff"; w.t = 0.0; w.phase = 0; fern = randf() < 0.5; var v := _hin(zp); w.yaw = atan2(v.x, v.z); von = w.position; ziel = zp; ri = v.normalized(); var au: float = w.a.au; var schwer: bool = w.boss() or w.art in ["golem", "baer"]
 	match k:
 		"wurf": w.st = "wurf"; w.fig.in_zeit("magie" if w.fig.hat("magie") else "hieb2", 0.95)
-		"hieb": w.fig.in_zeit(["hieb", "hieb2", "hieb3"][randi() % 3] if w.fig.mensch else _clip(["slam", "hieb"] if w.a.has("stampf") and randf() < 0.5 else ["angriff", "hieb"]), au); if schwer: h.ring(w.position + ri * w.a.r * 0.45, w.a.r * 0.75, au * 0.5)
+		"hieb": w.fig.in_zeit(["hieb", "hieb2", "hieb3"][randi() % 3] if w.fig.mensch else _clip(["slam", "hieb"] if w.a.has("stampf") and randf() < 0.5 else ["angriff", "hieb"]), au)
 		"kombo": n = 2 + int(w.stufe >= 4 and randf() < 0.6) + int(w.boss() and randf() < 0.5); _schlag()
 		"sprung":
 			# etwas vorhalten: dorthin springen, wo der Held gleich ist
-			var hv: Vector3 = Vector3(sin(h.held.yaw), 0, cos(h.held.yaw)) * minf(h.held.tempo, 6.0) * 0.35 if w.opfer == null else Vector3.ZERO; var s := _hin(zp + hv); ziel = w.position + s.limit_length(9.0 if not w.boss() else 12.0) * (1.0 - 0.8 / maxf(1.6, s.length())); w.fig.in_zeit(_clip(CLIP.sprung), 1.15 + 0.2 * int(schwer)); h.ring(ziel, _wucht_r(), 0.95 + 0.2 * int(schwer)); _ruf(0.7)
+			var hv: Vector3 = Vector3(sin(h.held.yaw), 0, cos(h.held.yaw)) * minf(h.held.tempo, 6.0) * 0.35 if w.opfer == null else Vector3.ZERO; var s := _hin(zp + hv); ziel = w.position + s.limit_length(9.0 if not w.boss() else 12.0) * (1.0 - 0.8 / maxf(1.6, s.length())); w.fig.in_zeit(_clip(CLIP.sprung), 1.15 + 0.2 * int(schwer)); _ruf(0.7)
 		"stoss": w.fig.in_zeit(_clip(CLIP.stoss), 0.95); _ruf(0.5)
-		"wirbel": w.fig.in_zeit(_clip(CLIP.wirbel), 1.25); h.ring(w.position, w.a.r + 0.35, 0.5); _ruf(0.6)
-		"ansturm": w.fig.spiel("steh2" if w.fig.hat("steh2") else "steh"); _ruf(0.9); h.fx("staub", w.position); h.ring(w.position + ri * 3.0, 1.2, 0.65)
-		"welle": var r := _well_r(); w.fig.in_zeit(_clip(CLIP.welle), 1.5); h.ring(w.position, r, 0.85); _ruf(0.8)
+		"wirbel": w.fig.in_zeit(_clip(CLIP.wirbel), 1.25); _ruf(0.6)
+		"ansturm": w.fig.spiel("steh2" if w.fig.hat("steh2") else "steh"); _ruf(0.9); h.fx("staub", w.position)
+		"welle": w.fig.in_zeit(_clip(CLIP.welle), 1.5); _ruf(0.8)
 		"fels": w.fig.in_zeit(_clip(CLIP.fels), 1.2); _ruf(0.5)
 		"faecher": w.fig.in_zeit(_clip(CLIP.faecher), 1.1); Ton.bei("cast", w.position, 0.5)
 		"wurzel": w.fig.in_zeit(_clip(CLIP.wurzel), 1.2); n = 3 if w.boss() else 1; for j in n: _wurzel(zp + (Vector3.ZERO if j == 0 else Vector3(randf_range(-3.5, 3.5), 0, randf_range(-3.5, 3.5))), j * 0.28)
@@ -143,7 +143,8 @@ func schritt(dt: float, dz: float, zp: Vector3, o) -> void:
 			elif t > 2.5: _ende(1.4, 2.6)
 		"welle":
 			if w.phase == 0 and t > 0.85:
-				w.phase = 1; var r := _well_r(); _bebt(w.position, 0.9); Ton.bei("boom", w.position, 0.9); h.zauber._kranz(w.position, r, 0.55, Zauber.EIS if w.art == "frostkoenig" else [Color(0.75, 0.65, 0.5), Color(0.35, 0.27, 0.2)], 0.5); _hau(o, w.position, r, 1.0, -1.0, 8.0); if h.kerker == null: h.zerst.knall(w.position, r * 0.6, 0.3, false, false)
+				w.phase = 1; var r := _well_r(); _bebt(w.position, 0.9); Ton.bei("boom", w.position, 0.9); _hau(o, w.position, r, 1.0, -1.0, 8.0); if h.kerker == null: h.zerst.knall(w.position, r * 0.6, 0.3, false, false)
+				for i in 3: h.fx("staub", w.position + Vector3(sin(i * 2.1), 0.05, cos(i * 2.1)) * r * 0.6)
 			if t > 1.6: _ende(1.6, 2.8)
 		"fels", "faecher":
 			var v := _hin(zp); if t < 0.55: w.yaw = lerp_angle(w.yaw, atan2(v.x, v.z), minf(1.0, dt * 7.0))
@@ -161,7 +162,7 @@ func schritt(dt: float, dz: float, zp: Vector3, o) -> void:
 # Ranken brechen unter dem Ziel aus dem Boden
 func _wurzel(p: Vector3, spaet: float) -> void:
 	var q := Vector3(p.x, W.H(p.x, p.z), p.z); var eis: bool = w.art == "frostkoenig"; var we: WeakRef = weakref(w); var hp: Haupt = h; var k: float = w.kraft()
-	h.ring(q, 1.6, 0.9 + spaet, Color(0.35, 0.8, 1.0) if eis else Color(0.55, 0.9, 0.2), func():
+	h.fx("staub", q); Ton.bei("steinschlag", q, 0.4); h.ring(0.9 + spaet, func():
 		var x = we.get_ref(); if x == null or x.tot or hp.zustand != "spiel": return
 		hp.ball.ranken_boden(q, 1.6, eis); hp.glanz.glueh(q + Vector3(0, 0.9, 0), Color(0.45, 0.75, 1.0) if eis else Color(0.55, 0.95, 0.30), 3.0, 0.8, 6.0); Ton.bei("eis" if eis else "ast", q, 0.8); hp.fx("staub", q); var v := hp.held.position - q; v.y = 0; if v.length() < 1.75: hp.held.schaden(k * 0.9 * hart(), q, ""))
 

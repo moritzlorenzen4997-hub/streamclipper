@@ -91,7 +91,8 @@ static func tueren(h: Haupt) -> Array:
 	return alle
 # Gibt es das Haus noch? d.nr ist die Nummer in W.info.obj; zerstörte Häuser stehen in h.u.weg
 static func steht(h: Haupt, d: Dictionary) -> bool:
-	var weg = h.u.get("weg"); return not (weg is Dictionary and int(d.get("nr", -1)) >= 0 and weg.has(int(d.nr)))
+	var weg = h.u.get("weg"); if h.zerst and int(d.get("nr", -1)) >= 0 and h.zerst.bewohnbar(int(d.nr)): return true
+	return not (weg is Dictionary and int(d.get("nr", -1)) >= 0 and weg.has(int(d.nr)))
 static func _vorn(q: Dictionary) -> Vector3:
 	if q.has("tx"): return Vector3(float(q.tx), 0, float(q.tz))
 	# Vorderseite aus den Hindernissen am Haus ableiten
@@ -175,6 +176,78 @@ func _frei_linie(a: Vector2, b: Vector2) -> bool:
 	for k in n: var q := a.lerp(b, float(k) / n); var i := int(floor((q.x + rb.b * 0.5) / 0.25)); var j := int(floor((q.y + rb.t * 0.5) / 0.25)); if i >= 0 and j >= 0 and i < rb.nx and j < rb.nz and rb.sperr[j * rb.nx + i] == 1: return false
 	return true
 func hieb(_p: Vector3) -> void: pass
+
+# ── Möbel zerschlagen ── alles steckt in einem Netz: ein zerstörtes Stück wird darin ausgelöscht und fliegt in Teilen davon
+const HART := ["treppe", "steintreppe", "luke", "leiter", "pfosten", "saeule", "kamin", "prunkkamin", "herd", "esse", "feuerstelle", "amboss", "gitter", "altar", "opferstock"]
+const ZERSTOFF := {"strohhaufen": "stroh", "heuballen": "stroh", "korb": "stroh", "strohbett": "stroh", "sack": "sack", "krugreihe": "ton", "blumentopf": "ton", "ruestung": "metall", "truemmer": "stein", "ketten": "metall", "schildwand": "metall", "pfannen": "metall"}
+var _netz_r: MeshInstance3D
+var _flammen: Moebel
+var _ab := {}                # Stück -> [erste Ecke, Zahl, erste Flamme, Zahl]
+var _zu := {}                # zerstörte Stücke
+var _wund := {}
+var _lichter: Array[Node] = []
+func _alt_kaputt() -> void:
+	var k: Dictionary = gem.get_or_add("kaputt", {})
+	for a in k.keys(): if int(S.d.tag) - int(k[a][0]) >= 2: k.erase(a)
+	if k.has(hid): for i in k[hid][1]: if int(i) < rb.stuecke.size(): _zu[int(i)] = true; _raeum(int(i))
+func _mass(i: int) -> Array: return Moebelmasse.M[rb.stuecke[i][0]]
+func _raeum(i: int) -> void:
+	# Hindernis und Bedienpunkte des Stücks entfernen
+	var m := _mass(i); var inv: Transform3D = rb.stuecke[i][3].affine_inverse()
+	for k in rb.boxen.duplicate():
+		if k.size() > 6 or maxf(k[2], k[3]) > maxf(m[0], m[1]) + 0.35: continue
+		var q: Vector3 = inv * Vector3(k[0], 0, k[1]); if absf(q.x) < 0.25 and q.z > -0.15 and q.z < m[1] + 0.15: rb.boxen.erase(k)
+	for d in rb.dinge: if d.was in ["such", "lies", "laute", "pferd", "bild"]: var q: Vector3 = inv * d.p; if absf(q.x) < m[0] + 0.3 and q.z > -0.4 and q.z < m[1] + 0.9: d.txt = "Trümmer durchsuchen" if d.was == "such" else ""
+func schlag_an(q: Vector3, r: float, n: float, viele := false, vom_held := true) -> bool:
+	if bau_.size() or _netz_r == null: return false
+	var p := q - o; var l := []
+	for i in rb.stuecke.size():
+		if _zu.has(i): continue
+		var s: Array = rb.stuecke[i]; var m := _mass(i); if m[2] < 0.03 and m[1] > 0.3 or s[0] == "schlafdecke" or absf(s[3].origin.y) > 0.4 and not viele: continue
+		var x: Vector3 = s[3].affine_inverse() * Vector3(p.x, 0, p.z); var d := Vector2(maxf(0.0, absf(x.x) - m[0]), x.z - clampf(x.z, 0.0, m[1])).length(); if d < r: l.append([d, i])
+	if l.is_empty(): return false
+	l.sort_custom(func(a, b): return a[0] < b[0]); var z := 0; var weich := false
+	for e in l:
+		var i: int = e[1]; var s: Array = rb.stuecke[i]; var m := _mass(i); var stoff: String = ZERSTOFF.get(s[0], "holz"); var ort: Vector3 = o + s[3] * Vector3(0, clampf(m[2] * 0.6, 0.2, 1.4), m[1] * 0.6)
+		if s[0] in HART or _lose.any(func(d): return d.p.distance_to(s[3] * Vector3(0, 0, m[1] * 0.5)) < 0.45):
+			if not weich and z == 0: h.zerst._klang("stein", ort, 0.6); h.fx("staub", ort)
+			continue
+		z += 1; weich = true; if z > (7 if viele else 2): break
+		var fest := 1.0 if m[3] == 0 or m[2] < 0.35 else 3.0 if m[0] * m[1] * m[2] > 0.75 else 2.0; _wund[i] = float(_wund.get(i, 0.0)) + n; h.zerst._klang(stoff, ort, 0.7); h.fx("staub" if stoff != "holz" else "splitter", ort)
+		if _wund[i] >= fest: _brich(i, q, 2.0 if not viele else 4.5)
+		else: h.held.wackel = maxf(h.held.wackel, 0.15)
+	if z > 0 and vom_held and not tot: _empoert(q)
+	return true
+func _brich(i: int, q: Vector3, wucht: float) -> void:
+	var s: Array = rb.stuecke[i]; var m := _mass(i); var a: Array = _ab.get(i, [0, 0, 0, 0]); _zu[i] = true; _wund.erase(i); var k: Dictionary = gem.get_or_add("kaputt", {}); if not k.has(hid): k[hid] = [int(S.d.tag), []]
+	k[hid][0] = int(S.d.tag); k[hid][1].append(i); _raeum(i); for d in h.dinge: if d.art == "innen" and d.get("lose") is Dictionary and d.txt != "" and d.was in ["such", "lies", "laute", "pferd", "bild"]: d.txt = d.lose.txt if d.was != "such" or "Trümmer" in d.lose.txt else d.txt
+	if a[1] > 0: var leer := PackedByteArray(); leer.resize(a[1] * 12); (_netz_r.mesh as ArrayMesh).surface_update_vertex_region(0, a[0] * 12, leer)
+	# wer darauf sitzt oder liegt, steht auf
+	var mi: Vector3 = o + s[3] * Vector3(0, 0, m[1] * 0.5); for b in h.leute.values(): if b.lebt() and b.b.has("innen") and b.position.distance_to(mi) < maxf(m[0], m[1] * 0.5) + 0.6: b.wecke()
+	var stoff: String = ZERSTOFF.get(s[0], "holz"); var mo := Moebel.hol(s[0], s[1], s[2]); var lo := Vector3.ONE * 1e9; var hi := -lo; for e in mo.v: lo = lo.min(e); hi = hi.max(e)
+	var g := hi - lo; var ze := Vector3(maxf(0.3, g.x / 2.4), maxf(0.3, g.y / 2.4), maxf(0.3, g.z / 1.9)); var teile := {}
+	for t in range(0, mo.v.size() - 2, 3): var c := Vector3i((((mo.v[t] + mo.v[t + 1] + mo.v[t + 2]) / 3.0 - lo) / ze).floor()); (teile.get_or_add(c, []) as Array).append(t)
+	var l := teile.values(); l.sort_custom(func(x, y): return x.size() > y.size()); var wo: Transform3D = Transform3D(s[3].basis, o + s[3].origin)
+	for x in l.slice(0, 9):
+		var t := Moebel.new(); var a0 := Vector3.ONE * 1e9; var a1 := -a0; for f in x: for e in 3: a0 = a0.min(mo.v[f + e]); a1 = a1.max(mo.v[f + e])
+		var c := (a0 + a1) * 0.5; for f in x: for e in 3: t.v.append(mo.v[f + e] - c); t.n.append(mo.n[f + e]); t.uv.append(mo.uv[f + e]); t.ex.append(Vector2(mo.ex[f + e].x, 0)); t.c.append(mo.c[f + e])
+		var v := wo * c - q; v.y = maxf(0.1, v.y); h.zerst._flieg({"mesh": t.netz(_mat_r), "b": Basis(), "m": c, "hb": ((a1 - a0) * 0.5).max(Vector3.ONE * 0.025)}, wo, wo.basis.get_scale().x, stoff, v.normalized() * wucht * randf_range(0.6, 1.2) + Vector3(0, wucht * 0.4, 0), 14.0)
+	h.zerst._klang(stoff, mi, 1.0); if stoff == "holz": Ton.bei("ast", mi, 0.6)
+	h.fx("staub", mi + Vector3(0, 0.5, 0)); if not tot or randf() < 0.5: h.zerst._beute("kiste" if s[0] in ["kiste", "kistenstapel", "fass", "faesser", "truhe"] else "korb" if s[0] in ["korb", "sack"] else "vase" if stoff == "ton" else "holz" if stoff == "holz" and randf() < 0.4 else "", mi)
+	_schatten(); if a[3] > 0: _leuchten()
+var _schimpf := 0.0
+func _empoert(q: Vector3) -> void:
+	var b = h.zeuge(q); if b == null: return
+	if _z < _schimpf: return
+	_schimpf = _z + 6.0; S.verbrechen(zone, 6, "Sachbeschädigung"); h.ui.ruf(b, ["Meine Einrichtung!", "Das war ein Erbstück!", "Hast du sie noch alle?", "Das bezahlst du!", "RAUS HIER!"].pick_random())
+	for w in h.leute.values(): if w.wache and w.lebt() and w.position.distance_to(q) < 12.0: w.st = "kampf"; w.opfer = null
+func _leuchten() -> void:
+	# Flammen, Lichthöfe und Lichtquellen neu bestimmen (nach jedem zerbrochenen Leuchter)
+	for n in _lichter: n.queue_free()
+	_lichter.clear(); var m := _flammen; if m.fl.is_empty() and rb.fenster.is_empty(): return
+	var weg := {}; for i in _zu: if _ab.has(i): for k in _ab[i][3]: weg[_ab[i][2] + k] = true
+	quellen.clear(); for x in pool: x.q = null
+	_pt = 0.0; var r := _r.state; _r.seed = hash(hid) + 5; _lichtnetz(m, weg); _r.state = r
 func oeffne() -> bool: return false
 func lohn() -> void: pass
 func auftrag() -> Dictionary:
@@ -190,15 +263,15 @@ func _ready() -> void:
 		_aussen = {"_": 1}
 		for k in h.leute: _aussen[k] = h.leute[k]; h.leute[k].visible = false
 	h.leute.clear(); _dingliste(); var m := Moebel.new(); m.ao = false
-	bau_ = [_huelle.bind(m), _dach.bind(m)]
+	_alt_kaputt(); bau_ = [_huelle.bind(m), _dach.bind(m)]
 	for i in range(0, rb.stuecke.size(), 4): bau_.append(_moebel.bind(m, i))
-	bau_.append_array([func(): _stell_netz(m.netz(_mat_r)), _lichtnetz.bind(m), _schatten, _regal_beweglich, _lampen])
+	bau_.append_array([func(): _netz_r = _stell_netz(m.netz(_mat_r)); m.v.clear(); m.n.clear(); m.uv.clear(); m.ex.clear(); m.c.clear(); _flammen = m, _leuchten, _schatten, _regal_beweglich, _lampen])
 	for x in rb.extra: bau_.append(func(): var e := _stell(x[0], Vector3.ZERO); e.transform = x[1])
 	for b in _wer(): bau_.append(_einzug.bind(b))
 	bau_.append(_feinde)
 func _stell_netz(m: Mesh, mat: Material = null) -> MeshInstance3D: var n := MeshInstance3D.new(); n.mesh = m; n.material_override = mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); return n
 func _moebel(m: Moebel, i: int) -> void:
-	for j in range(i, mini(i + 4, rb.stuecke.size())): var s: Array = rb.stuecke[j]; m.dazu(Moebel.hol(s[0], s[1], s[2]), s[3])
+	for j in range(i, mini(i + 4, rb.stuecke.size())): var s: Array = rb.stuecke[j]; var a := m.v.size(); var fa := m.fl.size(); if not _zu.has(j): m.dazu(Moebel.hol(s[0], s[1], s[2]), s[3]); _ab[j] = [a, m.v.size() - a, fa, m.fl.size() - fa]
 	if Moebel.lager.size() > 110: Moebel.lager.clear()
 func _eck(w: Dictionary, u: float, y: float, tief := 0.0) -> Vector3: var p: Vector2 = w.o + w.d * u - w.n * tief; return Vector3(p.x, y, p.y)
 func _huelle(m: Moebel) -> void:
@@ -350,20 +423,21 @@ func _dach(m: Moebel) -> void:
 		for sg in [-1.0, 1.0]: var l2 := s * 0.52; m.k(Vector3(d * 0.6, d * 0.7, l2) if rb.first else Vector3(l2, d * 0.7, d * 0.6), pk.call(a, sg * s * 0.21, hh + ho_ * 0.30), Vector3(-sg * 0.78, 0, 0) if rb.first else Vector3(0, 0, sg * 0.78), Moebel.HOLZ, hz * 0.8)
 
 # ── Flammen, Lichthöfe, Fensterlicht, Staub ──
-func _lichtnetz(m: Moebel) -> void:
+func _lichtnetz(m: Moebel, weg: Dictionary) -> void:
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var x := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
 	var tafel := func(p: Vector3, b: float, art: float, f: Color) -> void:
 		var k := v.size(); for q in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: v.append(p); u.append(q); x.append(Vector2(b, art)); c.append(f)
 		ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	var gr := []            # Kerzen zu Gruppen zusammenfassen
-	for f in m.fl:
-		if tot and _r.randf() < 0.93 or not warm and f[2] < 0.4: continue
+	for fi in m.fl.size():
+		if weg.has(fi): continue
+		var f: Array = m.fl[fi]; if tot and _r.randf() < 0.86: continue
 		if f[2] >= 0.4 and tot: continue
 		tafel.call(f[0], f[1], 0.0, Color(1, 1, 1, f[2])); var da := false
 		if f[2] >= 0.4: tafel.call(f[0] + Vector3(0, f[1] * 0.5, 0), f[1] * 3.4, 1.0, Color(1.0, 0.45, 0.14, 0.42)); continue
 		for g in gr: if g[0].distance_to(f[0]) < 1.1: g[0] = (g[0] * g[1] + f[0]) / (g[1] + 1.0); g[1] += 1.0; da = true; break
 		if not da: gr.append([f[0], 1.0])
-	for g in gr: tafel.call(g[0] + Vector3(0, 0.05, 0), 0.55 + 0.25 * sqrt(g[1]), 1.0, Color(1.0, 0.62, 0.28, 0.34)); quellen.append({"p": g[0] + Vector3(0, 0.12, 0), "f": Color(1.0, 0.70, 0.42), "st": 1.0 + 0.35 * minf(4.0, g[1]), "rw": 6.5 if rb.h < 4.0 else 9.0, "art": 1})
+	for g in gr: tafel.call(g[0] + Vector3(0, 0.05, 0), 0.55 + 0.25 * sqrt(g[1]), 1.0, Color(1.0, 0.62, 0.28, 0.34)); quellen.append({"p": g[0] + Vector3(0, 0.12, 0), "f": Color(1.0, 0.70, 0.42), "st": 0.95 + 0.30 * minf(4.0, g[1]), "rw": 7.5 if rb.h < 4.0 else 10.0, "art": 1})
 	if not tot: for f in rb.feuer: quellen.append({"p": f.p + Vector3(f.n.x, 0, f.n.y) * 0.75 + Vector3(0, 0.45, 0), "f": Color(1.0, 0.63, 0.34), "st": 3.4 * f.st, "rw": 10.0 if rb.h < 4.0 else 13.0, "art": 0})
 	# Fenster: Lichtfleck am Boden, Strahl, Staub
 	var fl := 0
@@ -384,12 +458,15 @@ func _lichtnetz(m: Moebel) -> void:
 			ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 		for i in 7: tafel.call(p + (n + schr) * _r.randf_range(0.5, 2.2) + d * _r.randf_range(-0.5, 0.5) + Vector3(0, _r.randf_range(0.5, 1.8), 0), _r.randf_range(0.012, 0.028), 3.0, Color(1, 1, 1, 0.5))
 	if v.is_empty(): return
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = x; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var ms := ArrayMesh.new(); ms.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi2 := _stell_netz(ms, _mat_l); mi2.extra_cull_margin = 3.0
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = x; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var ms := ArrayMesh.new(); ms.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi2 := _stell_netz(ms, _mat_l); mi2.extra_cull_margin = 3.0; _lichter.append(mi2)
 # ── Bodenschatten unter Möbeln, Spinnweben ──
 func _schatten() -> void:
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var x := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
-	for s in rb.stuecke:
-		var m: Array = Moebelmasse.M[s[0]]; var t: Transform3D = s[3]; if absf(t.origin.y) > 0.05 or m[2] < 0.15 or m[3] == 0 and m[2] > 1.5: continue
+	if _schattennetz: _schattennetz.queue_free(); _schattennetz = null
+	var rs := _r.state; _r.seed = hash(hid) + 6
+	for si in rb.stuecke.size():
+		if _zu.has(si): continue
+		var s: Array = rb.stuecke[si]; var m: Array = Moebelmasse.M[s[0]]; var t: Transform3D = s[3]; if absf(t.origin.y) > 0.05 or m[2] < 0.15 or m[3] == 0 and m[2] > 1.5: continue
 		var k := v.size(); var hb: float = m[0]; var tf: float = m[1]; var st := 0.62 if m[3] == 1 else 0.42; var ra := 0.30 if m[3] == 1 else 0.16
 		for q in [[0.03, st], [-ra, 0.0]]:
 			for e in [Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 1)]: v.append(t * Vector3(e.x * (hb - q[0]), 0, (q[0] if e.y == 0 else tf - q[0])) + Vector3(0, 0.014, 0)); u.append(Vector2.ZERO); x.append(Vector2.ZERO); c.append(Color(0, 0, 0, q[1]))
@@ -403,7 +480,8 @@ func _schatten() -> void:
 				for q in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: v.append(p + a * q.x + b * q.y); u.append(q); x.append(Vector2(1, 0)); c.append(Color(1, 1, 1, 1))
 				ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	if v.is_empty(): return
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = x; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var ms := ArrayMesh.new(); ms.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _stell_netz(ms, _mat_s)
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = x; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var ms := ArrayMesh.new(); ms.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _schattennetz = _stell_netz(ms, _mat_s); _r.state = rs
+var _schattennetz: MeshInstance3D
 func _regal_beweglich() -> void:
 	if rb.geheim.is_empty(): return
 	var s: Array = rb.geheim.stueck; schrank_n = _stell_netz(Moebel.hol(s[0], s[1], s[2]).netz(_mat_r)); schrank_n.transform = s[3]
@@ -428,10 +506,10 @@ func _process(dt: float) -> void:
 		while bau_.size() and Time.get_ticks_usec() - a < 7000: var b: int = Time.get_ticks_usec(); (bau_.pop_front() as Callable).call(); _bild_max = maxf(_bild_max, (Time.get_ticks_usec() - b) * 0.001)
 		_bauzeit += (Time.get_ticks_usec() - a) * 0.001; h.ui.schwarz = maxf(h.ui.schwarz, 1.12)
 	var e: Environment = h.u.umg; var ff := _fensterfarbe(); var hell := ff.get_luminance(); var kalt := Color(0.40, 0.47, 0.60); var ta := Leute.tal(zone)
-	h.u.kuppel.render_target_update_mode = SubViewport.UPDATE_DISABLED; if h.u.traglicht: h.u.traglicht.visible = true; h.u.traglicht.light_energy = 0.55; h.u.traglicht.light_color = Color(1.0, 0.86, 0.72) if not tot else Color(0.7, 0.82, 1.0); h.u.traglicht.position = h.held.kam.global_position.lerp(h.held.position + Vector3(0, 2.0, 0), 0.6)
+	h.u.kuppel.render_target_update_mode = SubViewport.UPDATE_DISABLED; var nacht := 1.0 - smoothstep(0.05, 0.55, hell); if h.u.traglicht: h.u.traglicht.visible = true; h.u.traglicht.light_energy = 0.55 + 0.15 * nacht; h.u.traglicht.light_color = Color(1.0, 0.86, 0.72) if not tot else Color(0.7, 0.82, 1.0); h.u.traglicht.position = h.held.kam.global_position.lerp(h.held.position + Vector3(0, 2.0, 0), 0.6)
 	for l in h.u.lichter: l.visible = false
-	var gross := rb.h > 4.0; e.background_color = Color(0.006, 0.006, 0.008); e.fog_sky_affect = 0.0; e.ambient_light_color = Color(0.62, 0.52, 0.44).lerp(Color(0.80, 0.84, 0.92), minf(1.0, hell * 0.85)) if not tot else kalt.lerp(Color(0.70, 0.78, 0.88), hell); e.ambient_light_energy = (0.46 if warm else 0.17) + 0.42 * hell + (0.10 if gross else 0.0) + (0.36 - 0.22 * minf(1.0, hell) if tot else 0.0)
-	e.fog_density = 0.004 if not tot else 0.03; e.fog_light_color = (Color(0.10, 0.075, 0.05) if not tot else Color(0.09, 0.11, 0.14)) * (0.4 + hell); e.tonemap_exposure = 1.05; e.adjustment_contrast = 1.06; e.adjustment_saturation = 1.04 if ta != "D" else 0.86
+	var gross := rb.h > 4.0; e.background_color = Color(0.006, 0.006, 0.008); e.fog_sky_affect = 0.0; e.ambient_light_color = Color(1.0, 0.84, 0.66).lerp(Color(0.92, 0.93, 0.96), minf(1.0, hell * 0.85)) if not tot else kalt.lerp(Color(0.70, 0.78, 0.88), hell); e.ambient_light_energy = 0.40 + 0.06 * nacht + (0.10 if gross else 0.0) + (0.25 if tot else 0.0)
+	e.fog_height_density = 0.0; e.fog_density = 0.004 if not tot else 0.012; e.fog_light_color = (Color(0.10, 0.075, 0.05) if not tot else Color(0.09, 0.11, 0.14)) * (0.4 + hell); e.tonemap_exposure = 1.05; e.adjustment_contrast = 1.06; e.adjustment_saturation = 1.04 if ta != "D" else 0.86
 	_mat_r.set_shader_parameter("fenster", ff * 1.5); _mat_l.set_shader_parameter("fenster", ff * smoothstep(0.12, 0.6, hell)); _mat_l.set_shader_parameter("feuer", 0.95 + 0.08 * sin(_z * 8.0))
 	_licht(dt, ff, hell); _kamera_nah()
 	if musik: musik.volume_db = linear_to_db(maxf(0.0002, float(S.d.opt.musik) * (0.55 if h.zustand != "rede" else 0.2) * minf(1.0, _z * 0.7) * (0.0 if not h.ruhig else 1.0)))
@@ -628,7 +706,6 @@ func _beute(d: Dictionary, wert: float, was: String, strafe: int) -> void:
 			if b.wache and b.lebt() and b.position.distance_to(d.p) < 14.0: b.st = "kampf"; b.opfer = null
 			elif b == z and not b.wache and randf() < 0.4: b.angst()
 	else:
-		S.verbrechen(zone, maxi(4, strafe / 4), was)
 		for b in h.leute.values(): if b.b.get("innen", {}).get("art", "") == "schlaf" and b.lebt() and randf() < 0.3: b.wecke(); h.ui.ruf(b, InnenTexte.WACH[randi() % 3]); break
 func _regal_auf(sofort: bool) -> void:
 	var g := rb.geheim; var d := Vector3(g.d.x, 0, g.d.y) * 1.38; var k: Array = rb.boxen[g.box]

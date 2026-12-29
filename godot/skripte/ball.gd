@@ -77,7 +77,11 @@ func einschlag(p: Vector3, el: String, rg: int, w, n: float) -> void:
 		_: h.fx("schatten", p); Ton.bei("hit", p, 0.7)
 	if w != null and is_instance_valid(w) and w.lebt() and rg > 0: wirkung(w, el, p, n)
 	if el == "blitz" and w != null and is_instance_valid(w): _springt(w, p, n)
-	if not knall: return
+	if not knall:
+		# auch der einfache Ball zerbricht Kleines und hinterlässt Spuren an Bäumen und Hauswänden
+		if h.kerker != null: h.kerker.schlag_an(p, 0.9, 1.0 + 0.5 * maxi(0, rg - 1))
+		else: h.lose.stoss(p, 1.3, 130.0); h.zerst.knall(p, 1.0, 0.18 + 0.05 * rg, true)
+		return
 	# Ab Rang 3 platzt der Ball, ab Rang 5 halten auch Hauswände nicht mehr
 	var r := 2.1 + 0.35 * (rg - 3); Ton.bei("explosion1" if rg >= 5 else "boom", p, 0.7)
 	for x in h.wesen.duplicate():
@@ -85,8 +89,9 @@ func einschlag(p: Vector3, el: String, rg: int, w, n: float) -> void:
 		var d: Vector3 = x.position - p; d.y = 0; if d.length() < r + x.rad: h.schlag(x, n * 0.45, p, 0.45); if x.lebt(): wirkung(x, el, p, n)
 	if h.kerker != null:
 		if h.kerker.has_method("hieb"): h.kerker.hieb(p)
+		h.kerker.schlag_an(p, r * 0.8, 1.0 + 0.6 * (rg - 2), true)
 	else:
-		h.lose.stoss(p, r * 1.2, 260.0 + 120.0 * (rg - 3)); h.zerst.knall(p, r * (0.75 if rg < 5 else 1.0), [0.22, 0.32, 0.55][mini(rg, 5) - 3], true, rg >= 5)
+		h.lose.stoss(p, r * 1.2, 260.0 + 120.0 * (rg - 3)); h.zerst.knall(p, r * (0.75 if rg < 5 else 1.0), [0.28, 0.40, 0.55][mini(rg, 5) - 3], true)
 		if p.y - bo.y < 2.2: h.wetter.truemmer(bo, 1.0 if el in ["feuer", ""] else 0.0, Color(0.16, 0.12, 0.08)); h.fx("staub", bo); if rg >= 5: h.wetter.krater(bo, 1.5, 0.5, 1.0 if el == "feuer" else 0.0)
 func wirkung(w, el: String, von: Vector3, n: float) -> void:
 	if el == "": return
