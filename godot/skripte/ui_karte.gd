@@ -42,7 +42,8 @@ func _draw() -> void:
 		var p := bild(o.x, o.z); if not Rect2(Vector2.ZERO, size).grow(40).has_point(p): continue
 		var da: bool = o.id in S.d.orte; var gb := (40.0 if o.has("stadt") else 34.0 if o.has("dorf") else 27.0 if not o.has("klein") else 20.0) * gr
 		if wahl.get("id", "") == o.id: draw_arc(p, gb * 0.72, 0, TAU, 28, Color(1, 0.9, 0.6), 3.0, true)
-		if da: draw_circle(p, gb * 0.50, Color(0.07, 0.04, 0.05, 0.62)); St.mal(self, "i_schloss" if o.has("stadt") else "i_haus" if o.has("dorf") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort", p, gb * 0.86, Color(1.15, 1.1, 1.0)); _name(p, o, voll, gb)
+		if da and o.has("stadt") and z > 3.0: _name(p + Vector2(0, -26), o, [], gb); continue
+		if da: draw_circle(p, gb * 0.50, Color(0.07, 0.04, 0.05, 0.62)); St.mal(self, "i_haus" if o.has("stadt") else "i_haus" if o.has("dorf") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort", p, gb * 0.86, Color(1.15, 1.1, 1.0)); _name(p, o, voll, gb)
 		elif not voll.any(func(v): return v.grow(4).has_point(p)): _t(p + Vector2(0, 7), "?", int(21 * gr), Color(0.85, 0.80, 0.72, 0.8))
 	for i in ks.size(): var p := bild(ks[i].v[0], ks[i].v[1]) + Vector2(-29, 2) * gr; draw_circle(p, 12 * gr, Color(0.34, 0.06, 0.04)); draw_arc(p, 12 * gr, 0, TAU, 22, St.GOLD, 1.8, true); _t(p + Vector2(0, 6 * gr), ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i], int(16 * gr), Color.WHITE, "alegreya-700")
 	for e in Neben.ziele(h): if e.has("p") and e.id != h.auftrag.get("id", ""): _kreis(e, Color(0.62, 0.80, 1.0), 0.8)

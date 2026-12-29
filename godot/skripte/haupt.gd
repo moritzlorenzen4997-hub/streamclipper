@@ -831,15 +831,18 @@ func _kata(dt: float) -> void:
 		if tornado: tornado.queue_free(); tornado = null
 		return
 	u.regen = move_toward(u.regen, 0.6 if katart in [0, 3] else 0.1, dt * 0.15); katas -= dt; var p := held.position; if zustand != "spiel": return
+	# In Dörfern und Städten bleiben die Naturgewalten draußen
+	var dorf := false
+	for z in W.orte_(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < maxf(50.0, float(z.get("r", 40.0)) + 8.0): dorf = true
 	if katas <= 0.0:
-		katart = (katart + 1) % 5; katas = [22.0, 20.0, 9.0, 26.0, 30.0][katart]; S.sag(["Gewitter! Bleib in Bewegung, der Blitz sucht sich, was stillsteht.", "Der Vulkan spuckt Glut! Nicht stehen bleiben.", "Die Erde bebt!", "Ein Tornado! Lauf.", "Das Meer zieht sich zurück. Bergauf, schnell!"][katart], "auftrag"); if katart in [1, 2]: Ton.spiel(["vulkan", "beben"][katart - 1], 1.0)
-	var dorf := Vector2(p.x - W.dorf("S").v[0], p.z - W.dorf("S").v[1]).length() < 50
-	if katart != 3 and tornado: tornado.queue_free(); tornado = null
+		katart = (katart + 1) % 5; katas = [22.0, 20.0, 9.0, 26.0, 30.0][katart]; if not dorf: S.sag(["Gewitter! Bleib in Bewegung, der Blitz sucht sich, was stillsteht.", "Der Vulkan spuckt Glut! Nicht stehen bleiben.", "Die Erde bebt!", "Ein Tornado! Lauf.", "Das Meer zieht sich zurück. Bergauf, schnell!"][katart], "auftrag"); if katart in [1, 2]: Ton.spiel(["vulkan", "beben"][katart - 1], 1.0)
+	if (katart != 3 or dorf) and tornado: tornado.queue_free(); tornado = null
 	match katart:
 		0: if not dorf: wetter.gewitter(dt)
 		1: if not dorf: wetter.vulkan(dt)
 		2: if not dorf: wetter.beben(dt)
 		3:
+			if dorf: return
 			if tornado == null: tornado = _tornado(); add_child(tornado); tornado.position = _platz(p + Vector3(60, 0, 30))
 			var v: Vector3 = p + Vector3(sin(zeit * 0.4) * 22, 0, cos(zeit * 0.33) * 22) - tornado.position; v.y = 0; tornado.position += v.limit_length(1.0) * dt * 5.2; tornado.position.y = W.H(tornado.position.x, tornado.position.z); var d: Vector3 = tornado.position - p; d.y = 0; if d.length() < 15: held.position = W.geh(held.position, d.normalized() * dt * (15 - d.length()) * 0.42, 0.4)
 			if d.length() < 2.6: held.schaden(12, tornado.position); held.position = W.geh(held.position, -d.normalized() * 1.5, 0.4)

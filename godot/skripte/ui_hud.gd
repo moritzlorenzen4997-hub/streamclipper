@@ -345,7 +345,7 @@ func _selten() -> void:
 	_nah.clear(); if W.kerker != null: _gebiet = "#"; return
 	if _orte.is_empty():
 		for z in W.info.zonen: _orte.append([z.id, Vector3(z.v[0], 0, z.v[1]), z.dorf, float(z.r) * 1.1, "i_haus"])
-		for o in W.info.poi: _orte.append([o.id, Vector3(o.x, 0, o.z), o.name, maxf(28.0, float(o.get("r", 20)) * 1.1), "i_schloss" if o.has("stadt") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort"])
+		for o in W.info.poi: _orte.append([o.id, Vector3(o.x, 0, o.z), o.name, maxf(28.0, float(o.get("r", 20)) * 1.1), "i_haus" if o.has("stadt") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort"])
 	var l := []; var hier := ""
 	for o in _orte:
 		var q := Vector2(o[1].x - p.x, o[1].z - p.z).length(); if q < 260.0 and q > 14.0: l.append([q, o[1], o[4], o[0] in S.d.orte])
