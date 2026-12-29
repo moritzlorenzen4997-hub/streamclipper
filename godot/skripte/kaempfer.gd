@@ -9,7 +9,7 @@ const ROLLE := {
 	"heiler": {"n": "Heiler", "d": 0.75, "hp": 1.1, "v": 4.2, "r": 2.3, "takt": 1.3, "fern": 6.5, "heilt": 1}}
 # Bewegungen, die übers Netz gehen; die Nummer ist der Platz in der Liste, darum nur hinten anfügen
 const ANI := ["steh", "geh", "lauf", "renn", "hieb", "hieb2", "hieb3", "rolle", "magie", "treffer", "trink", "rede", "slam", "tod", "tod2", "tod3", "schleuder", "stich", "stoss", "schuss", "bogen", "stab", "wirbel", "zauber", "jubel", "bet", "kampf", "kampflauf", "zwei", "zwei2", "axthieb", "dolch"]
-const ERSATZ := {"rolle": "kampflauf", "magie": "zwei2", "slam": "axthieb", "trink": "bet", "renn": "kampflauf", "steh": "kampf", "lauf": "kampflauf", "tod2": "tod"}
+const ERSATZ := {"rolle": "kampflauf", "magie": "zwei2", "slam": "zwei", "trink": "bet", "renn": "kampflauf", "steh": "kampf", "lauf": "kampflauf", "tod2": "tod"}
 var steuer := "ki"
 var eid := 0
 var besitzer := 0
@@ -179,7 +179,7 @@ func _ki(dt: float) -> void:
 			if ro.has("heilt") and cd <= 0.0: var q = arena.wund(seite) if arena else h.held if S.d.hp < S.max_hp() * 0.6 else null; if q: _z = q; _denk = 1.0; _tu("heil", 0.9); fig.in_zeit(_an("magie"), 0.9); return
 			var nah: bool = l < float(ro.r) + zrad * 0.5
 			if cd <= 0.0 and nah:
-				if (ro.has("slam") and randf() < 0.35) or (ro.has("nova") and randf() < 0.6): _tu("ring", 1.1 - 0.25 * guete); fig.in_zeit(_an("slam"), dauer); return
+				if (ro.has("slam") and randf() < 0.35) or (ro.has("nova") and randf() < 0.6): _tu("ring", 1.1 - 0.25 * guete); fig.in_zeit(_an("slam"), dauer, 0.62); return
 				folge = 0; laenge = 1 + int(randf() < 0.3 + 0.7 * guete) + int(randf() < guete); _hieb(schau); return
 			if cd <= 0.0 and ro.has("fern") and l < 22.0 and l > 3.0: yaw = schau; _tu("schuss", 0.85); fig.in_zeit(_an("magie") if not _npc or rolle != "schuetze" else "bogen", 0.85); Ton.bei("cast", position, 0.5); return
 			# Stellung: nahe heran, fern auf Abstand, dabei seitlich kreisen
@@ -217,7 +217,7 @@ func _ki(dt: float) -> void:
 		"trink": if tt > dauer: hp = minf(mhp, hp + mhp * 0.3); h.fx("heil", position + Vector3(0, 1, 0)); _frei(0.3)
 		_: if tt > dauer: _frei(0.25)
 func _frei(c: float) -> void: tun = "frei"; tt = 0.0; cd = c * ro.takt * (1.3 - 0.6 * guete)
-func _hieb(schau: float) -> void: _tu("schlag", (0.98 if folge == 2 else 0.86) - 0.26 * guete); yaw = lerp_angle(yaw, schau, 0.6); fig.in_zeit(_an(["hieb", "hieb2", "hieb3"][folge]), dauer)
+func _hieb(schau: float) -> void: _tu("schlag", (0.98 if folge == 2 else 0.86) - 0.26 * guete); yaw = lerp_angle(yaw, schau, 0.6); fig.in_zeit(_an(["hieb", "hieb2", "hieb3"][folge]), dauer, 0.42)
 func _ausweichen(l: float, r: Vector3) -> bool:
 	# einmal je gegnerischem Schlag würfeln, nicht jedes Bild
 	var hieb: bool = _z is Held and _z.st == "schlag"; var zt: float = _z.t if hieb else 9.0; var neu := hieb and zt < _hieb_alt; _hieb_alt = zt; if not neu or l > 3.6 or roll_cd > 0.0 or randf() > 0.12 + 0.55 * guete: return false

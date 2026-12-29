@@ -48,7 +48,7 @@ static func takt(w, dt: float, dz: float) -> void:
 		w.begonnen = true; w.hilf_t = b.hilf[2] * 0.7; h.ui.ruf(w, b.rede[0]); Ton.bei("roar", w.position, 1.0); return
 	var ph := clampi(int((1.0 - w.hp / w.mhp) * n), 0, n - 1)
 	if ph > w.bphase and w.st != "phase" and w.luft == 0.0:
-		w.bphase = ph; w.st = "phase"; w.t = 0.0; w.dreh = 0.0; w.phase = 0; w.fig.in_zeit(w.tak._clip(["slam", "axthieb", "magie", "angriff2", "jubel", "angriff", "hieb"]), 1.3); h.ui.ruf(w, b.rede[mini(ph, b.rede.size() - 1)]); Ton.bei("roar", w.position, 1.2); return
+		w.bphase = ph; w.st = "phase"; w.t = 0.0; w.dreh = 0.0; w.phase = 0; w.fig.in_zeit(w.tak._clip(["slam", "zwei", "magie", "angriff2", "jubel", "angriff", "hieb"]), 1.3); h.ui.ruf(w, b.rede[mini(ph, b.rede.size() - 1)]); Ton.bei("roar", w.position, 1.2); return
 	if w.st == "phase": return
 	w.hilf_t -= dt * (1.0 + 0.15 * w.bphase)
 	if w.hilf_t <= 0.0: w.hilf_t = b.hilf[2] * randf_range(0.85, 1.25); helfer(w)

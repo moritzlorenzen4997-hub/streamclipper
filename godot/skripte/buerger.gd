@@ -176,7 +176,7 @@ func _kunst(k: String, _dz: float) -> void: _seq = Zuege.SEQ[k]; _si = -1; _naec
 func pariert(p: Vector3) -> void: phase = 0; t = 0.0; cd = 1.5; var r := (position - p).normalized(); fig.in_zeit(fig.treffclip(r), 0.8); fig.ruck(r, 1.2)
 func _naechster() -> void:
 	_si += 1; if _si >= _seq.size(): phase = 0; cd = randf_range(0.8, 1.7); _seite = -_seite; return
-	phase = 1; t = 0.0; var e: Dictionary = _seq[_si]; for c in e.c: if fig.hat(c): fig.in_zeit(c, e.t); break
+	phase = 1; t = 0.0; var e: Dictionary = _seq[_si]; for c in e.c: if fig.hat(c): fig.in_zeit(c, e.t, e.get("h", 0.5) if e.get("h", 0.5) < 1.0 else 0.0); break
 func _schwertkunst(dt: float, zp: Vector3, o) -> void:
 	var e: Dictionary = _seq[_si]; var q: float = t / e.t; var tr: float = e.get("h", 0.5); var v := zp - position; v.y = 0; var vor: float = e.get("v", 0.0); var s: float = e.get("s", 0.0)
 	if q < minf(tr, 0.6) * 0.85 and not e.has("g"): yaw = lerp_angle(yaw, atan2(v.x, v.z), minf(1.0, dt * 8.0))

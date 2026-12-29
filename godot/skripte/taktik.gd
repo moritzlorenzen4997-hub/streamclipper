@@ -16,7 +16,7 @@ const ZUEGE := {
 const FECHTER := {"jaeger": 0.45, "gauner": 0.18, "einauge": 0.15, "graf": 0.5, "mundschenk": 0.5, "frostkoenig": 0.3, "aufgeschoben": 0.35, "gaertnerin": 0.25}
 # Wie oft wird ein Hieb des Helden vermieden? Schwerfällige weichen nie aus
 const FLINK := {"gauner": 0.42, "brand": 0.45, "skelett": 0.32, "wolf": 0.46, "ranke": 0.28, "jaeger": 0.52, "einauge": 0.18, "hagen": 0.18, "graf": 0.25, "mundschenk": 0.3, "gaertnerin": 0.3, "leerseite": 0.35, "ertrunkene": 0.2, "grossmutter": 0.2, "aufgeschoben": 0.15, "graumaul": 0.18, "alter": 0.15, "frostkoenig": 0.08, "gloeckner": 0.06}
-const CLIP := {"hieb": ["hieb", "hieb2", "hieb3", "angriff"], "sprung": ["axthieb", "slam", "angriff2", "hieb3", "hieb"], "stoss": ["stoss", "hieb", "angriff"], "wirbel": ["zwei", "hieb3", "hieb"], "welle": ["axthieb", "slam", "angriff2", "hieb3", "hieb"], "fels": ["schleuder", "magie", "hieb3"], "wurzel": ["magie", "hieb3"], "faecher": ["magie", "schleuder", "hieb2"], "ruf": ["magie", "bet", "jubel", "steh2", "steh"], "wucht": ["slam", "axthieb", "magie", "angriff2", "hieb3", "hieb"]}
+const CLIP := {"hieb": ["hieb", "hieb2", "hieb3", "angriff"], "sprung": ["zwei", "slam", "angriff2", "hieb3", "hieb"], "stoss": ["stoss", "hieb", "angriff"], "wirbel": ["zwei4", "hieb3", "hieb"], "welle": ["zwei", "slam", "angriff2", "hieb3", "hieb"], "fels": ["wurf", "magie", "hieb3"], "wurzel": ["magie", "hieb3"], "faecher": ["magie", "wurf2", "hieb2"], "ruf": ["magie", "bet", "jubel", "steh2", "steh"], "wucht": ["slam", "zwei", "magie", "angriff2", "hieb3", "hieb"]}
 # Mehr und vielfältigere Angriffe, dafür je Treffer weniger Schaden. Anfänger werden zusätzlich geschont
 # Ab dem zweiten Gebiet (Stufe 9 bis 14) schlagen Gegner spürbar härter zu
 static func hart() -> float: var s := int(S.d.stufe); return lerpf(0.46, 0.68, clampf((s - 3) / 17.0, 0.0, 1.0)) * (1.0 + 0.22 * clampf((s - 8) / 6.0, 0.0, 1.0))
@@ -76,25 +76,25 @@ func beginne(k: String, zp: Vector3) -> void:
 	if zug in WUCHT or zug == "fels": h.ui.zahl(w.position + Vector3(0, w.hoch + 0.25, 0), "!", Color(1, 0.30, 0.18))
 	if Zuege.SEQ.has(k): seq = Zuege.SEQ[k]; n = seq.size(); _folge_an(); return
 	match k:
-		"fang": w.fig.in_zeit(_clip(CLIP.fels), 1.1); _ruf(0.6); h.fx("staub", w.position)
-		"hagel", "riss", "kreis", "sog": w.fig.in_zeit(_clip(CLIP.wucht), 1.5); _ruf(0.8); Ton.bei("cast", w.position, 0.6)
+		"fang": w.fig.in_zeit(_clip(CLIP.fels), 1.1, 0.46); _ruf(0.6); h.fx("staub", w.position)
+		"hagel", "riss", "kreis", "sog": w.fig.in_zeit(_clip(CLIP.wucht), 1.5, 0.48); _ruf(0.8); Ton.bei("cast", w.position, 0.6)
 		"heilen": w.fig.in_zeit(_clip(CLIP.ruf), 1.2); hp0 = w.hp; h.ui.zahl(w.position + Vector3(0, w.hoch, 0), "Heilt sich! Unterbrich es!", Color(0.55, 1.0, 0.6))
 		"graben": h.fx("staub", w.position); Ton.bei("dig" if w.koerper_() in ["knochen", "ranke", "asche"] else "cast", w.position, 0.6)
 		"parade": deckt = 1.5; w.st = "block"; w.fig.spiel("kampf" if w.fig.hat("kampf") else "steh")
-		"wurf": w.st = "wurf"; w.fig.in_zeit("magie" if w.fig.hat("magie") else "hieb2", 0.95)
-		"hieb": w.fig.in_zeit(["hieb", "hieb2", "hieb3"][randi() % 3] if w.fig.mensch else _clip(["slam", "hieb"] if w.a.has("stampf") and randf() < 0.5 else ["angriff", "hieb"]), au)
+		"wurf": w.st = "wurf"; w.fig.in_zeit("magie" if w.fig.hat("magie") else "wurf2", 0.95, 0.53)
+		"hieb": w.fig.in_zeit(["hieb", "hieb2", "hieb3", "hieb4", "arm1", "arm2"][randi() % 6] if w.fig.mensch else _clip(["slam", "hieb"] if w.a.has("stampf") and randf() < 0.5 else ["angriff", "hieb"]), au)
 		"kombo": n = 2 + int(w.stufe >= 4 and randf() < 0.6) + int(w.boss() and randf() < 0.5); _schlag()
 		"sprung":
 			# etwas vorhalten: dorthin springen, wo der Held gleich ist
-			var hv: Vector3 = Vector3(sin(h.held.yaw), 0, cos(h.held.yaw)) * minf(h.held.tempo, 6.0) * 0.35 if w.opfer == null else Vector3.ZERO; var s := _hin(zp + hv); ziel = w.position + s.limit_length(9.0 if not w.boss() else 12.0) * (1.0 - 0.8 / maxf(1.6, s.length())); w.fig.in_zeit(_clip(CLIP.sprung), 1.15 + 0.2 * int(schwer)); _ruf(0.7)
+			var hv: Vector3 = Vector3(sin(h.held.yaw), 0, cos(h.held.yaw)) * minf(h.held.tempo, 6.0) * 0.35 if w.opfer == null else Vector3.ZERO; var s := _hin(zp + hv); ziel = w.position + s.limit_length(9.0 if not w.boss() else 12.0) * (1.0 - 0.8 / maxf(1.6, s.length())); w.fig.in_zeit(_clip(CLIP.sprung), 1.15 + 0.2 * int(schwer), 0.8); _ruf(0.7)
 		"stoss": w.fig.in_zeit(_clip(CLIP.stoss), 0.95); _ruf(0.5)
-		"wirbel": w.fig.in_zeit(_clip(CLIP.wirbel), 1.25); _ruf(0.6)
+		"wirbel": w.fig.in_zeit(_clip(CLIP.wirbel), 1.25, 0.45); _ruf(0.6)
 		"ansturm": w.fig.spiel("steh2" if w.fig.hat("steh2") else "steh"); _ruf(0.9); h.fx("staub", w.position)
-		"welle": w.fig.in_zeit(_clip(CLIP.welle), 1.5); _ruf(0.8)
-		"fels": w.fig.in_zeit(_clip(CLIP.fels), 1.2); _ruf(0.5)
-		"faecher": w.fig.in_zeit(_clip(CLIP.faecher), 1.1); Ton.bei("cast", w.position, 0.5)
+		"welle": w.fig.in_zeit(_clip(CLIP.welle), 1.5, 0.57); _ruf(0.8)
+		"fels": w.fig.in_zeit(_clip(CLIP.fels), 1.2, 0.5); _ruf(0.5)
+		"faecher": w.fig.in_zeit(_clip(CLIP.faecher), 1.1, 0.55); Ton.bei("cast", w.position, 0.5)
 		"wurzel": w.fig.in_zeit(_clip(CLIP.wurzel), 1.2); n = 3 if w.boss() else 1; for j in n: _wurzel(zp + (Vector3.ZERO if j == 0 else Vector3(randf_range(-3.5, 3.5), 0, randf_range(-3.5, 3.5))), j * 0.28)
-func _folge_an() -> void: var e: Dictionary = seq[i]; w.t = 0.0; w.phase = 0; w.fig.in_zeit(_clip(e.c), e.t)
+func _folge_an() -> void: var e: Dictionary = seq[i]; w.t = 0.0; w.phase = 0; w.fig.in_zeit(_clip(e.c), e.t, e.get("h", 0.5) if e.get("h", 0.5) < 1.0 else 0.0)
 # Eine Schwertfolge: Schritt für Schritt aus der Tabelle
 func _folge(dt: float, dz: float, zp: Vector3, o) -> void:
 	var e: Dictionary = seq[i]; var q: float = w.t / e.t; var h_: float = e.get("h", 0.5); var v := _hin(zp)
@@ -120,7 +120,7 @@ func _folge(dt: float, dz: float, zp: Vector3, o) -> void:
 func _ruf(l: float) -> void: if w.art in ["wolf", "graumaul", "baer", "eber"]: Ton.bei("growl", w.position, l)
 func _wucht_r() -> float: return 1.7 + (1.0 if w.boss() else 0.7 if w.art in ["golem"] else 0.0) + w.rad * 0.4
 func _well_r() -> float: return float(Endgegner.zuege(w).get("welle", [0, 0, 5.0])[2]) + 0.4
-func _schlag() -> void: w.fig.in_zeit(["hieb", "hieb2", "hieb3"][i % 3] if w.fig.mensch else _clip(["hieb3", "angriff2", "hieb"] if i % 2 else ["hieb", "angriff"]), _takt())
+func _schlag() -> void: w.fig.in_zeit(["arm1", "hieb2", "hieb4", "arm3"][i % 4] if w.fig.mensch else _clip(["hieb3", "angriff2", "hieb"] if i % 2 else ["hieb", "angriff"]), _takt(), 0.45)
 func _takt() -> float: return 0.62 if not w.boss() and w.art != "golem" else 0.78
 func _ende(a: float, b: float) -> void:
 	w.st = "jagd"; w.t = 0.0; w.dreh = 0.0; w.cd = randf_range(a, b) * (0.82 - 0.004 * minf(50.0, w.stufe) - 0.07 * w.bphase if w.boss() else 1.0); if w.cd > 0.0 and randf() < 0.35 and FLINK.has(w.art) and not w.boss() and w.a.v > 0.0: springe(-_vor().rotated(Vector3.UP, randf_range(-0.6, 0.6)), 2.4)

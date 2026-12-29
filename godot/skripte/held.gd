@@ -30,6 +30,8 @@ var zug := Vector3.ZERO
 var rampe := 0.0
 var bar := 0.0
 var schwimmt := false
+var _flieh := 0.0
+var _yalt := 0.0
 var spur: MeshInstance3D
 var h: Haupt
 var cd := {}                 # Zauber -> Restsekunden
@@ -138,7 +140,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 			st = "rolle"; t = 0.0; Ton.spiel("roll"); fig.in_zeit("rolle", 0.6)
 			if l > 0.15: yaw = atan2(b.x, b.z)
 		elif e.schlag and (frei or (st == "schlag" and kombo < 2 and t / dauer > 0.6)) and sperre <= 0.0:
-			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < (0.8 if wf.art in ["bogen", "stab"] else 0.6) or st == "schlag" else 0; st = "schlag"; t = 0.0; schlagnr += 1; sturm = kombo == 2 and S.d.wut >= 1.0; dauer = ((1.0 if sturm else 1.3 if wf.art != "bogen" else 1.05) if kombo == 2 else 0.5 if wf.art != "bogen" else 0.58) / (float(wf.t) * (1.0 + 0.004 * int(S.att.geschick))); getroffen = false; gewirkt = false; var weit: bool = wf.art in ["bogen", "stab"]; fig.in_zeit("magie" if weit and kombo < 2 or wf.art == "bogen" else "hieb" if wf.art == "stich" and kombo < 2 else ["hieb", "hieb2", "hieb3"][kombo], dauer); var z = h.naechster(position, 28.0 if weit else 5.0, (kyaw + PI if weit else yaw) if l < 0.15 or weit else atan2(b.x, b.z), 0.55 if weit else -0.2)
+			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < (0.8 if wf.art in ["bogen", "stab"] else 0.6) or st == "schlag" else 0; st = "schlag"; t = 0.0; schlagnr += 1; sturm = kombo == 2 and S.d.wut >= 1.0; dauer = ((1.0 if sturm else 1.3 if wf.art != "bogen" else 1.05) if kombo == 2 else 0.5 if wf.art != "bogen" else 0.58) / (float(wf.t) * (1.0 + 0.004 * int(S.att.geschick))); getroffen = false; gewirkt = false; var weit: bool = wf.art in ["bogen", "stab"]; fig.in_zeit("magie" if weit and kombo < 2 or wf.art == "bogen" else "hieb" if wf.art == "stich" and kombo < 2 else ["hieb", "hieb2", "hieb3"][kombo], dauer, 0.36); var z = h.naechster(position, 28.0 if weit else 5.0, (kyaw + PI if weit else yaw) if l < 0.15 or weit else atan2(b.x, b.z), 0.55 if weit else -0.2)
 			if z == null and not weit and l < 0.15: z = h.naechster(position, 3.4, yaw, -1.01)
 			if z: yaw = atan2(z.position.x - position.x, z.position.z - position.z)
 			elif weit: yaw = kyaw + PI
@@ -148,7 +150,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 			if h.zauber.wirke(k):
 				wirkt = k; st = "magie"; t = 0.0; gewirkt = false; Ton.spiel("cast")
 				if k == "wirbel": fig.in_zeit("hieb3", 0.8)
-				elif k == "erdschlag": fig.in_zeit("slam", 0.8)
+				elif k == "erdschlag": fig.in_zeit("slam", 0.8, 0.42)
 				else: fig.in_zeit("magie", 0.75)
 				if k == "schritt": _sprung(b if l > 0.15 else Vector3(sin(yaw), 0, cos(yaw)))
 				var z = h.naechster(position, 24.0, kyaw + PI, 0.3); yaw = atan2(z.position.x - position.x, z.position.z - position.z) if z else kyaw + PI
@@ -198,7 +200,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	schritt_t += minf(echt, 9.0) * dt
 	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.schritt("wasser" if tief > 0.02 else "stein" if h.kerker or W.mask(position.x, position.z, 1) > 0.4 else "erde" if W.mask(position.x, position.z, 0) > 0.4 else "gras", laufart == "renn"); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
 	fig.schritt(dt, 0.0); _beine(dt, tempo if echt > tempo * 0.4 else 0.0); _arme(dt)
-	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
+	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); _flieh = lerpf(_flieh, clampf(absf(angle_difference(_yalt, fig.rotation.y)) / maxf(dt, 0.001) * 0.035, 0.0, 0.42), minf(1.0, dt * 7.0)); _yalt = fig.rotation.y; umhang.set_shader_parameter("flieh", _flieh); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
 	flamme.set_shader_parameter("kraft", (0.75 if S.waffe().m == "" else 0.5) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
 
