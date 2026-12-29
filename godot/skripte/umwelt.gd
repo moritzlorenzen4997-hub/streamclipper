@@ -153,7 +153,7 @@ func _spiegel(dt: float, kerk: bool) -> void:
 	_wn -= dt; _bild += 1; var k: Transform3D = kam.global_transform
 	if _wn <= 0.0:
 		_wn = 0.3; _wsicht = false
-		if not kerk and qual > 0:
+		if not kerk and qual > 0 and not W.info.get("staedte", []).any(func(s): return Vector2(s.v[0], s.v[1]).distance_to(Vector2(k.origin.x, k.origin.z)) < s.r):   # hinter Stadtmauern sieht man kein Wasser
 			for a in [-0.75, -0.4, 0.0, 0.4, 0.75]:
 				var v := -k.basis.z; v.y = 0; v = v.normalized().rotated(Vector3.UP, a)
 				for d: float in [4.0, 9.0, 18.0, 32.0, 55.0, 85.0, 130.0]:

@@ -11,11 +11,11 @@ STADT = [
     schloss=('burg', -56, -8, 0, 1.), huegel=[(-60, -8, 15, 4.5)], strassen=[(5.5, 1, [(94, 0), (60, 0), (24, 5), (-8, 2), (-32, -6), (-42, -8)]), (5, 1, [gpt(94, 257.14), gpt(70, 257.14), (-8, -44), (2, -20), (4, 0)]), (5, 1, [gpt(94, 102.86), gpt(70, 102.86), (-10, 44), (2, 22), (4, 6)]),
       (5, 0, [(46, 2), (52, -26), (36, -50), (4, -58), (-12, -56)]), (5, 0, [(48, 2), (54, 30), (34, 54), (4, 62), (-14, 60)]), (5, 0, [(-9, 42), (-34, 38), (-58, 34)]), (5, 0, [(-8, -44), (-32, -46), (-52, -48)]), (5, 0, [(-32, -6), (-36, 16), (-34, 38)])],
     laden=dict(gilde='halle', kramer='markt', taverne='taverne', schmied='schmiede', bank='ghaus_9', waffen='ghaus_1', juwelier='ghaus_3', schneider='ghaus_2', krauter='ghaus_5', tempel='tempel', ruestung='ghaus_7', stall='stall'),
-    haus=['ghaus_1', 'ghaus_6', 'ghaus_0', 'langhaus', 'ghaus_9', 'ghaus_8', 'langhaus', 'ghaus_4'], n=38, mitte=[('well_1_a', 0, 0, 0, 1.5, 2)], baum=['eiche3_1', 'birke_1', 'ahorn_0'], kram=['barrel_a', 'crate_a', 'handcart_1', 'bench_1', 'wood_pile', 'food_sack', 'hay_cart', 'woodcord'], turmhaus=['turm']),
+    haus=['ghaus_1', 'ghaus_6', 'ghaus_0', 'langhaus', 'ghaus_9', 'ghaus_8', 'langhaus', 'ghaus_4'], n=42, mitte=[('well_1_a', 0, 0, 0, 1.5, 2)], baum=['eiche3_1', 'birke_1', 'ahorn_0'], kram=['barrel_a', 'crate_a', 'handcart_1', 'bench_1', 'wood_pile', 'food_sack', 'hay_cart', 'woodcord'], turmhaus=['turm']),
   dict(id='stB', tal='B', name='Rosenthron', v=(1250., 1232.), k=26, m=1, a0=180., tore=[180, 276.923, 83.077], mauer='imauer', turm='iturm', tor='imauertor_auf', luecke=0, y=12., markt=(0, 48, 13.5),
     schloss=('mausoleum', 0, -4, 0, .8), huegel=[(0, 0, 27, 3.2), (0, 0, 69, 3.2)], strassen=[(5, 1, [(0, 48), (0, 26), (0, 14)]), (5, 1, bogen(48, 90, 450, 48)), (5, 1, [gpt(118, 180), gpt(80, 180), gpt(48, 180)]), (5, 1, [gpt(118, 276.923), gpt(80, 276.923), gpt(48, 276)]), (5, 1, [gpt(118, 83.077), gpt(80, 84), gpt(48, 90)]), (5, 0, bogen(80, 0, 360, 60)), (5, 1, [gpt(48, 0), gpt(80, 0)])],
     laden=dict(gilde='bhalle', kramer='bmarkt', taverne='taverne', juwelier='bhaus_0', schneider='bhaus_5', krauter='bhof', bank='blager', waffen='bhaus_3', ruestung='bhaus_9', schmied='bschmiede', tempel='btempel', stall='stall'),
-    haus=['bhaus_1', 'bhaus_4', 'bhaus_2', 'bhaus_6', 'bhaus_7', 'bhaus_3', 'bhaus_8'], n=40, mitte=[('statue_aphrodite_huge', 0, 0, PI, .62, 2)], baum=['kirsche_0', 'apfelbl_0', 'kirsche_0', 'birke_0'], kram=['vase', 'basket_celt_a', 'bench_1', 'produce_bin_a', 'amphorae', 'column_doric', 'mohn_0', 'lavendel_0', 'mohn_0', 'lavendel_0'], turmhaus=['bturm']),
+    haus=['bhaus_1', 'bhaus_4', 'bhaus_2', 'bhaus_6', 'bhaus_7', 'bhaus_3', 'bhaus_8'], n=43, mitte=[('statue_aphrodite_huge', 0, 0, PI, .62, 2)], baum=['kirsche_0', 'apfelbl_0', 'kirsche_0', 'birke_0'], kram=['vase', 'basket_celt_a', 'bench_1', 'produce_bin_a', 'amphorae', 'column_doric', 'mohn_0', 'lavendel_0', 'mohn_0', 'lavendel_0'], turmhaus=['bturm']),
   dict(id='stD', tal='D', name='Grabenhall', v=(-1295., -602.), k=7, m=3, a0=90., tore=[90, 295.71], mauer='mauer', turm='mauerturm', tor='mauertor_auf', luecke=.34, y=9., markt=(0, 30, 14),
     schloss=('gburg', -4, -50, 0, 1.), huegel=[(-4, -52, 16, 5.)], strassen=[(5, 1, [(0, 94), (0, 72), (5, 52), (0, 30), (-6, 4), (-4, -20), (-4, -34)]), (5, 0, [gpt(94, 295.71), gpt(70, 295.71), (34, -34), (30, -6), (14, 16), (4, 28)]), (5, 0, [(0, 30), (-28, 36), (-54, 28), (-66, 4), (-54, -22), (-28, -12), (-6, 0)]), (5, 0, [(4, 50), (30, 56), (54, 40), (62, 10), (32, -4)])],
     laden=dict(taverne='langhaus', kramer='lager', schmied='schmiede', krauter='chaus_0', waffen='chaus_2', ruestung='chaus_1', schneider='chaus_3', juwelier='langhaus', bank='langhaus', gilde='halle', tempel='tempel', stall='stall'),
@@ -23,7 +23,7 @@ STADT = [
   dict(id='stS', tal='S', name='Eisenwall', v=(1300., -556.), k=4, m=7, a0=0., tore=[90, 180], mauer='imauer', turm='iturm', tor='imauertor_auf', luecke=0, y=12., markt=(0, 16, 16),
     schloss=('wunder', 0, -58, 0, .82), huegel=[(0, -61, 20, 4.5)], strassen=[(6, 1, [(0, 98), (0, 16), (0, -24), (0, -40)]), (5.4, 1, [(-98, 16), (0, 16), (74, 16)]), (5, 1, [(-46, 74), (-46, -34)]), (5, 1, [(46, 74), (46, -34)]), (5, 1, [(-74, 58), (74, 58)]), (5, 1, [(-74, -26), (74, -26)])],
     laden=dict(schmied='bschmiede', waffen='kaserne', ruestung='ihaus_1', kramer='ihof', taverne='taverne', bank='iturm', gilde='bhalle', juwelier='ihaus_3', krauter='ihaus_7', schneider='ihaus_8', tempel='btempel', stall='stall'),
-    haus=['ihaus_0', 'ihaus_2', 'ihaus_5', 'ihaus_6', 'ihaus_4', 'ihaus_8', 'ischmiede', 'ihaus_9', 'ihaus_1', 'ihaus_3', 'ilager'], n=40, mitte=[('obelisk', 0, 0, 0, .62, 2), ('treasure_weapons', 0, 2.2, 0, 1.2, 0)], baum=['kiefer_0'], kram=['anvil', 'stone_pile', 'brick_pile_01', 'crate_a', 'barrel_a_celt_sword_heap', 'woodcord', 'sword_rack', 'barrel_a', 'plank_pile_big_01'], turmhaus=[]),
+    haus=['ihaus_0', 'ihaus_2', 'ihaus_5', 'ihaus_6', 'ihaus_4', 'ihaus_8', 'ischmiede', 'ihaus_9', 'ihaus_1', 'ihaus_3', 'ilager'], n=40, mitte=[('obelisk', 0, 0, 0, .62, 2)], baum=['kiefer_0'], kram=['anvil', 'stone_pile', 'brick_pile_01', 'crate_a', 'barrel_a_celt_sword_heap', 'woodcord', 'sword_rack', 'barrel_a', 'plank_pile_big_01'], turmhaus=[]),
   dict(id='stF', tal='F', name='Firnkron', v=(1262., -1240.), k=6, m=3, a0=0., tore=[180, 60], mauer='mauer', turm='holzturm', tor='mauertor_auf', luecke=0, y=24., markt=(4, 41, 12.5),
     schloss=('halle', 0, -4, 0, 1.4), huegel=[(0, -4, 20, 6.)], strassen=[(5, 1, [(4, 41), (1, 26), (0, 13)]), (5, 1, [gpt(82, 180), gpt(60, 180), (-44, 14), (-28, 36), (4, 41)]), (5, 1, [gpt(82, 60), gpt(62, 60), (20, 46), (4, 41)]), (5, 0, [(-44, 14), (-46, -14), (-26, -40), (6, -48), (36, -32), (48, -4), (40, 24), (26, 48)])],
     laden=dict(taverne='taverne', gilde='bhalle', kramer='markt', schmied='schmiede', juwelier='langhaus', schneider='ghaus_2', krauter='bhaus_0', waffen='ghaus_1', ruestung='bhaus_3', bank='lager', tempel='tempel', stall='stall'),
@@ -86,9 +86,9 @@ def staedte_bauen():
                 if auf_ and j == s['m'] // 2: setz(s['torname'], ox + p[0], oz + p[1], rot_); bau.append(recht(s['torname'], *p, rot_)); continue
                 if s['luecke'] and R.random() < s['luecke']: setz('destruct_stone_4x4', ox + p[0], oz + p[1], rot_, .8, k=0); bau.append(recht('destruct_stone_4x4', *p, rot_, .8)); continue
                 stelle(s['mauer'], *p, rot_)
-            if s['k'] < 12 or i % 2: stelle(s['turm'], *a, rot_, .8 if s['turm'] == 'iturm' else 1.)
-            if s['k'] == 4:
-                for j in (2, 5): p = a + e * j * s['seg']; stelle(s['turm'], *p, rot_, .72)
+            if s['k'] < 12 or i % 4 == 2: stelle(s['turm'], *a, rot_, .8 if s['turm'] == 'iturm' else 1.)
+            if s['k'] == 4 and auf_:      # iturm hat neun Materialien: sparsam setzen
+                for j in (2,): p = a + e * j * s['seg']; stelle(s['turm'], *p, rot_, .72)
         # Markt
         for n, du, dv, rot, sk, k in s['mitte']: setz(n, ox + mu + du, oz + mv + dv, rot, sk, k=k)
         arten = {'stE': ['obst', 'stoff', 'fisch', 'brot', 'zeug', 'trank', 'obst', 'stoff', 'brot'], 'stB': ['obst', 'stoff', 'trank', 'brot', 'obst', 'fisch', 'stoff', 'zeug'], 'stD': ['trank', 'zeug', 'brot', 'stoff', 'fisch', 'obst'], 'stS': ['zeug', 'zeug', 'brot', 'obst', 'stoff', 'trank', 'fisch', 'zeug'], 'stF': ['fisch', 'brot', 'stoff', 'trank', 'zeug', 'obst']}[s['id']]; staende = []; ST = [l for l in s['L']]
@@ -127,7 +127,7 @@ def staedte_bauen():
             laeden.append(dict(id=f"{s['id']}_{art}", art=art, name=LADENNAME[s['id']].get(art, NAME[art]), h=t, stand=[round(t['tx'] + math.sin(t['rot']) * 1.5, 2), round(t['tz'] + math.cos(t['rot']) * 1.5, 2)]))
         mitten = lambda: np.array([b.mean(0) for b in bau]); zahl = 0
         for i in range(s['n']):
-            M_ = mitten(); t = baue(s['haus'][i % len(s['haus'])], lambda u, v: float(np.sort(np.hypot(M_[:, 0] - u, M_[:, 1] - v))[:2].sum()) + .25 * mark(u, v), leb)
+            M_ = mitten(); t = baue(s['haus'][i % len(s['haus'])], (lambda u, v: -float(np.hypot(M_[:, 0] - u, M_[:, 1] - v).min())) if i % 8 == 5 else lambda u, v: float(np.sort(np.hypot(M_[:, 0] - u, M_[:, 1] - v))[:2].sum()) + .1 * mark(u, v), leb)      # jedes achte Haus gründet ein neues Viertel
             if isinstance(t, dict): haus.append(t); zahl += 1
         for i in range(s.get('nr', 0)): M_ = mitten(); zahl += bool(baue(s['ruinen'][i % len(s['ruinen'])], lambda u, v: float(np.hypot(M_[:, 0] - u, M_[:, 1] - v).min()) + R.random() * 14, sk=.8, mit=False, vor=(2., 5.)))
         # Laternen, Bänke, Beete, Bäume, Kram
