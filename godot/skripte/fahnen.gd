@@ -1,6 +1,6 @@
 class_name Fahnen extends Node3D
 # Fahnenleinen: Seil und Tücher sind Punkte mit Verlet-Bewegung, vom Wind geschoben und von Längen gehalten.
-# Nur die nächsten Leinen werden gerechnet (reihum eine je Bild), die übrigen wiegt der Shader.
+# Nur die nächsten Leinen werden gerechnet (reihum zwei je Bild), die übrigen wiegt der Shader.
 const NAH := 46.0; const REIHEN := 3
 const FARBEN := {"F": [Color(0.42, 0.62, 0.90), Color(0.96, 0.96, 0.93), Color(0.90, 0.30, 0.24), Color(0.40, 0.72, 0.46), Color(0.97, 0.80, 0.30)], "E": [Color(0.86, 0.32, 0.25), Color(0.96, 0.88, 0.66), Color(0.38, 0.56, 0.36)], "B": [Color(0.95, 0.60, 0.72), Color(0.98, 0.92, 0.80), Color(0.72, 0.56, 0.86), Color(0.97, 0.80, 0.42)], "D": [Color(0.40, 0.36, 0.46), Color(0.58, 0.52, 0.50), Color(0.48, 0.24, 0.30)], "S": [Color(0.90, 0.46, 0.22), Color(0.72, 0.70, 0.68), Color(0.36, 0.44, 0.54)]}
 var u; var leinen := []; var stoff: ShaderMaterial; var stoff_ruhig: ShaderMaterial; var _dran := 0; var _takt := 0.0; var _nah := []
@@ -39,12 +39,12 @@ func schritt(dt: float, ort: Vector3, wind: float) -> void:
 	_takt -= dt
 	if _takt < 0.0:
 		_takt = 0.6; var alt := _nah; _nah = []; for l in leinen: if l.m.distance_to(ort) < NAH: _nah.append(l)
-		_nah.sort_custom(func(x, y): return x.m.distance_squared_to(ort) < y.m.distance_squared_to(ort)); _nah = _nah.slice(0, [0, 3, 5][u.qual])
+		_nah.sort_custom(func(x, y): return x.m.distance_squared_to(ort) < y.m.distance_squared_to(ort)); _nah = _nah.slice(0, [0, 2, 3][u.qual])
 		for l in alt: if not l in _nah: l.mi.material_override = stoff_ruhig
 		for l in _nah: l.mi.material_override = stoff
 	if _nah.is_empty(): return
 	for l in _nah: l.zeit += dt
-	_dran = (_dran + 1) % _nah.size(); _rechne(_nah[_dran], wind)
+	for i in mini(2, _nah.size()): _dran = (_dran + 1) % _nah.size(); _rechne(_nah[_dran], wind)
 func _rechne(l: Leine, wind: float) -> void:
 	var dt := minf(l.zeit, 0.066); l.zeit = 0.0; var t := Time.get_ticks_msec() * 0.001; var p := l.p; var q := l.q; var n := p.size(); var fall := Vector3(0, -9.8, 0) * dt * dt
 	var boe := 0.55 + 0.45 * sin(t * 0.7 + l.m.x) * sin(t * 1.3 + l.m.z * 0.3)
