@@ -47,9 +47,11 @@ static func volk() -> Array:
 			var e := {"id": "%s_%s" % [s.id, k], "n": n, "z": s.id, "m": m, "beruf": be, "rufe": ruf, "anker": [anker.x, anker.y]}; if frau: e["frau"] = 1
 			e.merge(mehr, true); _volk.append(e)
 		for l in s.laeden:
-			var a: Dictionary = ART[l.art]; var e := {"laden": "stadt_" + l.art, "art": l.art, "ort": l.stand, "tuer": [l.h.tx, l.h.tz], "spruch": a.rede}; if l.art == "tempel": e["suehne"] = 1
+			# neben der Tür stehen, nicht davor: sonst versperrt der Händler den Eingang
+			var st := Vector2(l.stand[0], l.stand[1]); var vt := (st - Vector2(l.h.tx, l.h.tz)).normalized().orthogonal() * 1.75; for w: Vector2 in [st + vt, st - vt]: if W.frei(w.x, w.y, 0.4): st = w; break
+			var a: Dictionary = ART[l.art]; var e := {"laden": "stadt_" + l.art, "art": l.art, "ort": [st.x, st.y], "tuer": [l.h.tx, l.h.tz], "spruch": a.rede}; if l.art == "tempel": e["suehne"] = 1
 			if l.art == "schmied": e["schmiede"] = 1
-			mensch.call("l_" + l.art, a.m, a.has("frau"), a.b, Vector2(l.stand[0], l.stand[1]), e)
+			mensch.call("l_" + l.art, a.m, a.has("frau"), a.b, st, e)
 		var i := 0
 		for q in s.get("staende", []):
 			# hinter dem Stand stehen, Blick zur Kundschaft

@@ -6,14 +6,14 @@ import sys, json, math, random, numpy as np
 import bpy  # macht mathutils verfügbar
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-HOLZ, PUTZ, REET, STEIN, BRETT, SCHINDEL, GLAS, LEINEN = range(8); KACHEL = [1.25, 2.6, 1.4, 1.8, 1.6, 1.7, 1.0, .8]
+HOLZ, PUTZ, REET, STEIN, BRETT, SCHINDEL, GLAS, LEINEN = range(8); KACHEL = [1.25, 2.6, 1.4, 1.8, 1.6, 1.7, 1.0, .8, 1.6, 1.8, 1.8, 1.8]     # 8 Ziegel, 9 Schiefer: stoffe_b.py
 v3 = lambda *a: np.array(a, float)
 def einheit(v): v = np.asarray(v, float); return v / max(1e-9, np.linalg.norm(v))
 class Bau:
     rw = .35
     grob = False      # leichte Fassung: Ferne, Schatten, Zerstörung
     def __init__(s, saat, putz=(1, 1, 1), holz=(1, 1, 1), reet=(1, 1, 1), stein=(1, 1, 1)):
-        s.saat = saat; s.r = random.Random(saat); s.g = np.random.default_rng(saat); s.T = {0: [], 1: []}; s.ton = {HOLZ: holz, PUTZ: putz, REET: reet, STEIN: stein, BRETT: holz, SCHINDEL: (1, 1, 1), GLAS: (1, 1, 1), LEINEN: (1, 1, 1)}; s.ph = s.g.uniform(0, 6.3, 12)
+        s.saat = saat; s.r = random.Random(saat); s.g = np.random.default_rng(saat); s.T = {0: [], 1: []}; s.ton = {HOLZ: holz, PUTZ: putz, REET: reet, STEIN: stein, BRETT: holz, SCHINDEL: (1, 1, 1), GLAS: (1, 1, 1), LEINEN: (1, 1, 1), 8: (1, 1, 1), 9: (1, 1, 1), 10: (1, 1, 1), 11: (1, 1, 1)}; s.ph = s.g.uniform(0, 6.3, 12)
     def dazu(s, P, N, U, F, bild, ton=None, leucht=0.0, fl=0):
         P = np.asarray(P, float); n = len(P); c = np.asarray(ton if ton is not None else (1, 1, 1), float) * s.ton[bild]; s.T[fl].append([P, np.asarray(N, float), np.asarray(U, float), np.asarray(F, int), np.broadcast_to(c, (n, 3)).copy(), np.full(n, float(bild)), np.full(n, float(leucht))])
     def zufall(s, d=.14): a = 1 + s.r.uniform(-d, d); return np.array([a * (1 + s.r.uniform(-.03, .03)), a, a * (1 + s.r.uniform(-.04, .02))])
@@ -300,7 +300,7 @@ class Bau:
     def sack(s, x, z, y=0.0, h=.62): t = s.zufall(.1) * (.80, .68, .50); s.dreh(lambda u, v: np.stack([x + np.cos(u * math.tau) * (.23 * np.interp(v, [0, .1, .5, .8, .9, 1], [.8, 1, 1.02, .65, .35, .5]) * (1 + .05 * np.sin(u * 19))), y + v * h, z + np.sin(u * math.tau) * (.21 * np.interp(v, [0, .1, .5, .8, .9, 1], [.8, 1, 1.02, .65, .35, .5]))], -1), 10, 7, LEINEN, t, (x, z), None)
     def korb(s, x, z, y, ton, r=.24):
         s.dreh(lambda u, v: np.stack([x + np.cos(u * math.tau) * r * (.78 + .22 * v), y + v * .2, z + np.sin(u * math.tau) * r * (.78 + .22 * v)], -1), 10, 1, REET, (.62, .5, .38), (x, z), None)
-        for i in range(11): a = s.r.random() * 6.3; d = r * .72 * math.sqrt(s.r.random()); s.quader(v3(x + math.cos(a) * d, y + .19 + .05 * (1 - d / r), z + math.sin(a) * d), (math.cos(a), .2, math.sin(a)), (0, 1, 0), (.052, .046, .05), LEINEN, np.array(ton) * s.zufall(.2), .024)
+        for i in range(7 if getattr(s, 'sparsam', 0) else 11): a = s.r.random() * 6.3; d = r * .72 * math.sqrt(s.r.random()); s.quader(v3(x + math.cos(a) * d, y + .19 + .05 * (1 - d / r), z + math.sin(a) * d), (math.cos(a), .2, math.sin(a)), (0, 1, 0), (.052, .046, .05), LEINEN, np.array(ton) * s.zufall(.2), .024)
     def schild(s, m, n, ton=(.55, .20, .14)):
         """Wirtshausschild am Ausleger"""
         n = np.asarray(n, float); m = np.asarray(m, float); o = v3(0, 1, 0); q = np.cross(o, n); s.balken(m, m + n * 1.15, .09, .09); s.balken(m - o * .5, m + n * .55 - o * .03, .07, .07)
@@ -339,7 +339,7 @@ class Bau:
             P, N = E[fl][:2]; q, ix, inv = np.unique(np.c_[(P * 200).round(), (N * 8).round()], axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); a = np.empty(len(ix))
             for j, e in enumerate(ix):
                 n = N[e]; t = einheit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0))); b = np.cross(n, t); p = Vector(P[e] + n * .025); c = 0.
-                for d in D: h = bv.ray_cast(p, Vector(t * d[0] + b * d[1] + n * d[2]), weit)[3]; c += 1 if h is None else (h / weit) ** .8 * .9
+                for d in D: ri = Vector(t * d[0] + b * d[1] + n * d[2]); _, hn, _, h = bv.ray_cast(p, ri, weit); c += 1 if h is None or h < .4 and hn.dot(ri) > 0 else (h / weit) ** .8 * .9     # Rückseite dicht davor: Punkt steckt in einem Stein, sonst Rußflecken
                 a[j] = c / strahlen
             E[fl].append(np.clip(a[inv], .06, 1))
         g = dict(asset=dict(version='2.0', generator='schattenklinge haeuser.py'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name=name, mesh=0)], meshes=[dict(name=name, primitives=[])], accessors=[], bufferViews=[], buffers=[], materials=[]); bu = bytearray()

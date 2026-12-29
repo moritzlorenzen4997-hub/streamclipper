@@ -112,3 +112,5 @@ def turm(B):          # Wachturm: Bruchstein, oben Wehrgang aus Holz
     s.quader((0, h + .02, 0), X, (0, 1, 0), (b, .08, b), 4, None, .02); [s.balken((x * b, h + 1.0, z * b), (x * b, h + 2.75, z * b), .2, .2, Z) for x in (-1, 1) for z in (-1, 1)]; [s.balken((x * b, h + 2.1, z * b), (x * (b - .55), h + 2.7, z * b), .12, .12, Z) for x in (-1, 1) for z in (-1, 1)]; [s.balken((x * b, h + 2.1, z * b), (x * b, h + 2.7, z * (b - .55)), .12, .12, X) for x in (-1, 1) for z in (-1, 1)]
     for k in (-1, 1): s.balken((-b - .15, h + 2.78, k * b), (b + .15, h + 2.78, k * b), .2, .2); s.balken((k * b, h + 2.78, -b - .15), (k * b, h + 2.78, b + .15), .2, .2)
     s.zeltdach((0, 0), 2 * b, h + 2.85, 2.9, .5); s.banner((1.35, h - .9, a + .05), Z, (.12, .20, .40), .6, 1.7) if 0 else s.banner((-1.3, h - 1.0, a + .06), Z, (.12, .20, .40), .6, 1.7); s.laterne((0, h + 2.55, b - .3), Z); s.fass(1.5, 2.55, .8, .3); return s
+PLAENE.update(__import__('plaene_b').PLAENE)          # Blumenmeer
+PLAENE.update(__import__('plaene_i').PLAENE)          # Tal der Naturgewalten
