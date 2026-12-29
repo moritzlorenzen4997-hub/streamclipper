@@ -109,6 +109,15 @@ func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
 # ── Titel, Anfang, Ende ──
 func titel() -> void:
 	zustand = "titel"; var z = W.dorf("E"); held.setz(Vector3(z.v[0] + 6, 0, z.v[1] + 26), 2.6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Ton.lied("musik0"); ui.titelbild()
+# Zurück zum Titelbild: sichern, Verbindung lösen, Verlies verlassen und alles Lebendige wegräumen
+func hauptmenue() -> void:
+	if zustand in ["titel", "tot", "ende"]: return
+	ui.zu(); Engine.time_scale = 1.0; sichern()
+	if Netz.offen(): Netz.trenne()
+	if kerker: _raus()
+	for k in leute.keys(): leute[k].queue_free()
+	leute.clear(); _leere(); if hund: hund.queue_free(); hund = null
+	partner = null; aktion = null; auftrag = {}; ui.blende(); titel()
 # gemacht: Die Charaktererstellung hat den neuen Spielstand schon angelegt
 func beginne(neu: bool, gemacht := false) -> void:
 	if ui.menue: ui.menue.queue_free(); ui.menue = null
