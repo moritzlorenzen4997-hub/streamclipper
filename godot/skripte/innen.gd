@@ -479,7 +479,7 @@ static var _sky: Sky
 func ende() -> void:
 	# haupt räumt gleich auf; hier alles zurückstellen, was der Raum verändert hat
 	if _sky: h.u.umg.sky = _sky  # sonst malt der Himmel trotz BG_COLOR mit
-	h.held.kam.near = 0.1; Figur.fleck_an = h.u.qual == 0; for b in h.leute.values(): b.queue_free()
+	h.ui.rufe.clear(); h.held.kam.near = 0.1; Figur.fleck_an = h.u.qual == 0; for b in h.leute.values(): b.queue_free()
 	h.leute.clear()
 	for k in _aussen:
 		if k == "_" or not is_instance_valid(_aussen[k]): continue
@@ -488,7 +488,7 @@ func ende() -> void:
 	_aussen = {}; h.oben = tr.vor
 func nach(art: String, yaw := PI) -> void:
 	# anderes Stockwerk desselben Hauses
-	h.ui.blende(); Ton.spiel("knarren" if Ton.EINZEL.has("knarren") else "tuer", 0.7); for b in h.leute.values(): b.queue_free()
+	h.ui.rufe.clear(); h.ui.blende(); Ton.spiel("knarren" if Ton.EINZEL.has("knarren") else "tuer", 0.7); for b in h.leute.values(): b.queue_free()
 	h.leute.clear(); h._leere(); for d in h.dinge.duplicate(): h._weg(d)
 	var n := Innen.new(h, tr, art); n.neu_yaw = yaw
 	if art == "":
@@ -820,6 +820,6 @@ func _zelle() -> void:
 	var b = _wer_da(["gefangen"]); if b == null: S.sag("Die Zelle ist leer. Jemand hat »Miete bezahlt« in die Wand geritzt."); return
 	h.partner = b; h.ui.rede(b.b.n, [["Psst! Ich bin unschuldig. An DIESER Sache.", ["Das Schloss knacken", func():
 		if randf() < 0.4 + 0.05 * int(S.att.geschick):
-			var z = _zeuge(b.position); Ton.spiel("klirr", 0.7); S.sag("Er rennt, stolpert, bedankt sich, rennt weiter."); S.d.tot[b.id] = int(S.d.tag) + 12; h.leute.erase(b.id); b.queue_free(); S.nimm("silber", 2); S.erfahrung(25)
+			var z = _zeuge(b.position); Ton.spiel("klirr", 0.7); S.sag("Er rennt, stolpert, bedankt sich, rennt weiter."); S.d.tot[b.id] = int(S.d.tag) + 12; h.ui.rufe.clear(); h.leute.erase(b.id); b.queue_free(); S.nimm("silber", 2); S.erfahrung(25)
 			if z != null: S.verbrechen(zone, 60, "Gefangenenbefreiung"); z.angst()
 		else: Ton.spiel("klirr", 1.0); S.sag("Das Schloss lacht. Metallisch.")], ["Was hast du getan?", func(): h.ui.rede(b.b.n, ["Den Wein des Burgherrn gestreckt. Er hat es nach drei Jahren gemerkt. DREI JAHRE."])], ["Bleib sitzen.", func(): pass]]])
