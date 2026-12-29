@@ -4,6 +4,7 @@ var lose: Lose
 var zerst: Zerstoer
 var vorbei: Vorbei
 var ball: Ball
+var glanz: Glanz
 var u                        # Umwelt
 var ui: Ui
 var held: Held
@@ -52,7 +53,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); ball = Ball.new(self); add_child(ball); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -90,14 +91,14 @@ func _rundgang() -> void:
 		var fn := 0; for d in Fundorte.orte():
 			if d.id.left(2) in ["ww", "wt", "wm"] and not d.id in ["ww0", "wt0", "wm0"]: continue
 			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
-		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
+		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); glanz.vorfuehren(p + Vector3(0, 1.0, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
 		for z in W.ORD: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
 			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
 			bal.value += 7.0
 		unsch.visible = false; for f in l: f.queue_free()
-		wetter.raeumen(); zauber.raeumen(); ball.raeumen(); for c in stimmung.luft.values(): c.emitting = false
+		wetter.raeumen(); zauber.raeumen(); ball.raeumen(); glanz.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
 	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; setz_takt(9 if int(S.d.opt.get("rate", 0)) == 30 else 0)
@@ -210,14 +211,14 @@ func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "sc
 func ring(p: Vector3, r: float, dauer: float, f := Color(1, 0.2, 0.1), ende := Callable()) -> void:
 	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(r, r) * 2.0; m.mesh = q; var mt := ShaderMaterial.new(); mt.shader = load("res://shader/ring.gdshader"); mt.set_shader_parameter("farbe", f); m.material_override = mt; m.cast_shadow = 0; add_child(m); m.position = Vector3(p.x, W.H(p.x, p.z) + 0.12, p.z)
 	if not kerker: var n := W.nrm(p.x, p.z); m.basis = Basis(Quaternion(Vector3.UP, n))
-	ringe.append({"n": m, "t": 0.0, "d": dauer, "e": ende, "m": mt})
+	m.layers = 4; ringe.append({"n": m, "t": 0.0, "d": dauer, "e": ende, "m": mt})
 func fx(art: String, p: Vector3) -> void:
 	if p.distance_to(held.position) > 45: return
 	if not _fx.has(art):
 		var o := {"blut": [Color(0.5, 0.02, 0.02), 10, 0.5, 3.0, 0.06, -9.0], "funken": [Color(1, 0.75, 0.3), 12, 0.4, 5.0, 0.04, -9.0], "saft": [Color(0.3, 0.6, 0.1), 12, 0.5, 3.0, 0.08, -9.0], "splitter": [Color(0.62, 0.45, 0.27), 14, 0.7, 4.5, 0.09, -9.0], "staub": [Color(0.5, 0.45, 0.4, 0.6), 18, 1.1, 2.6, 0.5, -0.6], "heil": [Color(0.5, 1, 0.5), 18, 1.0, 1.0, 0.08, 1.5], "platsch": [Color(0.8, 0.9, 1, 0.7), 8, 0.4, 2.0, 0.07, -9.0], "seele": [Color(0.5, 0.75, 1), 26, 1.6, 1.4, 0.09, 1.6], "schatten": [Color(0.65, 0.2, 1), 20, 0.6, 4.0, 0.12, 0.0], "feuer": [Color(1, 0.45, 0.1), 26, 0.8, 5.0, 0.22, -3.0]}[art] as Array; _fx[art] = [0, []]
 		for i in 3:
 			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 0.95; c.amount = o[1]; c.lifetime = o[2]; c.direction = Vector3.UP; c.spread = 75; c.initial_velocity_min = o[3] * 0.4; c.initial_velocity_max = o[3]; c.gravity = Vector3(0, o[5], 0); c.scale_amount_min = 0.5; c.scale_amount_max = 1.4; var q := QuadMesh.new(); q.size = Vector2(o[4], o[4]); var m := StandardMaterial3D.new(); m.shading_mode = 0; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = 1; m.albedo_color = o[0]; m.albedo_texture = u._punkt(); if art in ["funken", "heil", "seele", "schatten", "feuer"]: m.blend_mode = 1
-			q.material = m; c.mesh = q; c.scale_amount_curve = _kurve(); c.cast_shadow = 0; add_child(c); _fx[art][1].append(c)
+			q.material = m; c.mesh = q; c.scale_amount_curve = _kurve(); c.layers = 4; c.cast_shadow = 0; add_child(c); _fx[art][1].append(c)
 	var e: Array = _fx[art]; var c: CPUParticles3D = e[1][e[0] % 3]; e[0] += 1; c.position = p; c.restart()
 var _ku: Curve
 func _kurve() -> Curve:
@@ -644,7 +645,7 @@ func reise(o: Dictionary) -> void:
 	if hund: hund.position = held.position
 func _rein(k: String, tuer := {}) -> void:
 	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
-	dinge.clear(); kerker = Kerker.new(self, k) if tuer.is_empty() else Innen.new(self, tuer); add_child(kerker); W.kerker = kerker
+	dinge.clear(); kerker = Kerker.new(self, k) if tuer.is_empty() else Innen.new(self, tuer); add_child(kerker); W.kerker = kerker; Glanz.ebene(kerker)
 	# Die Bewohner entstehen, bevor der Dungeon seine Höhe meldet: jetzt auf seinen Boden stellen
 	for w in wesen: if w.get_meta("k", false): w.position.y = W.H(w.position.x, w.position.z); w.heim = w.position; w.ziel = w.position
 	held.setz(kerker.start, 0.0); if hund: hund.position = kerker.start + Vector3(1, 0, 1)
@@ -806,7 +807,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); zauber.schritt(dt); ball.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
+	_flieg(dt); zauber.schritt(dt); ball.schritt(dt); glanz.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
 	# Die Rundgänge verteilen sich reihum auf einzelne Bilder, statt alle in dasselbe zu fallen
 	if _takt > 0.04:
 		_takt = 0.0; _reihe_ = (_reihe_ + 1) % 8; _runde(_reihe_)

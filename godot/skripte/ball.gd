@@ -55,19 +55,21 @@ func _rankbau() -> ArrayMesh:
 func neu(el: String, gr: float) -> Node3D:
 	var n := Node3D.new(); h.add_child(n); var f := farben(el); if el == "": _toene(mats[el], f)
 	var m := MeshInstance3D.new(); m.mesh = kugel; m.material_override = mats[el]; m.scale = Vector3.ONE * 0.17 * gr; m.cast_shadow = 0; n.add_child(m); n.add_child(h.u.leuchtpunkt(Color(f[1], 0.85), 1.5 * gr))
-	var c := _funken(26, 0.42, 0.24 * gr); c.local_coords = false; c.direction = Vector3.UP; c.spread = 180; c.initial_velocity_min = 0.1; c.initial_velocity_max = 0.9 if el != "blitz" else 2.6; c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.09 * gr; c.gravity = Vector3(0, {"feuer": 2.2, "wasser": -5.0, "erde": -4.0}.get(el, 0.0), 0); c.color = f[1].lerp(f[0], 0.35); n.add_child(c); return n
+	var c := _funken(26, 0.42, 0.24 * gr); c.local_coords = false; c.direction = Vector3.UP; c.spread = 180; c.initial_velocity_min = 0.1; c.initial_velocity_max = 0.9 if el != "blitz" else 2.6; c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.09 * gr; c.gravity = Vector3(0, {"feuer": 2.2, "wasser": -5.0, "erde": -4.0}.get(el, 0.0), 0); c.color = f[1].lerp(f[0], 0.35); n.add_child(c); Glanz.ebene(n); return n
 
 # ── Einschlag ── rg = Rang des Balls (0 = Stab), w = getroffener Gegner
 func einschlag(p: Vector3, el: String, rg: int, w, n: float) -> void:
 	_nr += 1; var i := _nr % 3; var f := farben(el); var knall: bool = rg >= 3; var g := (0.55 if rg == 0 else 0.9) * (1.7 + 0.22 * (rg - 3) if knall else 1.0); var z := h.zauber
 	var m: MeshInstance3D = wellen[i]; var mt: ShaderMaterial = m.material_override; _toene(mt, f); m.position = p; m.visible = true; var s: MeshInstance3D = scheine[i]; s.position = p; s.visible = true; var sm: StandardMaterial3D = s.mesh.material
 	z._lauf(0.44, func(q, _dt): var a: float = 1.0 - pow(1.0 - q, 3.0); m.scale = Vector3.ONE * lerpf(0.15, 1.35 * g, a); mt.set_shader_parameter("kraft", 1.0 - q * q); s.scale = Vector3.ONE * lerpf(1.2, 3.4, a) * g; sm.albedo_color = Color(f[0].lerp(f[1], q), (1.0 - q) * 0.95), func(): m.visible = false; s.visible = false)
-	var c: CPUParticles3D = spritzer[i]; c.position = p; c.color = f[1].lerp(f[0], 0.4); c.gravity.y = -14.0 if el in ["wasser", "erde"] else -5.0; c.initial_velocity_max = 6.0 * sqrt(g) + 2.0; c.restart(); z._hell(p + Vector3(0, 0.5, 0), f[1].lerp(f[0], 0.35), 4.5 * g, 0.32)
+	var c: CPUParticles3D = spritzer[i]; c.position = p; c.color = f[1].lerp(f[0], 0.4); c.gravity.y = -14.0 if el in ["wasser", "erde"] else -5.0; c.initial_velocity_max = 6.0 * sqrt(g) + 2.0; c.restart(); z._hell(p + Vector3(0, 0.5, 0), f[1].lerp(f[0], 0.35), 8.0 * g, 0.55)
 	var bo := Vector3(p.x, W.H(p.x, p.z), p.z); if rg > 0 and p.y - bo.y < 2.6: z._kranz(bo, 1.35 * g, 0.42, f, 0.45 * g)
 	h.held.wackel = maxf(h.held.wackel, clampf((0.16 if not knall else 0.5) * g * (1.0 - p.distance_to(h.held.position) / 30.0), 0.0, 0.8))
 	match el:
-		"feuer": h.fx("feuer", p); Ton.bei("woosh_feuer", p, 0.8)
-		"wasser": h.fx("platsch", p); h.fx("platsch", bo + Vector3(0, 0.3, 0)); Ton.bei("platsch", p, 1.0)
+		"feuer":
+			h.fx("feuer", p); if not knall and rg > 0 and p.y - bo.y < 2.2: h.wetter.krater(bo, 0.95, 0.05, 0.9)   # Brandfleck, der nachglüht
+			Ton.bei("woosh_feuer", p, 0.8)
+		"wasser": h.fx("platsch", p); h.fx("platsch", bo + Vector3(0, 0.3, 0)); Ton.bei("platsch", p, 1.0); h.glanz.nass(bo, 1.25 * g)
 		"erde": h.fx("splitter", p); h.fx("staub", bo); Ton.bei("ast", p, 0.9)
 		"blitz":
 			for k in 3: var a := randf() * TAU; z._bogen(k, p, bo + Vector3(cos(a), 0.05, sin(a)) * randf_range(0.8, 1.7) * g)
@@ -98,7 +100,7 @@ func _springt(w, p: Vector3, n: float) -> void:
 		var b = null; var bd := 6.5
 		for x in h.wesen: if x.lebt() and not x in weg and not x.a.has("zahm"): var d: float = x.position.distance_to(o); if d < bd: bd = d; b = x
 		if b == null: return
-		var q: Vector3 = b.position + Vector3(0, b.hoch * 0.6, 0); h.zauber._bogen(3 + k % 3, o, q); weg.append(b); h.schlag(b, n * 0.4, o); if b.lebt(): b.element("blitz", 1, o, 0.5)
+		var q: Vector3 = b.position + Vector3(0, b.hoch * 0.6, 0); h.zauber._bogen(3 + k % 3, o, q); h.zauber._hell(q, EL.blitz[1].lerp(EL.blitz[0], 0.5), 5.0, 0.3); weg.append(b); h.schlag(b, n * 0.4, o); if b.lebt(): b.element("blitz", 1, o, 0.5)
 		o = q
 
 # ── Ranken ──

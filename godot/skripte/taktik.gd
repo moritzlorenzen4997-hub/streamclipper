@@ -163,7 +163,7 @@ func _wurzel(p: Vector3, spaet: float) -> void:
 	var q := Vector3(p.x, W.H(p.x, p.z), p.z); var eis: bool = w.art == "frostkoenig"; var we: WeakRef = weakref(w); var hp: Haupt = h; var k: float = w.kraft()
 	h.ring(q, 1.6, 0.9 + spaet, Color(0.35, 0.8, 1.0) if eis else Color(0.55, 0.9, 0.2), func():
 		var x = we.get_ref(); if x == null or x.tot or hp.zustand != "spiel": return
-		hp.ball.ranken_boden(q, 1.6, eis); Ton.bei("eis" if eis else "ast", q, 0.8); hp.fx("staub", q); var v := hp.held.position - q; v.y = 0; if v.length() < 1.75: hp.held.schaden(k * 0.9 * hart(), q, ""))
+		hp.ball.ranken_boden(q, 1.6, eis); hp.glanz.glueh(q + Vector3(0, 0.9, 0), Color(0.45, 0.75, 1.0) if eis else Color(0.55, 0.95, 0.30), 3.0, 0.8, 6.0); Ton.bei("eis" if eis else "ast", q, 0.8); hp.fx("staub", q); var v := hp.held.position - q; v.y = 0; if v.length() < 1.75: hp.held.schaden(k * 0.9 * hart(), q, ""))
 
 # ── Bewegung im Kampf ──
 # Umkreisen: Gesicht zum Ziel, Füße in Bewegung. Fernkämpfer halten Abstand

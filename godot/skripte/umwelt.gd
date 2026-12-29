@@ -144,7 +144,8 @@ var _wsicht := false
 var _bild := 0
 func _spiegel_bau() -> void:
 	spv = SubViewport.new(); spv.size = Vector2i(512, 230); spv.use_hdr_2d = true; spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; spv.msaa_3d = Viewport.MSAA_DISABLED; spv.positional_shadow_atlas_size = 0; add_child(spv)
-	spk = Camera3D.new(); spk.cull_mask = 1; spk.far = 800; spk.near = 0.2; spu = umg.duplicate(); spu.glow_enabled = false; spu.adjustment_enabled = false; spu.tonemap_mode = Environment.TONE_MAPPER_LINEAR; spu.tonemap_exposure = 1.0; spk.environment = spu; spv.add_child(spk); spk.current = true
+	spk = Camera3D.new(); spk.cull_mask = 1 | 4;   # 4 = selbstleuchtende Effekte
+	spk.far = 800; spk.near = 0.2; spu = umg.duplicate(); spu.glow_enabled = false; spu.adjustment_enabled = false; spu.tonemap_mode = Environment.TONE_MAPPER_LINEAR; spu.tonemap_exposure = 1.0; spk.environment = spu; spv.add_child(spk); spk.current = true
 	m_wasser.set_shader_parameter("spiegel", spv.get_texture())
 	strahl = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); strahl.mesh = q; var m := ShaderMaterial.new(); m.shader = load("res://shader/strahlen.gdshader"); m.render_priority = 20; strahl.material_override = m; strahl.layers = 2; strahl.cast_shadow = 0; strahl.extra_cull_margin = 16000.0; strahl.visible = false; add_child(strahl)
 	m_lampe = ShaderMaterial.new(); m_lampe.shader = load("res://shader/lampenlicht.gdshader"); m_lampe.set_shader_parameter("rausch", rausch); m_lampe.render_priority = 10
@@ -345,7 +346,7 @@ func stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
 
 func leuchtpunkt(farbe: Color, gr: float) -> MeshInstance3D:
 	var q := QuadMesh.new(); q.size = Vector2(gr, gr); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.albedo_color = farbe; m.albedo_texture = _punkt(); m.disable_fog = true; m.no_depth_test = false; q.material = m
-	var mi := MeshInstance3D.new(); mi.mesh = q; mi.cast_shadow = 0; return mi
+	var mi := MeshInstance3D.new(); mi.mesh = q; mi.cast_shadow = 0; mi.layers = 4; return mi
 var _pt: GradientTexture2D
 func _punkt() -> Texture2D:
 	if _pt == null:

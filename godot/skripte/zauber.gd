@@ -12,7 +12,6 @@ var zapfen: Array[MultiMeshInstance3D] = []
 var brocken: Array[MultiMeshInstance3D] = []
 var hagel: MultiMeshInstance3D
 var glitzer: CPUParticles3D
-var licht: OmniLight3D
 var bogen_: Array[MeshInstance3D] = []
 var bmat: StandardMaterial3D
 var pfeilmesh: Mesh
@@ -50,7 +49,6 @@ func _ready() -> void:
 	pfeilmesh = Figur.ding("w_pfeil"); hagel = _viele(pfeilmesh, 26)
 	glitzer = CPUParticles3D.new(); glitzer.emitting = false; glitzer.one_shot = true; glitzer.amount = 46; glitzer.lifetime = 1.0; glitzer.explosiveness = 0.35; glitzer.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; glitzer.emission_ring_axis = Vector3.UP; glitzer.emission_ring_height = 1.6; glitzer.emission_ring_radius = 2.4; glitzer.emission_ring_inner_radius = 0.6; glitzer.direction = Vector3.UP; glitzer.spread = 25; glitzer.initial_velocity_min = 1.0; glitzer.initial_velocity_max = 4.5; glitzer.gravity = Vector3(0, 1.0, 0); glitzer.tangential_accel_min = 9.0; glitzer.tangential_accel_max = 18.0; glitzer.radial_accel_min = -6.0; glitzer.radial_accel_max = 2.0; glitzer.scale_amount_min = 0.4; glitzer.scale_amount_max = 1.5; glitzer.scale_amount_curve = h._kurve()
 	var gq := QuadMesh.new(); gq.size = Vector2(0.09, 0.09); var gm := StandardMaterial3D.new(); gm.shading_mode = 0; gm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; gm.transparency = 1; gm.blend_mode = 1; gm.albedo_texture = h.u._punkt(); gm.vertex_color_use_as_albedo = true; gq.material = gm; glitzer.mesh = gq; glitzer.cast_shadow = 0; add_child(glitzer)
-	licht = OmniLight3D.new(); licht.omni_range = 10.0; licht.light_energy = 0.0; licht.visible = false; licht.shadow_enabled = false; add_child(licht)
 	bmat = StandardMaterial3D.new(); bmat.shading_mode = 0; bmat.blend_mode = 1; bmat.transparency = 1; bmat.cull_mode = 2; bmat.albedo_color = Color(0.75, 0.80, 1.0); bmat.vertex_color_use_as_albedo = true; bmat.disable_fog = true
 	for n in 6: var m := MeshInstance3D.new(); m.mesh = ArrayMesh.new(); m.material_override = bmat; m.cast_shadow = 0; m.visible = false; add_child(m); bogen_.append(m)
 func _viele(m: Mesh, n: int) -> MultiMeshInstance3D:
@@ -66,8 +64,7 @@ func _lauf(d: float, f: Callable, e := Callable()) -> void:
 	var l := {"t": 0.0, "d": d, "f": f}; if e.is_valid(): l["e"] = e
 	laeuft.append(l)
 func _hell(p: Vector3, f: Color, e: float, d: float) -> void:
-	licht.position = p; licht.light_color = f; licht.visible = true; _nr += 1; var n := _nr
-	_lauf(d, func(q, _dt): if n == _nr: licht.light_energy = e * sin(PI * minf(1.0, q * 0.9 + 0.1)), func(): if n == _nr: licht.visible = false)
+	if h.glanz: h.glanz.glueh(p, f, e, d, 10.0)
 func _faerbe(ms: Array, f: Array) -> void: for m in ms: m.set_shader_parameter("innen", Vector3(f[0].r, f[0].g, f[0].b)); m.set_shader_parameter("aussen", Vector3(f[1].r, f[1].g, f[1].b))
 
 # Alle Gegner (und im Zorn auch Leute) im Umkreis treffen
@@ -85,7 +82,7 @@ func rest(k: String) -> float: return h.held.cd.get(k, 0.0)
 
 # Der dritte Schlag: ein weiter Rundumschlag. Die Klinge zieht einen flachen Feuerring
 func rundum() -> void:
-	var f: Array = farben() if S.effekt() != "frost" else EIS; _kranz(h.held.position + Vector3(0, 0.85, 0), clampf(float(S.waffe().r) * 1.2, 2.9, 4.2), 0.34, f, 0.4, 0.45); Ton.bei("woosh_feuer", h.held.position, 0.5); h.fx("staub", h.held.position)
+	var f: Array = farben() if S.effekt() != "frost" else EIS; _kranz(h.held.position + Vector3(0, 0.85, 0), clampf(float(S.waffe().r) * 1.2, 2.9, 4.2), 0.34, f, 0.4, 0.45); Ton.bei("woosh_feuer", h.held.position, 0.5); h.fx("staub", h.held.position); _hell(h.held.position + Vector3(0, 1.1, 0), f[1].lerp(f[0], 0.3), 4.2, 0.45)
 # Volle Wutleiste: rundum ein Tornado aus Schattenfeuer
 func sturm(n: float) -> void:
 	var rg := S.rang("feuersturm"); var gross := 1.0 + 0.07 * rg + (0.35 if S.effekt() == "drache" else 0.0); var r := 4.3 * gross; var s: Dictionary = stuerme[_nr % 2]; var f: Array = farben() if S.effekt() != "frost" else EIS; _faerbe(s.m, f); n *= (1.0 + 0.15 * rg) * (1.4 if S.effekt() == "drache" else 1.0) * 0.95; var k: Node3D = s.n; k.visible = true
@@ -177,8 +174,8 @@ func vorfuehren(p: Vector3) -> void:
 	for s in stuerme: s.n.visible = true; s.n.position = p; s.n.scale = Vector3(2, 3, 2)
 	for m in kraenze: m.visible = true; m.position = p; m.scale = Vector3(3, 1, 3)
 	for m in zapfen + brocken + [hagel]: m.visible = true; m.position = p; for i in m.multimesh.instance_count: m.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(i * 0.2 - 2, 0.5, 0)))
-	_bogen(0, p, p + Vector3(2, 1, 0)); glitzer.position = p; glitzer.restart(); licht.visible = true; licht.position = p; licht.light_energy = 1.0
+	_bogen(0, p, p + Vector3(2, 1, 0)); glitzer.position = p; glitzer.restart()
 func raeumen() -> void:
 	laeuft.clear()
 	for m in stuerme: m.n.visible = false
-	for m in kraenze + zapfen + brocken + bogen_ + [hagel, licht]: m.visible = false
+	for m in kraenze + zapfen + brocken + bogen_ + [hagel]: m.visible = false
