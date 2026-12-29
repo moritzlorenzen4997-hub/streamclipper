@@ -16,6 +16,7 @@ var wund: Control; var fluch: ColorRect; var schwarz: ColorRect; var blitz: Colo
 var fps: Label
 var kombo: Control; var _kombo := 0; var _kombo_t := 0.0
 var akt_l: Label; var akt_p: PanelContainer
+var wutring: Control
 var kopf: Control            # alles, was im Gespräch verschwindet
 var li := 0.0; var re := 0.0 # Kameraloch und runde Ecken
 var _takt := 0.0; var _orte := []; var _nah := []; var _gebiet := ""; var _ort := ""; var _warsicht := false; var _haltt := 0.0
@@ -33,6 +34,7 @@ class Knopf extends Control:
 				if cd > 0.0: St.tortenstueck(self, z, r * 0.86, cd, Color(0.02, 0.015, 0.04, 0.74)); draw_arc(z, r * 0.80, -PI / 2, -PI / 2 + (1.0 - cd) * TAU, 40, Color(0.85, 0.62, 1.0, 0.95), 3.0, true)
 			St.mal(self, "ring", z, r * 2.24 * s, Color(f, 0.65 if leer else 1.0))
 			if zahl != "": _z(zahl, z + Vector2(0, 9), 27, true)
+		elif art == "element": load("res://skripte/ball.gd").zeichen(self, z, r * 0.92 * s, bild)
 		elif art == "schlag":
 			St.mal(self, "knopf_gross", z, r * 2.16 * s, Color(f, 0.94)); St.mal(self, bild, z, r * 1.36 * s, f)
 		elif art == "trank":
@@ -63,9 +65,9 @@ func _ready() -> void:
 	auf = _teil(kopf, _m_auf); auf_n = _schild(auf, 18, St.GOLD, "alegreya-700"); auf_t = _schild(auf, 16, Color(0.97, 0.93, 0.86)); auf_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	boss = _teil(kopf, _m_boss); boss.visible = false
 	knuepp = _teil(kopf, _m_knuepp); knuepp.visible = false
-	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "held", "karte", "pause"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
+	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
 	kn.rolle.bild = "i_rolle"; kn.trank.bild = "st_trank"; kn.pause.bild = "i_menue"; kn.karte.bild = "i_karte"; kn.held.bild = "i_beutel"
-	kombo = _teil(kn.schlag, _m_kombo); kombo.visible = false
+	wutring = _teil(kn.schlag, _m_wutring); kombo = _teil(kn.schlag, _m_kombo); kombo.visible = false
 	akt_p = PanelContainer.new(); akt_p.add_theme_stylebox_override("panel", St.Rahmen.new("karte9", 20, Vector4(14, 4, 14, 5))); akt_p.mouse_filter = MOUSE_FILTER_IGNORE; kopf.add_child(akt_p); akt_l = St.text(akt_p, "", 19, St.PAPIER, "", false); akt_p.visible = false
 	fps = _schild(kopf, 16, St.PAPIER)
 	gross = _teil(self, func(_c): pass); gr_n = _schild(gross, 44, Color(1, 0.88, 0.62), "grenze-700", true); gr_n.add_theme_constant_override("outline_size", 10); St.linie(gross); gr_u = _schild(gross, 20, St.PAPIER, "", true); gross.visible = false
@@ -80,16 +82,17 @@ func _lege() -> void:
 	links.position = Vector2(20 + li * 0.75, 14); saft[0].position = links.position + Vector2(103, 19); saft[0].size = Vector2(224, 19); saft[1].position = links.position + Vector2(94, 52); saft[1].size = Vector2(189, 14)
 	for i in 2: saft[i].material.set_shader_parameter("mass", saft[i].size)
 	kompass.position = Vector2(g.x * 0.5, 10); band.position = Vector2(g.x * 0.5 - 154, 14); band.size = Vector2(308, 21); ziel_l.position = Vector2(g.x * 0.5 - 220, 47); ziel_l.size = Vector2(440, 24)
-	auf.position = Vector2(26 + li * 0.75, 128); auf_n.position = Vector2(28, 0); auf_t.position = Vector2(28, 21); auf_t.size = Vector2(300, 0); boss.position = Vector2(g.x * 0.5, 92); fps.position = Vector2(g.x - 330 - re, 60)
+	auf.position = Vector2(26 + li * 0.75, 136); auf_n.position = Vector2(28, 0); auf_t.position = Vector2(28, 21); auf_t.size = Vector2(300, 0); boss.position = Vector2(g.x * 0.5, 92); fps.position = Vector2(g.x - 330 - re, 60)
 	gross.position = Vector2(g.x * 0.5, g.y * 0.215); gr_n.position = Vector2(-500, -34); gr_n.size = Vector2(1000, 60); gross.get_child(1).position = Vector2(-150, 26); gross.get_child(1).size = Vector2(300, 18); gr_u.position = Vector2(-400, 42); gr_u.size = Vector2(800, 30); _knopflage(); wund.queue_redraw()
 var _lagen := {}
 func _knopflage() -> void:
 	var g := size; var a := Vector2(g.x - 112 - re * 0.8, g.y - 104)
-	_lagen = {"schlag": [a, 62.0], "rolle": [a + Vector2(-131, 41), 40.0], "magie": [a + Vector2(-126, -48), 40.0], "zauber1": [a + Vector2(-70, -117), 37.0], "zauber2": [a + Vector2(14, -133), 37.0], "trank": [a + Vector2(-207, -100), 34.0], "aktion": [a + Vector2(-236, 14), 44.0], "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0]}
+	_lagen = {"schlag": [a, 62.0], "rolle": [a + Vector2(-131, 41), 40.0], "magie": [a + Vector2(-126, -48), 40.0], "zauber1": [a + Vector2(-70, -117), 37.0], "zauber2": [a + Vector2(14, -133), 37.0], "trank": [a + Vector2(-207, -100), 34.0], "element": [a + Vector2(-150, -130), 23.0], "aktion": [a + Vector2(-236, 14), 44.0], "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0]}
 	for n in _lagen: kn[n].position = _lagen[n][0]; kn[n].r = _lagen[n][1]; kn[n].queue_redraw()
 func knoepfe() -> Dictionary:
 	if _lagen.is_empty(): _knopflage()
 	var o := _lagen.duplicate(); if not h.aktion: o.erase("aktion")
+	if not _elem(): o.erase("element")
 	return o
 
 # ── Zeichnen der Teile ──
@@ -103,8 +106,12 @@ func _m_links(c: Control) -> void:
 	St.malr(c, "rohr_gross", Rect2(90, 13, 250, 31)); St.malr(c, "rohr_klein", Rect2(86, 47, 205, 24)); var m := Vector2(50, 50)
 	St.mal(c, "medaillon", m, 100); draw_xp(c, m); var st := str(int(S.d.stufe)); _s(c, m + Vector2(0, 13), st, 38 if st.length() < 2 else 34, Color(1.0, 0.90, 0.66), "alegreya-700", true, 7)
 	_s(c, Vector2(214, 33), "%d / %d" % [ceili(float(S.d.hp)), roundi(S.max_hp())], 14, Color(1, 0.95, 0.9, 0.95), "alegreya-700", true, 5)
-	St.mal(c, "st_muenze", Vector2(118, 89), 26); var b := _s(c, Vector2(135, 96), str(int(S.d.gold)), 20, St.GOLD, "alegreya-700"); var n: int = _alt.get("sterne", 0)
-	for i in n: St.mal(c, "i_stern", Vector2(157 + b + i * 20, 89), 21, Color(1.5, 0.45, 0.30))
+	var wu := clampf(float(S.d.wut), 0.0, 1.0); var wf: Array = Zauber.farben(); c.draw_rect(Rect2(98, 74, 152, 9), Color(0.03, 0.02, 0.04, 0.85))
+	if wu > 0.0: c.draw_rect(Rect2(99.5, 75.5, 149.0 * wu, 6), wf[1].lerp(wf[0], 0.25 if wu < 1.0 else 0.7))
+	for i in range(1, 5): c.draw_line(Vector2(99.5 + 149.0 * i / 5.0, 75), Vector2(99.5 + 149.0 * i / 5.0, 82), Color(0, 0, 0, 0.6), 1.0)
+	c.draw_rect(Rect2(98, 74, 152, 9), Color(0.80, 0.60, 0.30), false, 1.4); St.mal(c, "i_flamme", Vector2(259, 78), 19, Color(1.4, 1.1, 1.5) if wu >= 1.0 else Color(0.6, 0.55, 0.6))
+	St.mal(c, "st_muenze", Vector2(118, 99), 26); var b := _s(c, Vector2(135, 106), str(int(S.d.gold)), 20, St.GOLD, "alegreya-700"); var n: int = _alt.get("sterne", 0)
+	for i in n: St.mal(c, "i_stern", Vector2(157 + b + i * 20, 99), 21, Color(1.5, 0.45, 0.30))
 	if int(S.d.punkte) + int(S.d.fp) > 0: draw_set_t(c, m + Vector2(37, 36))
 func draw_xp(c: Control, m: Vector2) -> void:
 	var a := clampf(float(S.d.xp) / S.bedarf(), 0.0, 1.0)
@@ -125,6 +132,10 @@ func _m_knuepp(c: Control) -> void:
 	St.mal(c, "ring", Vector2.ZERO, 172, Color(1, 1, 1, 0.55)); var v := ((ui.stickp - ui.stick0).limit_length(72.0)) * 0.72; St.mal(c, "knopf_klein", v, 72, Color(1, 1, 1, 0.92)); St.mal(c, "punkt", v, 26, Color(1.0, 0.82, 0.5, 0.5))
 func _m_kombo(c: Control) -> void:
 	for i in 3: var a := -PI / 2 + (i - 1) * 0.42; var p := Vector2.from_angle(a) * 61.0; c.draw_circle(p, 8, Color(0.05, 0.03, 0.05, 0.95)); c.draw_circle(p, 5.8, [Color(0.95, 0.62, 0.20), Color(1.0, 0.42, 0.16), Color(0.80, 0.36, 1.0)][_kombo - 1] if i < _kombo else Color(0.22, 0.19, 0.20)); c.draw_arc(p, 7.4, 0, TAU, 18, Color(0.82, 0.62, 0.32), 1.5, true)
+func _m_wutring(c: Control) -> void:
+	var a := clampf(float(S.d.wut), 0.0, 1.0); if a <= 0.0: return
+	var f: Array = Zauber.farben(); if a >= 1.0: St.mal(c, "schein", Vector2.ZERO, 172, Color(f[1].lerp(f[0], 0.3), 0.75))
+	c.draw_arc(Vector2.ZERO, 57, PI * 0.5, PI * 0.5 + a * TAU, 48, Color(f[1].lerp(f[0], 0.2 if a < 1.0 else 0.65), 0.95), 5.0, true)
 func _m_wund(c: Control) -> void:
 	var g := size; var c1 := Color(0.62, 0.01, 0.01, 0.60); var c0 := Color(0.62, 0.01, 0.01, 0); var m := Vector2(150, 105); var a := [Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]; var b := [m, Vector2(g.x - m.x, m.y), g - m, Vector2(m.x, g.y - m.y)]
 	for i in 4: var j := (i + 1) % 4; c.draw_polygon(PackedVector2Array([a[i], a[j], b[j], b[i]]), PackedColorArray([c1, c1, c0, c0]))
@@ -235,9 +246,10 @@ func _kompass(_dt: float) -> void:
 		if i == 0: t = "%s, %d m" % [a.n, int(v.length() / 5.0) * 5 if v.length() > 60.0 else int(v.length())]
 	if W.kerker != null and a.has("n"): t = a.n
 	if _wert("ziel", t): ziel_l.text = t
+func _elem() -> bool: return "bolzen" in S.d.zauber and not S.d.elem.is_empty()
 func _knoepfe_takt(dt: float) -> void:
 	for n in kn:
-		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null); if not k.visible: continue
+		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null) and (n != "element" or _elem()); if not k.visible: continue
 		var an: bool = n in ui.halten.values(); if an != k.an: k.an = an; k.queue_redraw()
 	var ak = h.aktion; var at: String = ak.get("txt", "") if ak != null else ""
 	if _wert("akt", at):
@@ -248,6 +260,8 @@ func _knoepfe_takt(dt: float) -> void:
 	if knuepp.visible: knuepp.position = ui.stick0; if _wert("stick", ui.stickp): knuepp.queue_redraw()
 	var d := S.d; if _wert("waffe", S.waffending().get("typ", "schatten")): kn.schlag.bild = _alt.waffe; kn.schlag.queue_redraw()
 	if _wert("trank", S.hab("trank")): kn.trank.zahl = str(_alt.trank); kn.trank.grau = _alt.trank < 1; kn.trank.queue_redraw()
+	if _wert("ball", [d.ball, int(d.figur.get("flamme", 0))]): kn.element.bild = d.ball; kn.element.queue_redraw()
+	if _wert("wut", snappedf(float(d.wut), 0.01)): links.queue_redraw(); wutring.queue_redraw()
 	var hell := 0.8 if float(d.hp) < S.max_hp() * 0.35 and S.hab("trank") > 0 else 0.0; if hell != kn.trank.hell: kn.trank.hell = hell; kn.trank.queue_redraw()
 	var cds = h.held.get("cd"); if not cds is Dictionary: cds = {}
 	for i in 3:

@@ -73,7 +73,7 @@ func _input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_LEFT: gedrueckt["schlag"] = true
 		elif e.button_index == MOUSE_BUTTON_RIGHT: gedrueckt["magie"] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		var k = {KEY_SPACE: "rolle", KEY_E: "aktion", KEY_Q: "magie", KEY_1: "magie", KEY_2: "zauber1", KEY_3: "zauber2", KEY_R: "trank", KEY_M: "karte", KEY_ESCAPE: "pause", KEY_J: "schlag", KEY_I: "held", KEY_TAB: "held"}.get(e.keycode); if k: gedrueckt[k] = true
+		var k = {KEY_SPACE: "rolle", KEY_E: "aktion", KEY_Q: "magie", KEY_1: "magie", KEY_2: "zauber1", KEY_3: "zauber2", KEY_R: "trank", KEY_M: "karte", KEY_ESCAPE: "pause", KEY_J: "schlag", KEY_I: "held", KEY_TAB: "held", KEY_F: "element"}.get(e.keycode); if k: gedrueckt[k] = true
 # zauber: -1 oder Platz 0..2; halten: Angriffsknopf wird festgehalten (Bogen spannen)
 func eingabe() -> Dictionary:
 	var v := Vector2.ZERO
@@ -88,6 +88,7 @@ func eingabe() -> Dictionary:
 		if Rpg.KOENNEN.has(str(S.d.zauber[i])): o.zauber = i
 		else: S.sag("Auf diesem Platz liegt kein Zauber. Belegen kannst du ihn unter Fähigkeiten."); o.magie = o.magie and i != 0
 	o["halten"] = "schlag" in halten.values() or Input.is_key_pressed(KEY_J) or (not touch and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	if gedrueckt.get("element", false): S.naechstes_element()
 	if gedrueckt.get("held", false): tasche.call_deferred()
 	blick = Vector2.ZERO; gedrueckt.clear(); return o
 func los() -> void: stick = -1; blickf = -1; halten.clear(); gedrueckt.clear(); blick = Vector2.ZERO

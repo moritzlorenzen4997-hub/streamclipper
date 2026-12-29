@@ -3,6 +3,7 @@ class_name Haupt extends Node3D
 var lose: Lose
 var zerst: Zerstoer
 var vorbei: Vorbei
+var ball: Ball
 var u                        # Umwelt
 var ui: Ui
 var held: Held
@@ -51,7 +52,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); ball = Ball.new(self); add_child(ball); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -89,14 +90,14 @@ func _rundgang() -> void:
 		var fn := 0; for d in Fundorte.orte():
 			if d.id.left(2) in ["ww", "wt", "wm"] and not d.id in ["ww0", "wt0", "wm0"]: continue
 			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
-		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
+		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); stimmung.alles(p + Vector3(0, 1, 5)); ring(p + Vector3(0, 0, 4), 2, 0.2); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
 		for z in W.ORD: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
 			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
 			bal.value += 7.0
 		unsch.visible = false; for f in l: f.queue_free()
-		wetter.raeumen(); zauber.raeumen(); for c in stimmung.luft.values(): c.emitting = false
+		wetter.raeumen(); zauber.raeumen(); ball.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		for r in ringe: r.n.queue_free()
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
 	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; setz_takt(9 if int(S.d.opt.get("rate", 0)) == 30 else 0)
@@ -177,28 +178,32 @@ func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 		"mana": S.d.mp = minf(S.max_mp(), S.d.mp + 5.0)
 		"blitz":
 			for w in wesen: if w != q and w.lebt() and not w.a.has("tier") and w.position.distance_to(q.position) < 6.0: zauber._bogen(0, q.position + Vector3(0, q.hoch * 0.6, 0), w.position + Vector3(0, w.hoch * 0.6, 0)); w.treffer(n * 0.4, q.position); break
-func hieb(hd: Held) -> void:
-	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (1.3 if hd.kombo == 2 else 1.0) * randf_range(0.9, 1.12); if kerker == null and lose.stoss(held.position + v * 1.1, 1.0, 190.0 + 90.0 * hd.kombo, v): Ton.spiel("holzstoss", 0.5)
-	Mini.hieb(self, held.position); var traf := false; var feind := false; var eng := 0.82 if w.art == "stich" else 0.25
+func hieb(hd: Held, rund := false) -> void:
+	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (2.1 if rund else 1.0) * randf_range(0.9, 1.12); if kerker == null and lose.stoss(held.position + v * 1.1, 1.0, 190.0 + 90.0 * hd.kombo, v): Ton.spiel("holzstoss", 0.5)
+	Mini.hieb(self, held.position); var traf := false; var feind := false; var eng := -2.0 if rund else 0.82 if w.art == "stich" else 0.25
 	for q in wesen.duplicate():
 		if not q.lebt(): continue
 		var d: Vector3 = q.position - hd.position; d.y = 0
 		if q.st == "jagd" and d.length() < 8: feind = true
-		if d.length() < float(w.r) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.0, true)
+		if d.length() < (clampf(float(w.r) * 1.2, 2.9, 4.2) if rund else float(w.r)) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.5 if rund else 0.0, true)
 	if not feind:
 		for q in leute.values():
 			var d: Vector3 = q.position - hd.position; d.y = 0
-			if (q.lebt() or q.geist) and d.length() < float(w.r) + 0.3 and d.normalized().dot(v) > maxf(eng, 0.45): q.treffer(n, hd.position); traf = true
+			if (q.lebt() or q.geist) and d.length() < minf(4.0, float(w.r)) + 0.3 and d.normalized().dot(v) > maxf(eng, 0.45): q.treffer(n, hd.position); traf = true
 	if kerker: kerker.hieb(hd.position)
 	elif not traf and w.art != "bogen": traf = zerst.hieb(hd.position + v * minf(1.3, float(w.r) * 0.5), 1.0, String(S.waffending().typ))
 	if traf: hd.wackel = maxf(hd.wackel, 0.28 if hd.kombo < 2 else 0.45); S.d.mp = minf(S.max_mp(), S.d.mp + 2.0)
-func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "schatten", zp = null) -> void:
+func geschoss(p: Vector3, yaw: float, ziel, n: float, vom_held: bool, art := "schatten", zp = null, el := "", rg := 0) -> void:
 	if art in ["pfeil", "feuerpfeil"]:
 		var pf := MeshInstance3D.new(); pf.mesh = zauber.pfeilmesh; pf.scale = Vector3.ONE * 1.25; var kn := Node3D.new(); kn.add_child(pf); pf.rotation.x = -PI / 2; add_child(kn); kn.position = p; var vv := Vector3(sin(yaw), 0, cos(yaw)) * 34.0
 		if art == "feuerpfeil": kn.add_child(u.leuchtpunkt(Zauber.farben()[1], 1.1))
 		if ziel: var r: Vector3 = ziel.position + Vector3(0, ziel.hoch * 0.6, 0) - p; vv = r.normalized() * 34.0 if absf(angle_difference(atan2(r.x, r.z), yaw)) < 0.5 else vv
 		else: vv.y = clampf(held.kpitch + 0.1, -0.5, 0.5) * 20.0
 		kn.look_at(p - vv); geschosse.append({"n": kn, "v": vv, "t": 0.0, "z": null, "d": n, "h": true, "art": art}); return
+	if vom_held and art == "schatten":
+		var b := ball.neu(el, (0.75 if rg == 0 else 1.0 + 0.10 * rg)); b.position = p; geschosse.append({"n": b, "v": Vector3(sin(yaw), 0, cos(yaw)) * 21.0, "t": 0.0, "z": ziel, "d": n, "h": true, "art": "ball", "el": el, "rg": rg, "w": null}); return
+	if art == "fels":
+		var fe := MeshInstance3D.new(); fe.mesh = zauber.brocken[0].multimesh.mesh; var kn := Node3D.new(); kn.add_child(fe); fe.position.y = -0.1; kn.scale = Vector3.ONE * 0.75; add_child(kn); kn.position = p; var ziel_: Vector3 = zp if zp != null else p + Vector3(sin(yaw), 0, cos(yaw)) * 9.0; var fz := clampf(p.distance_to(ziel_) / 13.0, 0.45, 1.5); var fv := (ziel_ + Vector3(0, 0.9, 0) - p) / fz; fv.y += 7.0 * fz; geschosse.append({"n": kn, "v": fv, "t": 0.0, "z": null, "d": n, "h": false, "art": art}); return
 	var c: Color = {"schatten": Color(0.7, 0.25, 1), "feuer": Color(1, 0.45, 0.1), "gift": Color(0.45, 0.9, 0.2)}[art]; var l: Node3D = u.leuchtpunkt(c, 1.5); add_child(l); l.position = p; var k: Node3D = u.leuchtpunkt(Color(1, 1, 1, 0.9), 0.5); l.add_child(k); var v := Vector3(sin(yaw), 0, cos(yaw)) * (21.0 if vom_held else 11.5)
 	if zp != null: v.y = (zp.y + 1.2 - p.y) / maxf(0.3, p.distance_to(zp) / 11.5)
 	geschosse.append({"n": l, "v": v, "t": 0.0, "z": ziel, "d": n, "h": vom_held, "art": art})
@@ -371,6 +376,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
 	if not vom_held: return
+	if not w.a.has("tier"): S.wut_plus(1.0 if w.boss() else 0.5 if w.elite else 0.2)
 	_beute(w); S.erlegt(w.art); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
 	if w.a.has("tier"):
 		if w.a.has("zahm"): S.verbrechen(z, 12, "Viehdiebstahl"); if w.art == "huhn": _huehner()
@@ -638,7 +644,10 @@ func reise(o: Dictionary) -> void:
 	if hund: hund.position = held.position
 func _rein(k: String, tuer := {}) -> void:
 	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
-	dinge.clear(); kerker = Kerker.new(self, k) if tuer.is_empty() else Innen.new(self, tuer); add_child(kerker); W.kerker = kerker; held.setz(kerker.start, 0.0); if hund: hund.position = kerker.start + Vector3(1, 0, 1)
+	dinge.clear(); kerker = Kerker.new(self, k) if tuer.is_empty() else Innen.new(self, tuer); add_child(kerker); W.kerker = kerker
+	# Die Bewohner entstehen, bevor der Dungeon seine Höhe meldet: jetzt auf seinen Boden stellen
+	for w in wesen: if w.get_meta("k", false): w.position.y = W.H(w.position.x, w.position.z); w.heim = w.position; w.ziel = w.position
+	held.setz(kerker.start, 0.0); if hund: hund.position = kerker.start + Vector3(1, 0, 1)
 	Ton.spiel("tuer"); S.sag(kerker.th.n, "gross"); S.sag(kerker.th.text)
 func _raus() -> void:
 	var drin = kerker if kerker is Innen else null
@@ -797,7 +806,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); zauber.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
+	_flieg(dt); zauber.schritt(dt); ball.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
 	# Die Rundgänge verteilen sich reihum auf einzelne Bilder, statt alle in dasselbe zu fallen
 	if _takt > 0.04:
 		_takt = 0.0; _reihe_ = (_reihe_ + 1) % 8; _runde(_reihe_)
@@ -808,7 +817,7 @@ func _process(dt: float) -> void:
 var _reihe_ := 0
 func _runde(n: int) -> void:
 	match n:
-		0: ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf"] and w.position.distance_to(held.position) < 30); _suche_aktion()
+		0: ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf", "aus", "block"] and w.position.distance_to(held.position) < 30); _suche_aktion()
 		1, 5: _auftrag(); if n == 5: _suche_aktion()
 		2:
 			if kerker == null: _was = "bewohner"; _bewohner()
@@ -845,6 +854,7 @@ func _trifft(g: Dictionary, p: Vector3) -> bool:
 		for w in wesen:
 			if absf(w.position.x - p.x) > 3.0 or absf(w.position.z - p.z) > 3.0 or not w.lebt(): continue
 			if Vector2(w.position.x - p.x, w.position.z - p.z).length() < w.rad + (0.45 if g.v.length_squared() > 900.0 else 0.6) and absf(p.y - w.position.y - w.hoch * 0.5) < w.hoch * 0.7 + 0.2:
+				if g.art == "ball": g.w = w
 				if g.art == "feuerpfeil": w.zauber("feuer")
 				schlag(w, g.d, p, 0.0, g.art == "pfeil" or g.art == "feuerpfeil"); return true
 		for b in leute.values(): if b.lebt() and b.position.distance_to(p - Vector3(0, 1, 0)) < 0.9: b.treffer(g.d, p); return true
@@ -855,11 +865,17 @@ func _flieg(dt: float) -> void:
 		g.t += dt; var n: Node3D = g.n
 		if g.z != null and is_instance_valid(g.z) and g.z.lebt(): var r: Vector3 = g.z.position + Vector3(0, g.z.hoch * 0.55, 0) - n.position; g.v = g.v.lerp(r.normalized() * (21.0 if g.h else 11.5), minf(1, dt * 7))
 		if g.art == "pfeil" or g.art == "feuerpfeil": g.v.y -= 6.0 * dt; n.look_at(n.position - g.v)
+		elif g.art == "fels": g.v.y -= 14.0 * dt; n.rotation += Vector3(5, 3, 0) * dt
 		# schnelle Geschosse in Teilschritten von höchstens 35 cm prüfen, damit sie nichts Dünnes durchdringen
 		var aus: bool = g.t > 2.6; var weg: Vector3 = g.v * dt; var teile := maxi(1, ceili(weg.length() / 0.35))
 		for i in teile:
 			if aus: break
 			n.position += weg / teile; aus = _trifft(g, n.position)
+		if aus and g.art == "ball": var o_: Vector3 = n.position; n.queue_free(); geschosse.erase(g); ball.einschlag(o_, g.el, g.rg, g.w, g.d); continue
+		if aus and g.art == "fels":
+			var o_: Vector3 = n.position; n.queue_free(); geschosse.erase(g); fx("staub", o_); fx("splitter", o_); Ton.bei("boom", o_, 0.6); held.wackel = maxf(held.wackel, clampf(0.5 - o_.distance_to(held.position) / 20.0, 0.0, 0.5));
+			if kerker == null: zerst.knall(o_, 1.4, 0.3, false, false)
+			continue
 		if aus: fx({"schatten": "schatten", "feuer": "feuer", "gift": "saft", "pfeil": "funken", "feuerpfeil": "schatten"}[g.art], n.position); n.queue_free(); geschosse.erase(g)
 	for r in ringe.duplicate():
 		r.t += dt; r.m.set_shader_parameter("anteil", r.t / r.d)

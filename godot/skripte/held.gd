@@ -34,6 +34,9 @@ var spur: MeshInstance3D
 var h: Haupt
 var cd := {}                 # Zauber -> Restsekunden
 var wirkt := ""              # laufender Zauber
+var schlagnr := 0            # zählt Hiebe, damit Gegner je Hieb einmal reagieren
+var sturm := false           # dieser dritte Schlag entfesselt den Tornado
+var sperre := 0.0            # Atempause nach dem Rundumschlag
 var dreh := 0.0             # Körperdrehung beim Rundumschlag
 var huelle: MeshInstance3D   # Flammen an fremden Klingen
 
@@ -77,7 +80,7 @@ func schaden(n: float, von: Vector3, art := "") -> void:
 func schritt(dt: float, e: Dictionary) -> void:
 	if leiche and st == "tod": leiche.schritt(dt); _kamera(dt, e); return
 	elif leiche: leiche.loesen(); leiche = null
-	t += dt; letzter += dt; schutz = maxf(0.0, schutz - dt); rampe = maxf(0.0, rampe - dt * 2.0); var d := S.d
+	t += dt; letzter += dt; sperre = maxf(0.0, sperre - dt); schutz = maxf(0.0, schutz - dt); rampe = maxf(0.0, rampe - dt * 2.0); var d := S.d
 	if fluch > 0.0: fluch -= dt; d.hp = maxf(1.0, d.hp - dt * 1.6)
 	if brand > 0.0: brand -= dt; d.hp = maxf(1.0, d.hp - dt * 4.0)
 	if st != "tod": d.mp = minf(S.max_mp(), d.mp + dt * (3.2 if fluch <= 0.0 else 0.8) * (1.0 + 0.2 * S.rang("quelle")) * (1.0 + 0.012 * int(S.att.geist)))
@@ -91,8 +94,9 @@ func schritt(dt: float, e: Dictionary) -> void:
 		if e.rolle and (frei or (st == "schlag" and t / dauer > 0.45)) and not schwimmt:
 			st = "rolle"; t = 0.0; Ton.spiel("roll"); fig.in_zeit("rolle", 0.6)
 			if l > 0.15: yaw = atan2(b.x, b.z)
-		elif e.schlag and (frei or (st == "schlag" and t / dauer > 0.6)):
-			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < (0.8 if wf.art in ["bogen", "stab"] else 0.6) or st == "schlag" else 0; st = "schlag"; t = 0.0; dauer = ((0.95 if wf.art != "bogen" else 0.7) if kombo == 2 else 0.5 if wf.art != "bogen" else 0.58) / (float(wf.t) * (1.0 + 0.004 * int(S.att.geschick))); getroffen = false; gewirkt = false; var weit: bool = wf.art in ["bogen", "stab"]; fig.in_zeit("magie" if weit and kombo < 2 or wf.art == "bogen" else "hieb" if wf.art == "stich" and kombo < 2 else ["hieb", "hieb2", "hieb3"][kombo], dauer); var z = h.naechster(position, 28.0 if weit else 5.0, (kyaw + PI if weit else yaw) if l < 0.15 or weit else atan2(b.x, b.z), 0.55 if weit else -0.2)
+		elif e.schlag and (frei or (st == "schlag" and kombo < 2 and t / dauer > 0.6)) and sperre <= 0.0:
+			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < (0.8 if wf.art in ["bogen", "stab"] else 0.6) or st == "schlag" else 0; st = "schlag"; t = 0.0; schlagnr += 1; sturm = kombo == 2 and S.d.wut >= 1.0; dauer = ((1.0 if sturm else 1.3 if wf.art != "bogen" else 1.05) if kombo == 2 else 0.5 if wf.art != "bogen" else 0.58) / (float(wf.t) * (1.0 + 0.004 * int(S.att.geschick))); getroffen = false; gewirkt = false; var weit: bool = wf.art in ["bogen", "stab"]; fig.in_zeit("magie" if weit and kombo < 2 or wf.art == "bogen" else "hieb" if wf.art == "stich" and kombo < 2 else ["hieb", "hieb2", "hieb3"][kombo], dauer); var z = h.naechster(position, 28.0 if weit else 5.0, (kyaw + PI if weit else yaw) if l < 0.15 or weit else atan2(b.x, b.z), 0.55 if weit else -0.2)
+			if z == null and not weit and l < 0.15: z = h.naechster(position, 3.4, yaw, -1.01)
 			if z: yaw = atan2(z.position.x - position.x, z.position.z - position.z)
 			elif weit: yaw = kyaw + PI
 			elif l > 0.15: yaw = atan2(b.x, b.z)
@@ -127,7 +131,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 			if h.naechster(position, 1.3, yaw, 0.0): g *= 0.1
 			if q > 0.26 and not gewirkt: gewirkt = true; Ton.spiel("swing" if ar != "bogen" else "bogen", 0.8); rampe = [0.7, 1.3, 2.2][kombo]
 			if q > 0.36 and not getroffen: getroffen = true; _angriff(ar)
-			if q >= 1.0: st = "frei"; letzter = 0.0; tempo = 0.0; dreh = 0.0
+			if q >= 1.0: sperre = 0.28 if kombo == 2 else 0.0; st = "frei"; letzter = 0.0; tempo = 0.0; dreh = 0.0
 		"magie":
 			if t > 0.32 and not gewirkt: gewirkt = true; h.zauber.loese(wirkt)
 			if wirkt == "wirbel": dreh = TAU * 3.0 * smoothstep(0.05, 0.8, t)
@@ -162,9 +166,16 @@ func _angriff(ar: String) -> void:
 	var v := Vector3(sin(yaw), 0, cos(yaw)); var o := position + v * 0.6 + Vector3(0, 1.42, 0)
 	if ar == "bogen":
 		var z = h.naechster(position, 28.0, yaw, 0.7); if kombo < 2: h.geschoss(o, yaw, z, S.schaden() * randf_range(0.92, 1.1), true, "pfeil"); return
-		for i in 5: h.geschoss(o, yaw + (i - 2) * 0.13, z if i == 2 else null, S.schaden() * (0.95 + 0.1 * S.rang("feuersturm")) * (1.0 if i == 2 else 0.7), true, "feuerpfeil")
+		if not sturm:
+			for i in 3: h.geschoss(o, yaw + (i - 1) * 0.11, z if i == 1 else null, S.schaden() * (1.0 if i == 1 else 0.6), true, "pfeil")
+			return
+		S.wut_leer()
+		for i in 5: h.geschoss(o, yaw + (i - 2) * 0.13, z if i == 2 else null, S.schaden() * (1.7 + 0.15 * S.rang("feuersturm")) * (1.0 if i == 2 else 0.7), true, "feuerpfeil")
 		wackel = maxf(wackel, 0.25); return
-	if kombo == 2: h.zauber.sturm(S.schaden()); h.hieb(self); return
+	if kombo == 2:
+		if sturm: S.wut_leer(); h.zauber.sturm(S.schaden())
+		else: h.zauber.rundum()
+		h.hieb(self, true); return
 	if ar == "stab": h.geschoss(o, yaw, h.naechster(position, 24.0, yaw, 0.6), S.zauberkraft() * 0.75, true); return
 	h.hieb(self)
 

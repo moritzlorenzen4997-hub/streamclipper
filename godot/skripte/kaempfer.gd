@@ -35,7 +35,7 @@ var ko := false
 var weich := Vector3.ZERO
 var zug := Vector3.ZERO
 var tuch: MeshInstance3D
-var schild: Label3D
+var schild_l: Label3D
 var opt: Dictionary
 var _zahl := -1
 var _hieb_alt := 9.0
@@ -55,8 +55,8 @@ func _init(haupt, o: Dictionary, p: Vector3) -> void:
 	# Leben in Hieben eines gleich starken Helden (12 bis 30), Kraft als Anteil an dessen Leben (7 bis 12 % nach Rüstung)
 	mhp = 16.0 * Rpg.faktor(kst) * (1.0 + 0.016 * (3 + kst)) * lerpf(12.0, 30.0, guete) * ro.hp; hp = mhp; kkraft = (101.0 + 13.0 * kst) * lerpf(0.07, 0.12, guete) / 0.65 * ro.d; st = "ruhe"; cd = randf_range(0.5, 1.2); traenke = 1 if guete > 0.3 else 0
 	if "stufe" in self: set("stufe", kst)
-	schild = Label3D.new(); schild.billboard = BaseMaterial3D.BILLBOARD_ENABLED; schild.font = h.ui.f2; schild.font_size = 44; schild.outline_size = 12; schild.pixel_size = 0.0052; schild.position.y = hoch + 0.42; schild.visibility_range_end = 38.0; schild.cast_shadow = 0; add_child(schild); _schrift(); fig.spiel(_an("steh"))
-func _schrift() -> void: schild.text = "%s%s  %d" % ["[%s] " % opt.k if opt.get("k", "") != "" else "", a.n, kst]; schild.modulate = Color(1, 0.72, 0.62) if arena and seite == 1 else Color(0.80, 0.92, 1.0)
+	schild_l = Label3D.new(); schild_l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; schild_l.font = h.ui.f2; schild_l.font_size = 44; schild_l.outline_size = 12; schild_l.pixel_size = 0.0052; schild_l.position.y = hoch + 0.42; schild_l.visibility_range_end = 38.0; schild_l.cast_shadow = 0; add_child(schild_l); _schrift(); fig.spiel(_an("steh"))
+func _schrift() -> void: schild_l.text = "%s%s  %d" % ["[%s] " % opt.k if opt.get("k", "") != "" else "", a.n, kst]; schild_l.modulate = Color(1, 0.72, 0.62) if arena and seite == 1 else Color(0.80, 0.92, 1.0)
 func _kleide(wf: String) -> void:
 	# wie Held.ruest(), aber mit geteilten Materialien
 	var um := int(opt.get("um", 0)); var schwarz: bool = opt.has("schatten")
@@ -90,6 +90,14 @@ func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0, _x = null, 
 	elif arena:
 		if arena.laeuft(): nimm(n, n / maxf(1.0, S.schaden()), von, wucht)
 	else: nimm(n, 1.0, von, wucht)
+# Elemente wirken in der Arena abgeschwächt
+func element(el: String, e: int, von: Vector3, _z: float) -> void:
+	if ko or steuer == "netz" or (arena and not arena.laeuft()): return
+	var r := position - von; r.y = 0
+	match el:
+		"feuer": brennt = 1.5 + 0.5 * e
+		"wasser": weich = r.normalized() * (8.0 + 2.0 * e)
+		"blitz", "erde": _tu("taumel", 0.5 + 0.12 * e); fig.in_zeit("treffer", dauer); if el == "erde": h.ball.fessle(self, dauer)
 func zeig(n: float, von: Vector3, wucht: float) -> void:
 	blitzt = 0.09; fig.blitz(true); Ton.bei("hit", position, 0.9); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(roundi(n)), Color(1, 0.92, 0.6)); h.fx("blut", position + Vector3(0, hoch * 0.6, 0)); var r := position - von; r.y = 0; fig.ruck(r.normalized(), 1.0 + wucht)
 # Schaden an einer selbst gesteuerten Figur; f = Stärke im Verhältnis zu einem gewöhnlichen Hieb

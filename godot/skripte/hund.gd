@@ -8,7 +8,7 @@ var t := 0.0
 func _init(haupt: Haupt) -> void: h = haupt; fig = Figur.neu("tiere/hund"); add_child(fig); fig.spiel("steh")
 func schritt(dt: float) -> void:
 	t += dt; cd -= dt; var p := h.held.position; var ziel := p + Vector3(sin(h.held.yaw + 2.2), 0, cos(h.held.yaw + 2.2)) * 1.7; var f = h.naechster(position, 9.0, yaw, -1.0); var v := 0.0
-	if f and f.st in ["jagd", "angriff", "getroffen"]:
+	if f and f.st in ["jagd", "angriff", "getroffen", "aus", "block"]:
 		ziel = f.position
 		if position.distance_to(ziel) < 1.5 + f.rad:
 			ziel = position; yaw = atan2(f.position.x - position.x, f.position.z - position.z)

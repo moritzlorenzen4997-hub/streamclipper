@@ -112,7 +112,7 @@ func _stoffinfo(r: VBoxContainer, k: String) -> void:
 
 # ── Fähigkeiten ──
 func _koennen() -> void:
-	var t := _drei(0, 350); var m: Control = t[1]; var r: VBoxContainer = t[2]; var z := St.reihe(m, 8); z.size_flags_vertical = Control.SIZE_EXPAND_FILL; var alle := {}
+	var t := _drei(0, 350); var m: Control = t[1]; var r := St.rolle(t[2]); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; var z := St.reihe(m, 8); z.size_flags_vertical = Control.SIZE_EXPAND_FILL; var alle := {}
 	for a in Rpg.AST.size():
 		var v := St.tafel(z, "karte9", 0, Vector4(6, 6, 6, 6)); v.get_meta("tafel").size_flags_horizontal = Control.SIZE_EXPAND_FILL; var c := Control.new(); c.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(c); var ks: Array = Rpg.KOENNEN.keys().filter(func(k): return int(Rpg.KOENNEN[k].ast) == a); ks.sort_custom(func(x, y): return int(Rpg.KOENNEN[x].ab) < int(Rpg.KOENNEN[y].ab)); var zeilen := ceili(ks.size() / 2.0); var pos := func(n: int) -> Vector2: return Vector2(c.size.x * (0.27 if n % 2 == 0 else 0.73) if n < ks.size() - 1 or ks.size() % 2 == 0 else c.size.x * 0.5, 70 + int(n / 2.0) * (c.size.y - 58) / zeilen)
 		c.draw.connect(func():
@@ -127,17 +127,38 @@ func _koennen() -> void:
 		c.resized.connect(lege)
 	alle[gew if gew is String and alle.has(gew) else S.d.zauber[0] if alle.has(S.d.zauber[0]) else "wucht"].pressed.emit()
 func _koenneninfo(r: VBoxContainer, k: String) -> void:
-	St.leeren(r); var o: Dictionary = Rpg.KOENNEN[k]; var ra := S.rang(k); var z := St.reihe(r, 10); St.fach(z, "z_" + k, Color(1.0, 0.78, 0.42), Callable(), 78.0).mouse_filter = Control.MOUSE_FILTER_IGNORE; var t := St.spalte(z, 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.titel(t, o.n, 26); St.text(t, "Rang %d von %d" % [ra, o.max], 18, St.MATT)
-	St.text(r, o.i, 20); if o.has("z"): St.text(r, "%d Schattenkraft, %s Sekunden Abklingzeit" % [o.mp, str(o.cd).trim_suffix(".0").replace(".", ",")], 18, Color(0.80, 0.66, 1.0))
-	if int(S.d.stufe) < int(o.ab): St.text(r, "Ab Stufe %d lernbar. Du bist Stufe %d." % [o.ab, S.d.stufe], 18, St.SCHLECHT)
+	St.leeren(r); var o: Dictionary = Rpg.KOENNEN[k]; var ra := S.rang(k); var z := St.reihe(r, 10); St.fach(z, "z_" + k, Color(1.0, 0.78, 0.42), Callable(), 78.0).mouse_filter = Control.MOUSE_FILTER_IGNORE; var t := St.spalte(z, 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.titel(t, o.n, 26); St.text(t, "Rang %d von %d" % [ra, o.max] if k != "bolzen" else "Rang %d von %d, %d Punkt%s frei" % [ra, o.max, S.d.fp, "" if int(S.d.fp) == 1 else "e"], 18, St.MATT)
+	St.text(r, o.i, 20); if o.has("z") and k != "bolzen": St.text(r, "%d Schattenkraft, %s Sekunden Abklingzeit" % [o.mp, str(o.cd).trim_suffix(".0").replace(".", ",")], 18, Color(0.80, 0.66, 1.0))
+	if k == "bolzen": _elemente(r, k)
+	elif int(S.d.stufe) < int(o.ab): St.text(r, "Ab Stufe %d lernbar. Du bist Stufe %d." % [o.ab, S.d.stufe], 18, St.SCHLECHT)
 	var a := Control.new(); a.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.add_child(a)
-	if ra < int(o.max): St.text(r, "%d Fähigkeitspunkte übrig" % int(S.d.fp) if int(S.d.fp) != 1 else "1 Fähigkeitspunkt übrig", 18, St.GOLD if int(S.d.fp) > 0 else St.MATT); St.taste(r, "Lernen" if ra == 0 else "Verbessern auf Rang %d" % (ra + 1), func(): if S.lerne(k): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.lernbar(k), "i_plus")
+	if ra < int(o.max) and ra > 0 and int(S.d.stufe) < Rpg.rang_ab(k, ra + 1): St.text(r, "Rang %d ab Stufe %d" % [ra + 1, Rpg.rang_ab(k, ra + 1)], 18, St.MATT)
+	elif ra < int(o.max):
+		if k != "bolzen": St.text(r, "%d Fähigkeitspunkte übrig" % int(S.d.fp) if int(S.d.fp) != 1 else "1 Fähigkeitspunkt übrig", 18, St.GOLD if int(S.d.fp) > 0 else St.MATT)
+		St.taste(r, "Lernen" if ra == 0 else "Verbessern auf Rang %d" % (ra + 1), func(): if S.lerne(k): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.lernbar(k), "i_plus")
 	if o.has("z"):
 		St.text(r, "Auf einen Zauberplatz legen:" if ra > 0 else "Erst lernen, dann auf einen Platz legen.", 18, St.MATT); var p := St.reihe(r, 8); p.alignment = BoxContainer.ALIGNMENT_CENTER
 		for n in 3: var q: String = str(S.d.zauber[n]); var f := St.fach(p, "z_" + q if Rpg.KOENNEN.has(q) else "", Color(1.0, 0.78, 0.42) if q == k else Color(0.55, 0.45, 0.34), func():
 				if S.rang(k) < 1: return
 				var alt: int = S.d.zauber.find(k); if alt >= 0: S.d.zauber[alt] = S.d.zauber[n]
-				S.d.zauber[n] = k; Ton.spiel("cast", 1.3); gew = k; _koenneninfo(r, k), 78.0); f.zahl = str(n + 1); f.leerbild = "i_plus"
+				S.d.zauber[n] = k; Ton.spiel("cast", 1.3); gew = k; _koenneninfo(r, k), 78.0 if k != "bolzen" else 58.0); f.zahl = str(n + 1); f.leerbild = "i_plus"
+
+func _element(r: VBoxContainer, k: String, el: String, da: bool) -> void:
+	_el = el; Ton.spiel("ui"); if da: S.d.ball = el
+	_koenneninfo.call_deferred(r, k)
+# Elemente des Zauberballs: antippen wählt, darunter lernen oder verbessern
+var _el := "?"
+func _elemente(r: VBoxContainer, k: String) -> void:
+	if _el == "?": _el = S.d.ball
+	var z := St.reihe(r, 4); z.alignment = BoxContainer.ALIGNMENT_CENTER
+	for el in [""] + Rpg.ELEMENT.keys():
+		var ra := int(S.d.elem.get(el, 0)); var da: bool = el == "" or ra > 0; var f := St.fach(z, "", Color(1.0, 0.78, 0.42) if el == _el else Color(0.5, 0.42, 0.34), _element.bind(r, k, el, da), 54.0)
+		var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; f.add_child(c); c.modulate = Color.WHITE if da else Color(0.42, 0.42, 0.46); c.draw.connect(func(): Ball.zeichen(c, Vector2(27, 27), 18.0, el, 1.25 if el == S.d.ball else 0.9)); if el != "" and int(S.d.stufe) < int(Rpg.ELEMENT[el].ab): f.marke = "i_schloss"
+		if el == S.d.ball: f.marke = "i_haken"
+	if _el == "": St.text(r, "Schatten: reiner Schaden, keine Nebenwirkung." if S.d.elem.is_empty() == false else "Tippe auf ein Element, um den Ball zu verbessern.", 18, St.MATT); return
+	var e: Dictionary = Rpg.ELEMENT[_el]; var ra := int(S.d.elem.get(_el, 0)); St.text(r, "%s, Rang %d von 3. %s" % [e.n, ra, e.i], 18)
+	if int(S.d.stufe) < int(e.ab): St.text(r, "Ab Stufe %d lernbar." % e.ab, 18, St.SCHLECHT)
+	elif ra < 3: St.taste(r, "%s %s (1 Punkt)" % [e.n, "lernen" if ra == 0 else "verbessern"], func(): if S.lerne_elem(_el): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.elem_lernbar(_el), "i_plus")
 
 # ── Aufträge ──
 static func zonen() -> Array:

@@ -12,7 +12,7 @@ func _init() -> void:
 	g = JSON.parse_string(FileAccess.get_file_as_string("res://daten/geschichte.json")); neu()
 
 func neu() -> void:
-	d = {"gold": 25, "xp": 0, "stufe": 1, "hp": 100.0, "mp": 60.0, "ruf": 0, "kopfgeld": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0, "H": 0}, "q": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0}, "n": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0}, "s": {}, "sn": {}, "stoff": {"trank": 3, "eisen": 2, "holz": 2}, "figur": {"n": "Wanderer", "her": "", "umhang": 0, "flamme": 0, "gr": 1.0}, "att": {"kraft": 3, "geschick": 3, "zaeh": 3, "geist": 3, "glueck": 3}, "punkte": 0, "fp": 1, "koennen": {"bolzen": 1}, "zauber": ["bolzen", "", ""], "inv": [], "an": {}, "gilde": {}, "tal": [], "tot": {}, "pos": [], "stunde": 9.0, "tag": 1, "orte": [], "truhen": [], "kerker": [], "eier": [], "hund": false, "aushang": [], "lampen": [], "steine": [], "feuer": [], "bluete": [], "puppe": 0, "ende": 0, "gnade": 0, "getoetet": 0, "unschuldig": 0, "opt": d.get("opt", {"qual": -1, "ton": 1.0, "musik": 0.6, "stimme": true, "schreck": true, "unschaerfe": true, "fps": false})}
+	d = {"gold": 25, "xp": 0, "stufe": 1, "hp": 100.0, "mp": 60.0, "ruf": 0, "kopfgeld": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0, "H": 0}, "q": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0}, "n": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0}, "s": {}, "sn": {}, "stoff": {"trank": 3, "eisen": 2, "holz": 2}, "figur": {"n": "Wanderer", "her": "", "umhang": 0, "flamme": 0, "gr": 1.0}, "att": {"kraft": 3, "geschick": 3, "zaeh": 3, "geist": 3, "glueck": 3}, "punkte": 0, "fp": 1, "koennen": {"bolzen": 1}, "zauber": ["bolzen", "", ""], "elem": {}, "ball": "", "wut": 0.0, "inv": [], "an": {}, "gilde": {}, "tal": [], "tot": {}, "pos": [], "stunde": 9.0, "tag": 1, "orte": [], "truhen": [], "kerker": [], "eier": [], "hund": false, "aushang": [], "lampen": [], "steine": [], "feuer": [], "bluete": [], "puppe": 0, "ende": 0, "gnade": 0, "getoetet": 0, "unschuldig": 0, "opt": d.get("opt", {"qual": -1, "ton": 1.0, "musik": 0.6, "stimme": true, "schreck": true, "unschaerfe": true, "fps": false})}
 	var w := Rpg.neu("waffe", "schatten", 1, 1); w.n = "Schattenklinge"; w.w = {}; w["id"] = "schatten"; d.inv.append(w); d.an["waffe"] = w.u; rechne()
 
 func gibt() -> bool: return FileAccess.file_exists(DATEI)
@@ -107,12 +107,26 @@ func werte_auf(u) -> bool:
 func att_plus(k: String) -> bool:
 	if int(d.punkte) < 1: return false
 	d.punkte = int(d.punkte) - 1; d.att[k] = int(d.att[k]) + 1; rechne(); return true
-func lernbar(k: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max)
+func lernbar(k: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max) and int(d.stufe) >= Rpg.rang_ab(k, rang(k) + 1)
 func lerne(k: String) -> bool:
 	if not lernbar(k): return false
 	d.fp = int(d.fp) - 1; d.koennen[k] = rang(k) + 1
 	if Rpg.KOENNEN[k].has("z") and not k in d.zauber: d.zauber[d.zauber.find("") if "" in d.zauber else 2] = k
 	geaendert.emit(); return true
+# Elemente des Zauberballs
+func elem_lernbar(el: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.ELEMENT[el].ab) and int(d.elem.get(el, 0)) < 3
+func lerne_elem(el: String) -> bool:
+	if not elem_lernbar(el): return false
+	d.fp = int(d.fp) - 1; d.elem[el] = int(d.elem.get(el, 0)) + 1; d.ball = el; geaendert.emit(); return true
+func elemente() -> Array: return [""] + Rpg.ELEMENT.keys().filter(func(k): return int(d.elem.get(k, 0)) > 0)
+func naechstes_element() -> void:
+	var l := elemente(); if l.size() < 2: sag("Noch kein Element gelernt. Tippe unter Fähigkeiten auf den Schattenbolzen."); return
+	d.ball = l[(l.find(d.ball) + 1) % l.size()]; Ton.spiel("cast", 0.7, 0.3); sag("Zauberball: %s" % (Rpg.ELEMENT[d.ball].n if d.ball != "" else "Schatten"))
+# Wutleiste: füllt sich durch besiegte Gegner, voll entfesselt der dritte Schlag den Tornado
+func wut_plus(n: float) -> void:
+	if d.wut >= 1.0: return
+	d.wut = minf(1.0, float(d.wut) + n); if d.wut > 0.985: d.wut = 1.0; Ton.spiel("cast", 0.8, -0.3); sag("Die Wut ist voll. Der dritte Schlag entfesselt den Tornado.")
+func wut_leer() -> void: d.wut = 0.0
 func max_hp() -> float: return 80.0 + 10.0 * int(d.stufe) + 7.0 * att.zaeh + att.hp
 func max_mp() -> float: return 50.0 + 2.0 * int(d.stufe) + 4.0 * att.geist + att.mp
 func krit() -> float: return 0.04 + 0.006 * att.geschick + 0.02 * rang("auge") + 0.002 * att.glueck + (0.15 if effekt() == "krit" else 0.0)

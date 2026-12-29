@@ -65,12 +65,23 @@ var stufe := 1
 var elite := false
 var langsam := 0.0
 var name_ := ""
+var tak: Taktik
+var luft := 0.0              # Höhe über dem Boden beim Springen
+var dreh := 0.0              # Körperdrehung beim Rundumschlag
+var schild := false
+var schock := 0.0            # vom Blitz gelähmt
+var fessel := 0.0            # von Ranken gehalten
+var nass := 0.0
+var glut_ := 0.0             # Brandschaden je Sekunde
+var _brt := 0.0
+var _serie := 0              # Treffer kurz hintereinander
+var _serie_t := 0.0
 
 func _init(haupt: Haupt, k: String, p: Vector3) -> void:
-	h = haupt; art = k; a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[randi() % a.m.size()]; fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
+	h = haupt; art = k; tak = Taktik.new(self); a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[randi() % a.m.size()]; fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
 	mhp = float(a.hp) * (1.7 if boss() else 1.0); hp = mhp; setz_stufe(int(h.kerker.th.get("st", 1)) + randi_range(-2, 0) if h.kerker and "th" in h.kerker else W.stufe(p.x, p.z) + (randi_range(-1, 1) if not boss() else 1)); cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): fig.gib(a.waffe[randi() % a.waffe.size()])
-	if randf() < a.get("schild", 0.0): fig.gib("schild_%d" % (randi() % 8), "shield")
+	if randf() < a.get("schild", 0.0): schild = true; fig.gib("schild_%d" % (randi() % 8), "shield")
 	for m in fig.netze:
 		if m.mesh:
 			for s in m.mesh.get_surface_count():
@@ -85,8 +96,19 @@ func setz_stufe(s: int, e := false) -> void:
 func kraft() -> float: return float(a.get("d", 5)) * (1.0 + 0.13 * (stufe - 1)) * (1.3 if elite else 1.0) * Rpg.einsteck(stufe, int(S.d.stufe))
 # Nebenwirkung von Zaubern und Klingen
 func zauber(w: String) -> void:
-	if w == "feuer" or w == "brand": brennt = maxf(brennt, 2.5)
+	if w == "feuer" or w == "brand": brennt = maxf(brennt, 2.5); glut_ = maxf(glut_, S.schaden() * 0.28)
+	if w == "blitz" and not boss(): schock = maxf(schock, 0.3)
 	if w == "frost": langsam = 4.0 if not boss() else 2.0
+# Element des Zauberballs: e = Rang, z = Abschwächung bei Endgegnern
+func element(el: String, e: int, von: Vector3, z: float) -> void:
+	if tot or knie: return
+	match el:
+		"feuer": nass = 0.0; brennt = 3.0 + e; glut_ = maxf(glut_, S.zauberkraft() * (0.20 + 0.08 * e)); _brt = 0.0
+		"blitz": schock = maxf(schock, (0.7 + 0.25 * e) * z * (1.5 if nass > 0.0 else 1.0)); _abbruch()
+		"wasser": var r := position - von; r.y = 0; r = r.normalized() if r.length() > 0.2 else (position - h.held.position).normalized(); stoss = Vector3(r.x, 0, r.z) * (13.0 + 3.0 * e) * z; nass = 6.0; brennt = 0.0; langsam = maxf(langsam, 1.5 * z); _abbruch()
+		"erde": if a.v > 0.0: fessel = (1.6 + 0.5 * e) * z; stoss = Vector3.ZERO; _abbruch(); h.ball.fessle(self, fessel)
+func _abbruch() -> void:
+	dreh = 0.0; if st in ["angriff", "aus", "block", "wurf"]: st = "jagd"; t = 0.0; cd = maxf(cd, 0.5)
 func _steh() -> String: return "kampf" if a.has("mensch") and st == "jagd" else "steh"
 var krit_ := false
 func boss() -> bool: return a.has("boss")
@@ -96,22 +118,31 @@ func lebt() -> bool: return not tot and not knie
 func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if tot or knie: return
 	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
+	if st == "aus" and t < 0.3 and vom_held and wucht < 0.4: return
+	if st == "block" and vom_held and wucht < 0.9 and (von - position).normalized().dot(Vector3(sin(yaw), 0, cos(yaw))) > 0.2:
+		h.fx("funken", position + Vector3(sin(yaw) * 0.5, hoch * 0.65, cos(yaw) * 0.5)); Ton.bei("klirr", position, 1.1); h.ui.zahl(position + Vector3(0, hoch, 0), "Abgeblockt", Color(0.80, 0.86, 0.95)); fig.ruck((position - von).normalized(), 0.7); cd = minf(cd, 0.25); t = maxf(t, 0.45); return
 	_von = von; _wucht = wucht
 	if art == "koloss" and vom_held and (von - position).dot(Vector3(sin(yaw), 0, cos(yaw))) < 0: n *= 1.5
 	if vom_held: n *= Rpg.austeil(stufe, int(S.d.stufe))
 	hp -= n; blitzt = 0.09; fig.blitz(true); zorn = 12.0; Ton.bei("klirr" if art in ["skelett", "gloeckner", "alter", "golem", "koloss"] else "hit", position, 1.0); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(roundi(n)) + ("!" if krit_ else ""), (Color(1, 0.55, 0.15) if krit_ else Color(1, 0.92, 0.6)) if vom_held else Color(0.7, 0.8, 1)); h.fx("funken" if art in ["skelett", "golem", "koloss", "gloeckner", "alter"] else "saft" if art in ["ranke", "rankenmutter"] else "blut", position + Vector3(0, hoch * 0.6, 0))
 	var r := (position - von); r.y = 0; r = r.normalized()
-	if not boss() and art != "golem": stoss = r * 5.5 * (1.0 + wucht * 1.1); if st != "angriff" or t < 0.3 or wucht >= 0.4: st = "getroffen" if not a.has("tier") else "flucht"; t = 0.0; taumel = 0.42 + 0.5 * minf(wucht, 1.0); fig.in_zeit(fig.treffclip(r), taumel)
+	if not boss() and art != "golem": stoss = r * 5.5 * (1.0 + wucht * 1.1); if (st != "angriff" or (t < 0.3 and luft <= 0.0) or wucht >= 0.4) and not _reicht(vom_held, wucht): dreh = 0.0; st = "getroffen" if not a.has("tier") else "flucht"; t = 0.0; taumel = 0.42 + 0.5 * minf(wucht, 1.0); fig.in_zeit(fig.treffclip(r), taumel)
 	if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r, (1.0 + 1.3 * wucht) * (0.35 if boss() or art == "golem" else 1.0))
 	if a.has("tier") or (a.has("friedlich") and st == "ruhe"): st = "flucht" if a.has("tier") else "jagd"; t = 0.0
 	if art == "einauge" and hp < mhp * 0.14: hp = 1.0; knie = true; fig.spiel("bet"); h.gnade(self); return
 	if hp <= 0.0: sterben(vom_held)
 	else: for q in h.wesen: if q != self and q.art == art and not q.a.has("tier") and q.st == "ruhe" and q.position.distance_to(position) < 16: q.st = "jagd"; q.zorn = 10
 
+# Nach drei schnellen Treffern befreit sich der Gegner mit einem Satz, statt im Taumeln festzuhängen
+func _reicht(vom_held: bool, wucht: float) -> bool:
+	if not vom_held or a.has("tier") or fessel > 0.0 or schock > 0.0: return false
+	_serie = _serie + 1 if _serie_t > 0.0 else 1; _serie_t = 1.9; if _serie < 3 or wucht >= 0.4 or a.v <= 0.0 or hp <= 0.0: return false
+	_serie = 0; tak.springe(position - h.held.position, 3.2); cd = 0.2; return true
 const ZERFALL := {"skelett": "knochen", "alter": "knochen", "golem": "stein", "koloss": "stein", "ranke": "ranke", "rankenmutter": "ranke", "wurzel": "ranke", "gloeckner": "asche", "graf": "asche"}
 func sterben(vom_held: bool, wucht := -1.0) -> void:
 	if wucht < 0.0: wucht = _wucht
-	tot = true; st = "tod"; t = 0.0; fig.blitz(false); h.wesen_tot(self, vom_held)
+	tot = true; st = "tod"; t = 0.0; dreh = 0.0; if luft != 0.0: luft = 0.0; position.y = W.H(position.x, position.z)
+	schock = 0.0; fessel = 0.0; fig.blitz(false); h.wesen_tot(self, vom_held)
 	leiche = Tod.neu(h, self, fig, {"art": ZERFALL.get(art, "mensch" if a.has("mensch") else "tier"), "yaw": yaw, "von": _von if _von != null else position - Vector3(sin(yaw), 0, cos(yaw)), "wucht": wucht, "tempo": tempo, "boss": boss(), "gr": a.get("gr", 1.0), "hoch": hoch, "modell": modell})
 # haupt.gd: darf das Wesen jetzt gelöscht werden?
 func fertig() -> bool: return tot and (leiche == null or leiche.fertig() or position.distance_squared_to(h.held.position) > 7225.0)
@@ -129,13 +160,25 @@ func schritt(dt: float) -> void:
 		if leiche: leiche.schritt(dt)
 		return
 	if starr > 0.0: starr -= dt; return
-	if brennt > 0.0: brennt -= dt; hp -= dt * S.schaden() * 0.28; if hp <= 0.0: _von = null; _wucht = 0.0; sterben(true); return
+	_serie_t -= dt; nass = maxf(0.0, nass - dt)
+	if brennt > 0.0:
+		brennt -= dt; hp -= dt * glut_; _brt -= dt; if brennt <= 0.0: glut_ = 0.0
+		if hp <= 0.0: _von = null; _wucht = 0.0; sterben(true); return
+		if _brt <= 0.0 and d < 40.0: _brt = 0.5; h.fx("feuer", position + Vector3(0, hoch * 0.5, 0)); h.ui.zahl(position + Vector3(randf_range(-0.3, 0.3), hoch, 0), str(maxi(1, roundi(glut_ * 0.5))), Color(1.0, 0.52, 0.16))
+	if luft != 0.0 and not st in ["angriff", "aus"]: luft = move_toward(luft, 0.0, dt * 8.0)
+	if schock > 0.0 and not a.has("tier"):
+		schock -= dt; _brt -= dt; if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, rad); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9))
+		position.y = W.H(position.x, position.z) + luft; fig.rotation.y = yaw + randf_range(-0.07, 0.07); fig.rotation.z = randf_range(-0.03, 0.03)
+		if _brt <= 0.0 and d < 40.0: _brt = 0.17; var o1 := position + Vector3(randf_range(-0.5, 0.5), 0.2, randf_range(-0.5, 0.5)); h.zauber._bogen(randi() % 6, o1, position + Vector3(randf_range(-0.4, 0.4), hoch, randf_range(-0.4, 0.4)))
+		if schock <= 0.0: fig.rotation.z = 0.0
+		return
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, rad); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9))
+	if fessel > 0.0: fessel -= dt; tempo = 0.0; fig.spiel(_steh(), 1.6); fig.rotation.y = yaw + sin(Time.get_ticks_msec() * 0.02) * 0.10; position.y = W.H(position.x, position.z); fig.schritt(dt, d); return
 	tempo = 0.0; if langsam > 0.0: langsam -= dt; cd += dt * 0.5
 	if knie: fig.schritt(dt, d); return
 	if a.has("tier"): _tier(dt, d, p)
 	else: _feind(dt, d, dz, zp, o)
-	fig.rotation.y = yaw; if a.v > 0.0: position.y = W.H(position.x, position.z)
+	fig.rotation.y = yaw + dreh; position.y = W.H(position.x, position.z) + luft
 	fig.schritt(dt, d)
 
 func _tier(dt: float, d: float, p: Vector3) -> void:
@@ -153,7 +196,7 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 	zorn = maxf(0.0, zorn - dt); var sicht := 17.0 if not boss() else 24.0; if a.has("friedlich"): sicht = 5.0
 	match st:
 		"ruhe":
-			if t > 4.0 and a.v > 0.0 and randf() < dt * 0.3: ziel = heim + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)); t = 0.0; st = "geh"
+			if t > 1.8 and a.v > 0.0 and randf() < dt * 0.5: ziel = heim + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)); t = 0.0; st = "geh"
 			fig.spiel(_steh())
 			_wach(dz, sicht)
 		"geh":
@@ -162,30 +205,23 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 		"jagd":
 			if (dz > 34.0 and zorn <= 0.0) or position.distance_to(heim) > 60.0 or S.d.hp <= 0.0: st = "heim"; t = 0.0; opfer = null; return
 			var r: float = a.r + (0.0 if a.v > 0 else 0.0); var schau := atan2(zp.x - position.x, zp.z - position.z)
-			if a.has("wurf") and cd <= 0.0 and dz > (r + 0.6 if a.v == 0.0 else 5.0) and dz < 20.0: st = "wurf"; t = 0.0; phase = 0; yaw = schau; fig.in_zeit("magie" if fig.hat("magie") else "hieb2", 0.95); return
-			if dz < r and cd <= 0.0:
-				st = "angriff"; t = 0.0; phase = 0; yaw = schau; var n: String = "slam" if a.has("stampf") and randf() < 0.5 else ["hieb", "hieb2", "hieb3"][randi() % 3] if a.has("mensch") else "angriff" if fig.hat("angriff") else "hieb3" if fig.hat("hieb3") and randf() < 0.4 else "hieb"; fig.in_zeit(n, a.au); if boss() or art in ["golem", "baer"]: h.ring(position + Vector3(sin(yaw), 0, cos(yaw)) * a.r * 0.45, a.r * 0.75, a.au * 0.5)
-				if art in ["wolf", "graumaul", "baer"]: Ton.bei("growl", position, 0.6)
-				return
-			if a.v > 0.0 and dz > r * 0.75 and not (a.has("wurf") and dz < 9.0):
-				_geh(dt, zp, a.v * (1.0 if dz > 4 else 0.7)); fig.spiel("kampflauf" if a.has("mensch") else "lauf", 1.0)
+			tak.schau(dt); if st != "jagd": return
+			if tak.versuche(dt, dz, zp): return
+			tak.lauern(dt)
+			if a.v > 0.0 and dz > r + (3.0 if not tak.frei_c or cd > 0.8 else 0.0) and not (a.has("wurf") and dz < 9.0): _geh(dt, zp, a.v * (1.0 if dz > 4 else 0.7)); fig.spiel("kampflauf" if a.has("mensch") else "lauf", 1.0)
+			elif a.v > 0.0 and (dz > r * 0.75 or cd > 0.0 or not tak.frei_c): tak.tanz(dt, dz, zp)
 			else: yaw = lerp_angle(yaw, schau, minf(1, dt * 6)); fig.spiel(_steh())
 			if a.has("glocke") and cd <= -3.0 and randf() < dt * 0.5: Ton.bei("bell", position, 1.2); h.beschwoer(self); cd = 3.0
-		"angriff":
-			if phase == 0 and t > a.au * 0.5:
-				phase = 1; var v := Vector3(sin(yaw), 0, cos(yaw)); var r2 := zp - position; r2.y = 0
-				if a.has("stampf"): Ton.bei("boom", position, 0.7); h.fx("staub", position + v * a.r * 0.5); h.held.wackel = maxf(h.held.wackel, clampf(1.0 - d / 14.0, 0, 0.7))
-				if r2.length() < a.r + 0.5 and (r2.normalized().dot(v) > 0.35 or r2.length() < 1.0):
-					if o: o.treffer(kraft() * 1.4, position, false)
-					else: h.held.schaden(kraft(), position, "fluch" if randf() < a.get("fluch", 0.0) else "")
-			if t > a.au: st = "jagd"; t = 0.0; cd = randf_range(0.7, 1.7) * (0.75 if boss() else 1.0)
+		"angriff": tak.schritt(dt, dz, zp, o)
+		"aus": tak.hopser(dt)
+		"block": yaw = lerp_angle(yaw, atan2(zp.x - position.x, zp.z - position.z), minf(1, dt * 8)); if t > 0.75: st = "jagd"; t = 0.0
 		"wurf":
 			if phase == 0 and t > 0.5:
 				phase = 1; var n: int = int(a.wurf); Ton.bei("cast", position, 0.6)
-				for i in n: h.geschoss(position + Vector3(sin(yaw) * rad, hoch * 0.7, cos(yaw) * rad), yaw + (i - (n - 1) / 2.0) * 0.28, null, kraft() * 0.9, false, "gift" if art in ["ranke", "rankenmutter"] else "feuer", zp)
+				for i in n: h.geschoss(position + Vector3(sin(yaw) * rad, hoch * 0.7, cos(yaw) * rad), yaw + (i - (n - 1) / 2.0) * 0.28, null, kraft() * 0.9 * Taktik.hart(), false, "gift" if art in ["ranke", "rankenmutter"] else "feuer", zp)
 			if t > 1.0: st = "jagd"; t = 0.0; cd = randf_range(1.8, 3.2)
 		"getroffen":
-			if t > taumel + 0.01: st = "jagd"; t = 0.0
+			if t > taumel + 0.01: st = "jagd"; t = 0.0; tak.pruef = 0.0
 		"heim":
 			fig.spiel("geh", 1.6); hp = minf(mhp, hp + dt * mhp * 0.1); if _geh(dt, heim, 2.4) < 1.5 or t > 25.0: st = "ruhe"; t = 0.0
 			if zorn > 0.0 or dz < 6.0: st = "jagd"

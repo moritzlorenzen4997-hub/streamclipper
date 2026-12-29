@@ -83,9 +83,12 @@ func treff(p: Vector3, r: float, n: float, wucht := 0.0, art := "", halb := Vect
 	return z
 func rest(k: String) -> float: return h.held.cd.get(k, 0.0)
 
-# Der dritte Schlag: rundum ein Wirbel aus Schattenfeuer
+# Der dritte Schlag: ein weiter Rundumschlag. Die Klinge zieht einen flachen Feuerring
+func rundum() -> void:
+	var f: Array = farben() if S.effekt() != "frost" else EIS; _kranz(h.held.position + Vector3(0, 0.85, 0), clampf(float(S.waffe().r) * 1.2, 2.9, 4.2), 0.34, f, 0.4, 0.45); Ton.bei("woosh_feuer", h.held.position, 0.5); h.fx("staub", h.held.position)
+# Volle Wutleiste: rundum ein Tornado aus Schattenfeuer
 func sturm(n: float) -> void:
-	var rg := S.rang("feuersturm"); var gross := 1.0 + 0.07 * rg + (0.35 if S.effekt() == "drache" else 0.0); var r := 3.3 * gross; var s: Dictionary = stuerme[_nr % 2]; var f: Array = farben() if S.effekt() != "frost" else EIS; _faerbe(s.m, f); n *= (1.0 + 0.15 * rg) * (1.4 if S.effekt() == "drache" else 1.0) * 0.45; var k: Node3D = s.n; k.visible = true
+	var rg := S.rang("feuersturm"); var gross := 1.0 + 0.07 * rg + (0.35 if S.effekt() == "drache" else 0.0); var r := 4.3 * gross; var s: Dictionary = stuerme[_nr % 2]; var f: Array = farben() if S.effekt() != "frost" else EIS; _faerbe(s.m, f); n *= (1.0 + 0.15 * rg) * (1.4 if S.effekt() == "drache" else 1.0) * 0.95; var k: Node3D = s.n; k.visible = true
 	Ton.bei("woosh_feuer", h.held.position, 1.0); Ton.bei("cast", h.held.position, 0.9); glitzer.color = f[1].lerp(f[0], 0.35); glitzer.position = h.held.position + Vector3(0, 0.9, 0); glitzer.emission_ring_radius = r * 0.8; glitzer.restart(); _hell(h.held.position + Vector3(0, 1.6, 0), f[1].lerp(f[0], 0.3), 5.0, 1.1); _kranz(h.held.position, r * 1.25, 0.7, f, 0.75)
 	var stufe := [0]; h.held.wackel = maxf(h.held.wackel, 0.4)
 	_lauf(1.15, func(q, _dt):
@@ -107,7 +110,7 @@ func loese(k: String) -> void:
 	# der eigentliche Zauber, sobald die Hand oben ist
 	var he := h.held; var p := he.position; var n := S.zauberkraft() * (1.0 + 0.22 * (S.rang(k) - 1)); var v := Vector3(sin(he.yaw), 0, cos(he.yaw)); var f := farben()
 	match k:
-		"bolzen": h.geschoss(p + v * 0.7 + Vector3(0, 1.35, 0), he.yaw, h.naechster(p, 26.0, he.yaw, 0.4), n * 1.35, true)
+		"bolzen": h.geschoss(p + v * 0.7 + Vector3(0, 1.35, 0), he.yaw, h.naechster(p, 26.0, he.yaw, 0.4), n * 1.35, true, "schatten", null, S.d.ball, S.rang("bolzen"))
 		"nova":
 			_kranz(p, 6.5, 0.8, GLUT, 1.7); _kranz(p, 4.6, 0.65, GLUT, 1.1); _hell(p + Vector3(0, 1.5, 0), GLUT[1], 7.0, 0.7); Ton.bei("woosh_feuer", p, 1.0); h.fx("feuer", p + Vector3(0, 0.6, 0)); he.wackel = 0.45; treff(p, 6.0, n * 1.25, 0.6, "feuer")
 		"frost":

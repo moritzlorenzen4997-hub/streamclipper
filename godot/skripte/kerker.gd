@@ -113,7 +113,9 @@ func _bau() -> void:
 		for s in [[0, 0], [1, 1]]: fackeln.append(Vector3((k[0] + (0.12 if s[0] == 0 else k[2] - 0.12)) * C, Y + 2.3, (k[1] + (0.12 if s[1] == 0 else k[3] - 0.12)) * C))
 		for i in 3: var w: Mesh = h.u.modell("dinge/" + th.deko[r.randi() % th.deko.size()]); var mi := MeshInstance3D.new(); mi.mesh = w; mi.rotation.y = r.randf() * TAU; mi.position = Vector3((k[0] + (0.35 if r.randf() < 0.5 else k[2] - 0.35)) * C, Y, (k[1] + 0.6 + r.randf() * (k[3] - 1.2)) * C); add_child(mi)
 		if q == pfad[6]:
-			if not schon: boss_da = h.setze(th.boss, m, true); _mische(boss_da)
+			if not schon:
+				boss_da = h.setze(th.boss, m, true); _mische(boss_da)
+				if id == "hoehle": boss_da.setz_stufe(maxi(1, boss_da.stufe - 2)); boss_da.mhp *= 0.6; boss_da.hp = boss_da.mhp   # der erste Dungeon verzeiht noch
 			h.ding({"p": m + Vector3(0, 0, -9), "art": "truhe", "id": id + "_boss", "txt": "Große Truhe öffnen", "gross": 1, "k": 1})
 		elif q != pfad[0]:
 			var anz := r.randi_range(1, 3) if q in pfad else 1

@@ -29,7 +29,7 @@ const WAFFE := {
 	"rhomphaia": {"n": "Rhomphaia", "m": "w_rhomphaia", "s": 19.0, "t": 1.1, "r": 3.0, "art": "hieb", "att": "geschick", "i": "Lang, schlank und beleidigt schnell.", "rez": {"metall": 6, "holz": 2, "leder": 1}},
 	"lang": {"n": "Langschwert", "m": "w_langschwert", "s": 20.0, "t": 1.0, "r": 2.8, "art": "hieb", "att": "kraft", "i": "Für Leute mit Manieren und langem Arm.", "rez": {"metall": 6, "holz": 1, "leder": 2}},
 	"speer": {"n": "Speer", "m": "w_speer", "s": 16.0, "t": 1.05, "r": 3.7, "art": "stich", "att": "geschick", "i": "Hält Ärger auf Abstand. Trifft mehrere in einer Linie.", "rez": {"metall": 3, "holz": 4}},
-	"bogen": {"n": "Bogen", "m": "w_bogen", "s": 15.0, "t": 0.95, "r": 26.0, "art": "bogen", "att": "geschick", "i": "Der dritte Schuss ist ein Fächer aus brennenden Pfeilen.", "rez": {"holz": 6, "sehne": 2, "metall": 1}},
+	"bogen": {"n": "Bogen", "m": "w_bogen", "s": 15.0, "t": 0.95, "r": 26.0, "art": "bogen", "att": "geschick", "i": "Der dritte Schuss ist ein Fächer. Bei voller Wut brennt er.", "rez": {"holz": 6, "sehne": 2, "metall": 1}},
 	"stab": {"n": "Zauberstab", "m": "w_stab", "s": 12.0, "t": 1.0, "r": 2.6, "art": "stab", "att": "geist", "i": "Schleudert kleine Schattenfunken. Zauber werden ein Viertel stärker.", "rez": {"holz": 5, "metall": 1, "essenz": 1}}}
 const RUEST := {
 	"helm": {"n": ["Lederkappe", "Kettenhaube", "Visierhelm", "Runenhelm"], "r": 5.0, "rez": {"metall": 2, "leder": 2}},
@@ -61,13 +61,13 @@ const EINZIG := {
 # Fähigkeiten. ast: 0 Klinge, 1 Schatten, 2 Wildnis; ab: Mindeststufe; max: Ränge; z: Zauber (belegt einen der drei Plätze)
 const KOENNEN := {
 	"wucht": {"n": "Wucht", "ast": 0, "ab": 1, "max": 5, "i": "Nahkampfschaden +4 % je Rang."},
-	"feuersturm": {"n": "Schattenwirbel", "ast": 0, "ab": 1, "max": 5, "i": "Der Feuertornado beim dritten Schlag wird je Rang 15 % stärker und etwas größer."},
+	"feuersturm": {"n": "Schattenwirbel", "ast": 0, "ab": 1, "max": 5, "i": "Besiegte Gegner füllen die Wutleiste. Ist sie voll, wird der dritte Schlag zum Feuertornado. Je Rang 15 % stärker und etwas größer."},
 	"standfest": {"n": "Standfest", "ast": 0, "ab": 5, "max": 3, "i": "Treffer unterbrechen dich seltener, Rüstung +6 % je Rang."},
 	"blutdurst": {"n": "Blutdurst", "ast": 0, "ab": 10, "max": 3, "i": "Besiegte Gegner heilen dich um 3 % je Rang."},
 	"hinrichten": {"n": "Schlusswort", "ast": 0, "ab": 16, "max": 3, "i": "Gegner unter einem Viertel Leben erleiden 15 % mehr je Rang."},
 	"wirbel": {"n": "Klingentanz", "ast": 0, "ab": 8, "max": 3, "z": 1, "mp": 22, "cd": 9.0, "i": "Zauber: drei schnelle Wirbel rundum."},
 	"erdschlag": {"n": "Erdspalter", "ast": 0, "ab": 20, "max": 3, "z": 1, "mp": 30, "cd": 14.0, "i": "Zauber: Der Boden bricht vor dir auf und wirft Gegner um."},
-	"bolzen": {"n": "Schattenbolzen", "ast": 1, "ab": 1, "max": 5, "z": 1, "mp": 16, "cd": 0.8, "i": "Zauber: verfolgt sein Ziel. Du kannst ihn von Anfang an."},
+	"bolzen": {"n": "Schattenbolzen", "ast": 1, "ab": 1, "max": 5, "stufen": [1, 2, 6, 10, 14], "z": 1, "mp": 16, "cd": 0.8, "i": "Der Zauberball verfolgt sein Ziel. Ab Rang 3 explodiert er, ab Rang 5 beschädigt er Häuser."},
 	"tiefe": {"n": "Tiefe Schatten", "ast": 1, "ab": 1, "max": 5, "i": "Zauberschaden +5 % je Rang."},
 	"nova": {"n": "Glutkranz", "ast": 1, "ab": 4, "max": 3, "z": 1, "mp": 26, "cd": 8.0, "i": "Zauber: ein Feuerring um dich herum, der alles anzündet."},
 	"frost": {"n": "Frosthauch", "ast": 1, "ab": 7, "max": 3, "z": 1, "mp": 24, "cd": 10.0, "i": "Zauber: Eis im Halbkreis vor dir, Gegner werden langsam."},
@@ -83,6 +83,13 @@ const KOENNEN := {
 	"handel": {"n": "Feilschen", "ast": 2, "ab": 5, "max": 3, "i": "Bessere Preise, 5 % je Rang."},
 	"meister": {"n": "Meisterschmied", "ast": 2, "ab": 9, "max": 3, "i": "Geschmiedetes wird je Rang häufiger selten und zwei Stufen besser."},
 	"hagel": {"n": "Pfeilhagel", "ast": 2, "ab": 15, "max": 3, "z": 1, "mp": 28, "cd": 13.0, "i": "Zauber: Schattenpfeile regnen auf das Zielgebiet."}}
+# Elemente des Zauberballs, je drei Ränge
+const ELEMENT := {
+	"feuer": {"n": "Feuer", "ab": 2, "i": "Setzt Gegner in Brand. Ranken hassen es."},
+	"wasser": {"n": "Wasser", "ab": 4, "i": "Spült Gegner weg und macht sie nass. Nasse trifft der Blitz härter."},
+	"erde": {"n": "Erde", "ab": 6, "i": "Ranken fesseln den Gegner für kurze Zeit."},
+	"blitz": {"n": "Blitz", "ab": 8, "i": "Lähmt den Gegner und springt auf andere über."}}
+static func rang_ab(k: String, r: int) -> int: var l: Array = KOENNEN[k].get("stufen", []); return int(l[r - 1]) if r >= 1 and r <= l.size() else int(KOENNEN[k].ab)
 const AST := ["Klinge", "Schatten", "Wildnis"]
 
 static func faktor(st: int) -> float: return 1.0 + 0.13 * (st - 1)
