@@ -64,7 +64,7 @@ func ruest() -> void:
 	flm.visible = not bo; var fi: Dictionary = S.d.figur; var um: Array = load("res://skripte/ui_neu.gd").UMHANG; umhang.set_shader_parameter("farbe", um[clampi(int(fi.get("umhang", 0)), 0, um.size() - 1)][1]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
 	var f: Array = Zauber.farben(); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
 
-func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO
+func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO; fessel = 0.0
 
 func schaden(n: float, von: Vector3, art := "") -> void:
 	if schutz > 0.0 or S.d.hp <= 0.0 or h.zustand != "spiel": return
@@ -86,6 +86,11 @@ func schritt(dt: float, e: Dictionary) -> void:
 	if st != "tod": d.mp = minf(S.max_mp(), d.mp + dt * (3.2 if fluch <= 0.0 else 0.8) * (1.0 + 0.2 * S.rang("quelle")) * (1.0 + 0.012 * int(S.att.geist)))
 	for k in cd: cd[k] = maxf(0.0, cd[k] - dt)
 	if st != "tod" and h.ruhig: d.hp = minf(S.max_hp(), d.hp + dt * S.max_hp() * 0.011)
+	if fessel > 0.0:
+		# gefesselt: jeder Schlag und jede Rolle reißt ein Stück los
+		fessel -= dt; if e.schlag or e.rolle: fessel -= 0.32; fig.ruck(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(), 0.7); Ton.spiel("swing", 0.3)
+		if st == "rolle" or st == "schlag": st = "frei"; dreh = 0.0
+		e = e.duplicate(); e.lauf = Vector2.ZERO; e.schlag = false; e.rolle = false; e.magie = false; e["zauber"] = -1; tempo = 0.0
 	var v: Vector2 = e.lauf; var l := minf(1.0, v.length()); var w := kyaw + PI
 	var b := Vector3(sin(w), 0, cos(w)) * v.y + Vector3(-cos(w), 0, sin(w)) * v.x
 	var frei := st == "frei"; var tief := W.wasser(position.x, position.z) - position.y; schwimmt = tief > 0.9
@@ -114,7 +119,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	match st:
 		"frei":
 			if l > 0.08:
-				var ziel := 6.8 if l > 0.9 and e.renn else 4.6 * l; ziel *= 0.55 if schwimmt or tief > 0.45 else 1.0; ziel *= 0.8 if fluch > 0.0 else 1.0; var wend := absf(angle_difference(yaw, atan2(b.x, b.z))); if wend > 1.9 and tempo > 2.0: ziel *= 0.25
+				var ziel := 6.8 if l > 0.9 and e.renn else 4.6 * l; ziel *= 0.55 if schwimmt or tief > 0.45 else 1.0; ziel *= 0.8 if fluch > 0.0 else 1.0; ziel *= 1.0 - minf(0.6, zaeh * 0.6); var wend := absf(angle_difference(yaw, atan2(b.x, b.z))); if wend > 1.9 and tempo > 2.0: ziel *= 0.25
 				tempo = move_toward(tempo, ziel, dt * (22.0 if tempo < 3.0 else 19.0 if tempo < ziel else 34.0)); yaw = lerp_angle(yaw, atan2(b.x, b.z), 1.0 - exp(-dt * (15.0 if tempo < 3.0 else 11.0))); g = tempo
 			else: tempo = move_toward(tempo, 0.0, dt * 36.0); g = tempo
 			laufart = "steh" if tempo < 0.35 else "geh" if tempo < 2.6 else "lauf" if tempo < 5.6 else "renn"
@@ -143,6 +148,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	var alt := position
 	if g > 0.02 and st != "tod" and h.zustand == "spiel": position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * g * dt, 0.38)
 	if st != "tod" and h.zustand == "spiel": _ausweichen(dt)
+	_klemmt(dt, l, b)
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, 0.38); stoss = stoss.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15)
 	var echt := (position - alt).length() / maxf(dt, 0.001); if st not in ["schlag", "magie"]: dreh = 0.0
@@ -245,6 +251,11 @@ var seite := 1.0
 var leiche: Tod = null
 var schulter := 1.0
 var stoss := Vector3.ZERO
+var fessel := 0.0             # von Ranken, Ketten oder Pranken gehalten
+var zaeh := 0.0               # Honig, Eis oder Sand in den Augen bremst
+var hoch := 1.8
+var rad := 0.4
+func lebt() -> bool: return st != "tod"
 const LANG := {"pferd": 0.95, "kuh": 0.85, "baer": 0.75, "reh": 0.6, "eber": 0.45, "schwein": 0.45, "schaf": 0.4, "ziege": 0.4, "wolf": 0.5, "graumaul": 0.9}
 # Abstand eines Punkts zum Körper eines Wesens (liegende Kapsel bei Vierbeinern)
 func _leib(w, p: Vector3) -> Vector3:
@@ -259,6 +270,13 @@ func _ausweichen(dt: float) -> void:
 	for b in h.leute.values():
 		if absf(b.position.x - position.x) > 1.0 or absf(b.position.z - position.z) > 1.0 or not b.lebt(): continue
 		var d: Vector3 = position - b.position; d.y = 0; var l := d.length(); if l < 0.62 and l > 0.001: position = W.geh(position, d / l * (0.62 - l) * minf(1.0, dt * 12.0), 0.38)
+# Will laufen, kommt aber trotz wechselnder Richtung nicht vom Fleck: auf den nächsten freien Platz setzen
+var _kl := {"p": Vector3.ZERO, "t": 0.0, "r": Vector3.ZERO, "q": false}
+func _klemmt(dt: float, l: float, b: Vector3) -> void:
+	if l < 0.3 or st != "frei" or h.zustand != "spiel" or fessel > 0.0: return
+	if Vector2(position.x - _kl.p.x, position.z - _kl.p.z).length() > 0.55: _kl.p = position; _kl.t = 0.0; _kl.r = b; _kl.q = false; return
+	_kl.t += dt; if b.normalized().dot(_kl.r.normalized()) < 0.4: _kl.q = true
+	if _kl.t > (0.9 if _kl.q else 2.2): _kl.t = 0.0; if W.gefangen(position): position = W.befreie(position, 3.0); _kl.p = position
 var _aus := []
 func _platz_kamera() -> void:
 	# wer der Kamera im Weg steht, wird ausgeblendet und wirft nur noch Schatten

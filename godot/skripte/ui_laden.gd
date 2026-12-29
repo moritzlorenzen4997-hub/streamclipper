@@ -3,6 +3,9 @@ extends RefCounted
 const St := preload("res://skripte/ui_stil.gd")
 const Held_ := preload("res://skripte/ui_held.gd")
 const WARE := {"b4": ["trank", "blume", "ranke"], "griet": ["trank", "essenz", "kohle"], "s3": ["trank", "eisen", "kohle", "glut"], "h2": ["trank", "eisen", "kohle", "holz", "leder"]}
+# Fachgeschäfte der Städte: Vorräte, Plätze der Ausrüstung, Stückzahl
+const FACH := {"stadt_schmied": [["eisen", "kohle", "silber", "holz"], ["waffe", "brust", "helm", "haende"], 6], "stadt_waffen": [["sehne", "holz"], ["waffe"], 10], "stadt_ruestung": [["leder", "eisen"], ["helm", "brust", "haende", "stiefel"], 10],
+	"stadt_krauter": [["trank", "blume", "ranke", "essenz"], [], 0], "stadt_kramer": [["holz", "kohle", "eisen", "leder", "sehne", "trank", "fisch", "fleisch"], ["waffe", "stiefel", "haende", "ring"], 4], "stadt_schneider": [["leder", "sehne"], ["haende", "stiefel", "helm"], 6], "stadt_juwelier": [["silber", "essenz", "rune"], ["ring", "amulett"], 8]}
 var ui: Ui
 var h: Haupt
 var i: Control
@@ -17,9 +20,14 @@ func auf(n: String, b: String) -> void:
 	var w := ui.vollbild([["kaufen", "Kaufen", "i_beutel"], ["verkaufen", "Verkaufen", "i_hand"]], "kaufen", bau); w.set_meta("obj", self)
 # Vier bis sechs Stücke je Tag und Händler, Stufe nach Gebiet. Fester Startwert, damit Neuöffnen nichts ändert
 func tagesware() -> Array:
-	var st := clampi(W.stufe(h.oben.x, h.oben.z), 1, Rpg.MAXSTUFE); st = clampi(st, 1, maxi(1, int(S.d.stufe) + 3)); seed(hash("%s|%s|%d" % [ort, bez, int(S.d.tag)])); var o := []; var n := 6 if bez == "h2" else 5
-	for k in n: var s := Rpg.zufall(st, 6.0, 1 if k == 0 else 0); s.q = mini(int(s.q), 3); s["ware"] = "%s%s%d_%d" % [ort, bez, int(S.d.tag), k]; o.append(s)
+	var st := clampi(W.stufe(h.oben.x, h.oben.z), 1, Rpg.MAXSTUFE); st = clampi(st, 1, maxi(1, int(S.d.stufe) + 3)); seed(hash("%s|%s|%d" % [ort, bez, int(S.d.tag)])); var o := []; var fa: Array = FACH.get(bez, []); var n := int(fa[2]) if fa.size() else 0 if bez.begins_with("stand_") else 6 if bez == "h2" else 5
+	if fa.size(): st = maxi(st, int(S.d.stufe) - 2)   # die Städte führen immer Ware, die zum Helden passt
+	for k in n:
+		var s := Rpg.zufall(st, 6.0, 1 if k == 0 else 0)
+		if fa.size(): var q := maxi(Rpg.wuerfle(16.0), 2 if k == 0 else 1 if k < 3 else 0); var pl: String = fa[1][k % fa[1].size()]; var ws := Rpg.WAFFE.keys(); ws.erase("schatten"); s = Rpg.neu(pl, ws.pick_random() if pl == "waffe" else pl, clampi(st + randi_range(-1, 2), 1, Rpg.MAXSTUFE), maxi(q, 1) if pl in ["ring", "amulett"] else q)
+		s.q = mini(int(s.q), 3); s["ware"] = "%s%s%d_%d" % [ort, bez, int(S.d.tag), k]; o.append(s)
 	randomize(); return o.filter(func(s): return not s.ware in S.d.get("gekauft", []))
+func _vorrat() -> Array: return FACH[bez][0] if FACH.has(bez) else Stadt.STAND[bez.substr(6)][1] if bez.begins_with("stand_") else WARE.get(bez, ["trank", "leder", "holz", "eisen", "kohle"])
 func kaufpreis(s: Dictionary) -> int: return maxi(5, roundi(Rpg.preis(s) * (1.65 - 0.3 * clampf(int(S.d.ruf) / 100.0, -1, 1) - 0.08 * S.rang("handel"))))
 func bau(r: String, inhalt: Control) -> void:
 	i = inhalt; var z := HBoxContainer.new(); z.add_theme_constant_override("separation", 10); i.add_child(z); z.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var m := St.tafel(z, "karte9", 0, Vector4(14, 10, 10, 10)); m.get_meta("tafel").size_flags_horizontal = Control.SIZE_EXPAND_FILL; var re := St.tafel(z, "fenster", 400)
@@ -28,11 +36,13 @@ func bau(r: String, inhalt: Control) -> void:
 	var neu := func(g: Control, k: String, bild: String, c: Color, za: String, f: Callable) -> void: var x := St.fach(g, bild, c, Callable(), 78.0); x.zahl = za; alle[k] = x; x.pressed.connect(func(): Ton.spiel("ui"); gew = k; St.waehl(alle.values(), x); f.call())
 	var raster := func() -> HFlowContainer: var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); v.add_child(g); return g
 	if r == "kaufen":
-		St.titel(v, "Heute im Angebot", 23); var g: Control = raster.call(); if stueck.is_empty(): St.text(v, "Ausverkauft. Daran bist du nicht ganz unschuldig.", 19, St.MATT)
+		var leer: bool = bez.begins_with("stand_") or FACH.has(bez) and int(FACH[bez][2]) == 0; var g: Control
+		if not leer: St.titel(v, "Heute im Angebot", 23)
+		g = raster.call(); if stueck.is_empty() and not leer: St.text(v, "Ausverkauft. Daran bist du nicht ganz unschuldig.", 19, St.MATT)
 		for s in stueck: neu.call(g, "s%s" % s.ware, St.ding(s), Rpg.farbe(s), str(int(s.st)), _ding.bind(re, s, true))
 		for a in stueck: var an := S.an(a.art); alle["s%s" % a.ware].pfeil = 1 if an.is_empty() or Rpg.wert(a) > Rpg.wert(an) else -1
 		St.titel(v, "Vorräte", 23); g = raster.call()
-		for k in WARE.get(bez, ["trank", "leder", "holz", "eisen", "kohle"]): neu.call(g, k, St.stoff(k), St.stoff_farbe(k), "", _stoff.bind(re, k, true))
+		for k in _vorrat(): neu.call(g, k, St.stoff(k), St.stoff_farbe(k), "", _stoff.bind(re, k, true))
 	else:
 		St.titel(v, "Ausrüstung", 23); var g: Control = raster.call(); var l: Array = S.d.inv.filter(func(s): return not S.getragen(s.u) and s.get("id", "") != "schatten"); l.sort_custom(func(a, b): return Rpg.wert(a) < Rpg.wert(b)); if l.is_empty(): St.text(v, "Nichts übrig, was du nicht selbst trägst.", 19, St.MATT)
 		for s in l: neu.call(g, "s%d" % int(s.u), St.ding(s), Rpg.farbe(s), str(int(s.st)), _ding.bind(re, s, false))

@@ -56,7 +56,9 @@ const EINZIG := {
 	"dornen": {"n": "Dornenklinge", "typ": "khopesh", "e": "saug", "w": {"zaeh": 3}}, "glut": {"n": "Glutaxt", "typ": "grossaxt", "e": "brand", "w": {"kraft": 3}}, "geist": {"n": "Geisterschneide", "typ": "rhomphaia", "e": "mana", "w": {"geist": 3}},
 	"koenig": {"n": "Königsklinge", "typ": "lang", "e": "krit", "w": {"kraft": 5, "glueck": 3}, "q": 4}, "hagen": {"n": "Hagens Schuldschein", "typ": "breit", "e": "saug", "w": {"kraft": 4}}, "wurzelspeer": {"n": "Wurzelstachel", "typ": "speer", "e": "saug", "w": {"geschick": 4}},
 	"grafenbogen": {"n": "Ohnegrabs Bogen", "typ": "bogen", "e": "frost", "w": {"geschick": 4}}, "ofen": {"n": "Ofenhaken der Alten Schmelze", "typ": "hammer", "e": "brand", "w": {"kraft": 4}}, "honig": {"n": "Klebriger Stecken", "typ": "stab", "e": "mana", "w": {"geist": 4}},
-	"aebtissin": {"n": "Schweigegelübde", "typ": "stab", "e": "frost", "w": {"geist": 5}}, "schmuggler": {"n": "Zollfreie Falcata", "typ": "falcata", "e": "krit", "w": {"geschick": 4}}, "sturmspeer": {"n": "Blitzableiter", "typ": "speer", "e": "blitz", "w": {"geschick": 5}}}
+	"aebtissin": {"n": "Schweigegelübde", "typ": "stab", "e": "frost", "w": {"geist": 5}}, "schmuggler": {"n": "Zollfreie Falcata", "typ": "falcata", "e": "krit", "w": {"geschick": 4}}, "sturmspeer": {"n": "Blitzableiter", "typ": "speer", "e": "blitz", "w": {"geschick": 5}},
+	"hauer": {"n": "Onkel Borstes Hauer", "typ": "falcata", "e": "krit", "w": {"kraft": 3}}, "pinsel": {"n": "Idas großer Pinsel", "typ": "stab", "e": "mana", "w": {"geist": 3, "glueck": 2}},
+	"harpune": {"n": "Knuts Harpune", "typ": "speer", "e": "frost", "w": {"kraft": 5}}, "marlene": {"n": "Marlenes Nachtlicht", "typ": "stab", "e": "brand", "w": {"geist": 5, "glueck": 2}}}
 
 # Fähigkeiten. ast: 0 Klinge, 1 Schatten, 2 Wildnis; ab: Mindeststufe; max: Ränge; z: Zauber (belegt einen der drei Plätze)
 const KOENNEN := {

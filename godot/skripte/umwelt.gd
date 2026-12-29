@@ -423,10 +423,10 @@ func schritt(dt: float, p: Vector3) -> void:
 	if qual > 0 and not kerk: _kontakt(p)
 	if kontakt: kontakt.visible = qual > 0 and not kerk; kontakt.material_override.set_shader_parameter("kraft", lerpf(0.40, 0.54, t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
-	umg.ambient_light_energy *= lerpf(0.80, 0.66, t); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.54, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
+	umg.ambient_light_energy *= lerpf(0.80, 0.66, t) * (1.0 + 0.55 * daem); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.54, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
 	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040, 0.0034]) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08, 1.06]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.16 * g[4], t)
-	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012)
+	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012); if W.kerker.stil: _kerkerluft(W.kerker)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
 	if kerk != ausgeblendet:
 		ausgeblendet = kerk; bauhaus.visible = not kerk
@@ -441,9 +441,14 @@ func schritt(dt: float, p: Vector3) -> void:
 	regenp.emitting = regen > 0.15 and not kerk and not sch; regenp.global_position = wg + Vector3(0, 8, 0)
 	schneep.emitting = sch and not kerk; schneep.global_position = wg + Vector3(0, 7, 0); schneep.speed_scale = 1.0 + regen * 1.4; schneep.amount_ratio = clampf(0.45 + regen, 0.0, 1.0)
 
+# Dungeons mit eigenem Stil: Nebel, Umgebungslicht und Farbe des Streulichts
+func _kerkerluft(k) -> void:
+	var s: Dictionary = k.stil.s; var ab: float = clampf(k.licht.get_luminance() / maxf(0.01, k.th.licht.get_luminance()), 0.0, 1.0)
+	umg.ambient_light_energy = float(s.um); umg.fog_light_color = Color(s.nebel[0]) * lerpf(0.2, 1.0, ab); umg.fog_density = s.nebel[1]; umg.background_color = Color(s.nebel[0]) * 0.5 * ab
 var _lt := 0.0
 var traglicht: OmniLight3D
 var _nah := []
+var _lampkerk := false
 func _licht(p: Vector3, nachtf: float, dunkel: float, kerk: bool) -> void:
 	var an := maxf(smoothstep(0.35, 0.8, nachtf), dunkel); var z := Time.get_ticks_msec() * 0.001; glas.emission_energy_multiplier = 5.0 * an
 	if z - _lt > 0.5:
@@ -457,9 +462,11 @@ func _licht(p: Vector3, nachtf: float, dunkel: float, kerk: bool) -> void:
 			var q: Vector3 = _nah[i][1]; lichter[i].visible = true; lichter[i].position = q; var f := 0.82 + 0.13 * sin(z * 9.0 + q.x * 3.0) + 0.1 * sin(z * 23.0 + q.z)
 			if dunkel > 0.5 and sin(z * 0.7 + q.x) > 0.93: f *= 0.25 + 0.5 * absf(sin(z * 31.0))
 			lichter[i].light_color = Color(1.0, 0.80, 0.58) if kerk else Color(1.0, 0.66, 0.36); lichter[i].light_energy = (7.0 if kerk else 10.0) * f * (1.0 if kerk else an) * smoothstep(90.0, 45.0, p.distance_to(q))
+			if kerk and W.kerker.leucht.has(q): var e: Array = W.kerker.leucht[q]; lichter[i].light_color = e[0]; lichter[i].light_energy = e[1] * lerpf(1.0, f, e[2])
 		else: lichter[i].visible = false
 	if traglicht == null: traglicht = OmniLight3D.new(); traglicht.omni_range = 9.0; traglicht.omni_attenuation = 1.1; traglicht.light_color = Color(0.86, 0.72, 1.0); traglicht.shadow_enabled = false; add_child(traglicht)
-	traglicht.visible = kerk or nachtf > 0.4; traglicht.position = p + Vector3(0, 2.3, 0); traglicht.light_energy = (2.0 if kerk else 1.0 * nachtf) * (0.95 + 0.05 * sin(z * 7.0))
+	traglicht.visible = kerk or nachtf > 0.4; traglicht.position = p + Vector3(0, 2.3, 0); traglicht.light_energy = ((2.8 if W.kerker.stil else 2.0) if kerk else 1.0 * nachtf) * (0.95 + 0.05 * sin(z * 7.0))
+	if kerk != _lampkerk: _lampkerk = kerk; m_lampe.set_shader_parameter("farbe", W.kerker.stil.s.lampe[1] if kerk and W.kerker.stil else Color(1.0, 0.55, 0.22))
 	for i in schein.size():
 		schein[i].visible = i < _nah.size() and (an > 0.02 or kerk)
 		if schein[i].visible and qual > 0: schein[i].position = _nah[i][1]; schein[i].transparency = 0.0; schein[i].set_instance_shader_parameter("kraft", (1.0 if kerk else an) * lichter[mini(i, lichter.size() - 1)].light_energy / 8.0 if i < lichter.size() else 0.8 * an)

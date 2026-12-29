@@ -177,6 +177,7 @@ func pause() -> void:
 	text(v, "%s, Stufe %d, %s (Ruf %d). %s, Tag %d, %02d:%02d Uhr" % [d.figur.get("n", "Wanderer"), d.stufe, S.rufname(), d.ruf, S.waffending().n, d.tag, int(h.u.stunde), int(fmod(h.u.stunde, 1.0) * 60)], 19, St.MATT)
 	var z := St.reihe(v)
 	for a in [["Held", tasche, "i_held"], ["Aufträge", buch, "i_buch"], ["Karte", kartenbild, "i_karte"], ["Fähigkeiten", koennen, "i_flamme"], ["Gilde", func(): load("res://skripte/gilde_ui.gd").new(h).start(), "i_mund"]]: var b := St.taste(z, a[0], a[1], true, a[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL
+	_reihe(v, "Hängst du irgendwo fest? Das setzt dich ein paar Schritte daneben ab. Leben und Aufträge bleiben, wie sie sind.", "Befreien", func(): zu(); h.befreien())
 	St.titel(v, "Einstellungen", 28); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 6); v.add_child(g)
 	var zeile := func(t: String) -> HBoxContainer: var r := St.reihe(g); r.size_flags_horizontal = SIZE_EXPAND_FILL; text(r, t, 20).size_flags_vertical = SIZE_SHRINK_CENTER; return r
 	var q: int = h.u.qual; var b1 := St.taste(zeile.call("Grafik"), ["Niedrig", "Mittel", "Hoch"][q], func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause()); b1.custom_minimum_size.x = 170

@@ -17,6 +17,10 @@ var fps: Label
 var kombo: Control; var _kombo := 0; var _kombo_t := 0.0
 var akt_l: Label; var akt_p: PanelContainer
 var wutring: Control
+# Minikarte: Bild mit Suchkreis im Shader, Zeichen darüber
+var mini: ColorRect; var mini_z: Control; var _mt := 0.0
+const MR := 66.0             # Halbmesser in Bildpunkten
+var MW := 85.0               # Halbmesser in Metern
 var kopf: Control            # alles, was im Gespräch verschwindet
 var li := 0.0; var re := 0.0 # Kameraloch und runde Ecken
 var _takt := 0.0; var _orte := []; var _nah := []; var _gebiet := ""; var _ort := ""; var _warsicht := false; var _haltt := 0.0
@@ -63,6 +67,7 @@ func _ready() -> void:
 	for i in 5: var t := St.zeichen(kompass, "i_auftrag" if i == 0 else "i_ort", 26.0 if i == 0 else 19.0); t.size = t.custom_minimum_size; t.visible = false; marken.append(t)
 	ziel_l = _schild(kopf, 17, Color(1, 0.94, 0.80), "", true)
 	auf = _teil(kopf, _m_auf); auf_n = _schild(auf, 18, St.GOLD, "alegreya-700"); auf_t = _schild(auf, 16, Color(0.97, 0.93, 0.86)); auf_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mini = ColorRect.new(); mini.mouse_filter = MOUSE_FILTER_IGNORE; mini.size = Vector2(MR, MR) * 2.0; var mm := ShaderMaterial.new(); mm.shader = load("res://shader/ui_minikarte.gdshader"); mm.set_shader_parameter("karte", ui.karte); mini.material = mm; kopf.add_child(mini); mini_z = _teil(kopf, _m_mini); mini.visible = false; mini_z.visible = false
 	boss = _teil(kopf, _m_boss); boss.visible = false
 	knuepp = _teil(kopf, _m_knuepp); knuepp.visible = false
 	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
@@ -84,6 +89,7 @@ func _lege() -> void:
 	kompass.position = Vector2(g.x * 0.5, 10); band.position = Vector2(g.x * 0.5 - 154, 14); band.size = Vector2(308, 21); ziel_l.position = Vector2(g.x * 0.5 - 220, 47); ziel_l.size = Vector2(440, 24)
 	auf.position = Vector2(26 + li * 0.75, 136); auf_n.position = Vector2(28, 0); auf_t.position = Vector2(28, 21); auf_t.size = Vector2(300, 0); boss.position = Vector2(g.x * 0.5, 92); fps.position = Vector2(g.x - 330 - re, 60)
 	gross.position = Vector2(g.x * 0.5, g.y * 0.215); gr_n.position = Vector2(-500, -34); gr_n.size = Vector2(1000, 60); gross.get_child(1).position = Vector2(-150, 26); gross.get_child(1).size = Vector2(300, 18); gr_u.position = Vector2(-400, 42); gr_u.size = Vector2(800, 30); _knopflage(); wund.queue_redraw()
+	mini_z.position = Vector2(g.x - 100 - re * 0.8, 152); mini.position = mini_z.position - Vector2(MR, MR)
 var _lagen := {}
 func _knopflage() -> void:
 	var g := size; var a := Vector2(g.x - 112 - re * 0.8, g.y - 104)
@@ -157,9 +163,18 @@ func _m_schwebe(c: Control) -> void:
 		var txt := []
 		for w in _leisten:
 			if not is_instance_valid(w) or not w.lebt() or k.is_position_behind(w.position): continue
-			var q := k.unproject_position(w.position + Vector3(0, w.hoch + 0.35, 0)); var a := clampf(w.hp / w.mhp, 0.0, 1.0); St.malr(c, "leiste", Rect2(q - Vector2(40, 7), Vector2(80, 14))); if a > 0.0: St.malr(c, "fuellung", Rect2(q - Vector2(36, 2.6), Vector2(72 * a, 5.4)), Color(0.90, 0.16, 0.11))
-			var st := _stufe(w); var tot := st - int(S.d.stufe) >= 6; if tot: St.mal(c, "i_schaedel", q + Vector2(-52, 0), 24, Color(1.5, 0.35, 0.28))
-			txt.append([q, w, st])
+			txt.append([k.unproject_position(w.position + Vector3(0, w.hoch + 0.35, 0)), w, _stufe(w)])
+		# Schilder, die sich decken würden, rücken übereinander
+		txt.sort_custom(func(x, y): return x[0].y > y[0].y); var voll := []
+		for t in txt:
+			var br: float = maxf(80.0, zeile(t[1].a.n, 16).get_size().x + 30.0); var re_ := Rect2(t[0] - Vector2(br * 0.5, 27), Vector2(br, 36))
+			for i in 8:
+				var x = null; for v in voll: if v.intersects(re_): x = v; break
+				if x == null: break
+				re_.position.y = x.position.y - 36.5
+			voll.append(re_); t[0] = re_.position + Vector2(br * 0.5, 27)
+			var w = t[1]; var q: Vector2 = t[0]; var a := clampf(w.hp / w.mhp, 0.0, 1.0); St.malr(c, "leiste", Rect2(q - Vector2(40, 7), Vector2(80, 14))); if a > 0.0: St.malr(c, "fuellung", Rect2(q - Vector2(36, 2.6), Vector2(72 * a, 5.4)), Color(0.90, 0.16, 0.11))
+			var tot: bool = t[2] - int(S.d.stufe) >= 6; if tot: St.mal(c, "i_schaedel", q + Vector2(-52, 0), 24, Color(1.5, 0.35, 0.28))
 		for t in txt:
 			var n := zeile(t[1].a.n, 16); _zt(ci, n, t[0] + Vector2(0 if t[2] < 1 else -8, -10), St.PAPIER)
 			if t[2] > 0: _zt(ci, zeile(str(t[2]), 17, "alegreya-700"), t[0] + Vector2(n.get_size().x * 0.5 + 6, -10), Rpg.stufenfarbe(t[2], int(S.d.stufe)))
@@ -239,13 +254,40 @@ func _kompass(_dt: float) -> void:
 	var yaw := wrapf(h.held.kyaw + PI, -PI, PI); if absf(yaw - float(_alt.get("yaw", 9.0))) > 0.002: _alt["yaw"] = yaw; band.material.set_shader_parameter("mitte", fposmod((PI - yaw) / TAU, 1.0))
 	var a: Dictionary = h.auftrag; var p: Vector3 = h.held.position; var t := ""
 	for i in marken.size():
-		var m: TextureRect = marken[i]; var z = (a.get("p") if W.kerker == null else null) if i == 0 else (_nah[i - 1][1] if i <= _nah.size() else null); m.visible = z != null
+		var m: TextureRect = marken[i]; var z = (a.get("p") if W.kerker == null and not a.get("drin", false) else null) if i == 0 else (_nah[i - 1][1] if i <= _nah.size() else null); m.visible = z != null
 		if z == null: continue
 		var v: Vector3 = z - p; var w := wrapf(yaw - atan2(v.x, v.z), -PI, PI); if i > 0 and absf(w) > 1.20: m.visible = false; continue
 		m.position = Vector2(clampf(w, -1.24, 1.24) / 1.35 * 154.0 - m.size.x * 0.5, 14.5 - m.size.y * 0.5)
 		if i == 0: t = "%s, %d m" % [a.n, int(v.length() / 5.0) * 5 if v.length() > 60.0 else int(v.length())]
-	if W.kerker != null and a.has("n"): t = a.n
+	if (W.kerker != null or a.get("drin", false)) and a.has("n"): t = a.n if W.kerker != null else "%s, im Suchgebiet" % a.n if float(a.get("r", 0.0)) > 15.0 else a.n
 	if _wert("ziel", t): ziel_l.text = t
+	# Minikarte folgt jedes Bild, die Zeichen darauf seltener
+	mini.visible = W.kerker == null and h.zustand == "spiel"; mini_z.visible = mini.visible
+	if mini.visible:
+		var mt: ShaderMaterial = mini.material; mt.set_shader_parameter("mitte", Vector2(p.x + W.HALF, p.z + W.HALF) / (W.HALF * 2.0)); mt.set_shader_parameter("weit", MW / (W.HALF * 2.0)); mt.set_shader_parameter("dreh", PI - yaw)
+		var kr := Vector3.ZERO; if a.has("p") and a.has("r"): kr = Vector3((a.p.x - p.x) / MW, (a.p.z - p.z) / MW, maxf(5.0, a.r) / MW)
+		mt.set_shader_parameter("kreis", kr); _mt -= _dt; if _mt <= 0.0: _mt = 0.05; mini_z.queue_redraw()
+# Weltlage relativ zum Helden -> Punkt auf der Minikarte
+func _mp(v: Vector3) -> Vector2: return Vector2(v.x, v.z).rotated(-(PI - float(_alt.get("yaw", 0.0)))) / MW * MR
+func _m_mini(c: Control) -> void:
+	if h.held == null: return
+	var p: Vector3 = h.held.position; var a: Dictionary = h.auftrag
+	for o in _orte:
+		var q := _mp(o[1] - p); if q.length() < MR - 9.0 and o[4] != "i_haus": St.mal(c, o[4], q, 17, Color(1.2, 1.12, 0.95, 0.95) if o[0] in S.d.orte else Color(0.8, 0.8, 0.85, 0.5))
+	for s in Stadt.alle(): if absf(s.v[0] - p.x) < 220.0 and absf(s.v[1] - p.z) < 220.0:
+		for l in s.laeden: var q := _mp(Vector3(l.h.tx - p.x, 0, l.h.tz - p.z)); if q.length() < MR - 9.0: c.draw_circle(q, 9.0, Color(0.08, 0.05, 0.04, 0.75)); St.mal(c, Stadt.ART[l.art].i, q, 15, Color(1.2, 1.12, 0.95))
+	for e in _offen: var q := _mp(e.p - p); if q.length() < MR - 6.0: _s(c, q + Vector2(0, 7), "!", 22, Color(1.0, 0.85, 0.3), "alegreya-700", true)
+	for w in h.wesen:
+		if not w.lebt() or w.a.has("tier") and w.st != "jagd" and w.st != "angriff": continue
+		var q := _mp(w.position - p); if q.length() < MR - 5.0 and (w.st != "ruhe" and w.st != "geh" or q.length() < MR * 0.42): c.draw_circle(q, 4.6 if w.boss() else 3.2, Color(0.12, 0.02, 0.02)); c.draw_circle(q, 3.6 if w.boss() else 2.3, Color(1.0, 0.25, 0.18))
+	c.draw_arc(Vector2.ZERO, MR, 0, TAU, 56, Color(0.10, 0.06, 0.04), 7.0, true); c.draw_arc(Vector2.ZERO, MR, 0, TAU, 56, Color(0.78, 0.58, 0.28), 3.2, true); c.draw_arc(Vector2.ZERO, MR - 3.4, 0, TAU, 56, Color(0.30, 0.20, 0.09), 1.2, true)
+	var no := _mp(Vector3(0, 0, -MW)); c.draw_circle(no, 9.0, Color(0.13, 0.07, 0.04)); c.draw_arc(no, 9.0, 0, TAU, 20, Color(0.78, 0.58, 0.28), 1.4, true); _s(c, no + Vector2(0, 5), "N", 14, St.PAPIER, "alegreya-700", true, 2)
+	# außerhalb des Umkreises zeigt ein Pfeil am Rand die Richtung
+	if a.has("p") and not a.get("drin", false):
+		var q := _mp(a.p - p); if q.length() > MR - 4.0: q = q.normalized() * (MR - 1.0)
+		St.mal(c, "schein", q, 38, Color(1, 0.72, 0.25)); St.mal(c, "i_auftrag", q, 22, Color(1.4, 1.2, 0.9))
+	c.draw_set_transform(Vector2.ZERO, wrapf(float(_alt.get("yaw", 0.0)) - h.held.yaw, -PI, PI), Vector2.ONE); St.mal(c, "i_pfeil", Vector2.ZERO, 25, Color(1.1, 0.95, 1.7)); c.draw_set_transform(Vector2.ZERO)
+var _offen := []
 func _elem() -> bool: return "bolzen" in S.d.zauber and not S.d.elem.is_empty()
 func _knoepfe_takt(dt: float) -> void:
 	for n in kn:
@@ -299,10 +341,11 @@ func _selten() -> void:
 	if OS.has_feature("mobile"): var s := DisplayServer.get_display_safe_area(); if _wert("rand", s): _lege()
 	if S.d.opt.fps: fps.text = "%d Bilder/s" % Engine.get_frames_per_second()
 	if _wert("auf", [a.get("n", ""), a.get("t", "")]): auf_n.text = _alt.auf[0]; auf_t.text = _alt.auf[1]; auf.queue_redraw(); auf.visible = _alt.auf[0] != ""
+	_offen = Neben.offen(h)
 	_nah.clear(); if W.kerker != null: _gebiet = "#"; return
 	if _orte.is_empty():
 		for z in W.info.zonen: _orte.append([z.id, Vector3(z.v[0], 0, z.v[1]), z.dorf, float(z.r) * 1.1, "i_haus"])
-		for o in W.info.poi: _orte.append([o.id, Vector3(o.x, 0, o.z), o.name, maxf(28.0, float(o.get("r", 20)) * 1.1), "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort"])
+		for o in W.info.poi: _orte.append([o.id, Vector3(o.x, 0, o.z), o.name, maxf(28.0, float(o.get("r", 20)) * 1.1), "i_schloss" if o.has("stadt") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort"])
 	var l := []; var hier := ""
 	for o in _orte:
 		var q := Vector2(o[1].x - p.x, o[1].z - p.z).length(); if q < 260.0 and q > 14.0: l.append([q, o[1], o[4], o[0] in S.d.orte])

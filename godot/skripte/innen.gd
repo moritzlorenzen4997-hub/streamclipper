@@ -64,8 +64,9 @@ static func tal(x: float, z: float) -> String:
 	var i := W.zone(x, z); return W.ORD[i]
 static func tueren(h: Haupt) -> Array:
 	alle = []; var orte := []
-	for z in W.info.zonen + W.info.get("weiler", []) + W.info.poi:
-		var l: Array = z.get("haus", []).duplicate(); var b = z.get("burg")
+	for z in W.info.zonen + W.info.get("weiler", []) + Stadt.alle() + W.info.poi:
+		var l: Array = z.get("haus", []).duplicate(); var b = z.get("burg"); if z.has("schloss"): l.append(z.schloss)
+		for q in z.get("laeden", []): var e: Dictionary = q.h.duplicate(); e["laden"] = q.art; e["schild"] = q.name; l = l.filter(func(x): return Vector2(float(x.x) - float(e.x), float(x.z) - float(e.z)).length() > 1.0); l.append(e)
 		if b is Dictionary: l.append(b)
 		elif b is Array: l.append_array(b.filter(func(q): return q is Dictionary))
 		for q in l: if q.has("n") and q.has("x"): orte.append([q, z])
@@ -79,12 +80,15 @@ static func tueren(h: Haupt) -> Array:
 	for e in orte:
 		var q: Dictionary = e[0]; var ort: Dictionary = e[1]; var x := float(q.x); var z := float(q.z); var ta := tal(x, z); var zid: String = ort.get("id", ta) if ort.has("dorf") or ort.has("tal") else ta
 		if ort.get("id", "") == "hub": zid = "H"
-		var kenn := "%s_%d_%d" % [q.n, roundi(x), roundi(z)]; var k := absi(hash(kenn)); var art := art_fuer(q.n, zid, k); if art == "": continue
+		var kenn := "%s_%d_%d" % [q.n, roundi(x), roundi(z)]; var k := absi(hash(kenn)); var art := art_fuer(q.n, zid, k); if q.has("laden"): art = Stadt.ART[q.laden].haus
+		elif ort.has("schloss") and q == ort.schloss: art = "burg"
+		if art == "": continue
 		var tuer := _vorn(q); var mitte := Vector3(x, 0, z); var v := tuer - mitte; v.y = 0; v = v.normalized()
 		var vor := h._platz(tuer + v * 0.5, 0.45); if vor.distance_to(Vector3(tuer.x, vor.y, tuer.z)) > 7.0: continue
 		var f: String = ort.get("feind", ""); var t := art == "ruine" or art == "gruft" or f in ["skelett"] and (q.has("burg") or not ort.has("haus")) or (q.n as String).begins_with("destruct")
 		var d := {"p": Vector3(tuer.x, W.HL(tuer.x, tuer.z), tuer.z), "art": "tuer", "id": kenn, "r": 3.8, "haus": art, "n": q.n, "tal": zid, "tot": t, "feind": f if q.has("burg") or art == "burg" else "", "vor": vor, "yaw": atan2(v.x, v.z), "rot": float(q.get("rot", 0.0)), "mitte": mitte, "t": Vector2(tuer.x, tuer.z)}
-		d["txt"] = InnenTexte.RAUM[art][0] + " betreten"; if d.p.distance_to(vor) > 1.2: d.p = vor
+		d["txt"] = InnenTexte.RAUM[art][0] + " betreten"; if q.has("laden"): d["laden"] = q.laden; d["schild"] = q.schild; d["txt"] = q.schild + " betreten"
+		if d.p.distance_to(vor) > 1.2: d.p = vor
 		var bd := 2.0; d["nr"] = -1
 		for i in nummer.get(q.n, []): var ob: Array = W.info.obj[i]; var e_ := Vector2(float(ob[1]) - x, float(ob[3]) - z).length(); if e_ < bd: bd = e_; d["nr"] = i
 		alle.append(d)
@@ -104,6 +108,12 @@ static func _vorn(q: Dictionary) -> Vector3:
 	return Vector3(x + v.x * weit, 0, z + v.y * weit)
 
 # ── Anklopfen ──
+# Kann man einfach hineinlaufen? Nachts verriegelte Häuser und Gesuchte brauchen weiter den Knopf
+static func betretbar(h: Haupt, d: Dictionary) -> bool:
+	if not steht(h, d) or not h.ruhig: return false
+	if S.sterne(d.tal) >= 3 and not d.tot and d.haus in PRIVAT + ["schenke", "laden", "halle"]: return false
+	var spaet: bool = h.u.stunde > 21.8 or h.u.stunde < 6.0
+	return not (spaet and not d.tot and d.haus in PRIVAT + ["laden", "schmiede", "halle", "lager"] and int(S.d.get("innen", {}).get("offen", {}).get(d.id, -1)) != int(S.d.tag))
 static func klopf(h: Haupt, d: Dictionary) -> void:
 	if not steht(h, d): return
 	if not h.ruhig: S.sag("Erst die Verfolger, dann die Tür."); return
@@ -127,7 +137,7 @@ func _init(haupt: Haupt, d: Dictionary, art := "") -> void:
 	super(haupt, "hoehle"); tr = d; typ = art if art != "" else d.haus; hid = d.id if art == "" else d.id + "_" + art; zone = d.tal; tot = d.tot; id = "innen"; fackeln = []; gem = S.d.get_or_add("innen", {})
 	var k := absi(hash(hid)); _r.seed = k; var ta := Leute.tal(zone); rb = Raumbau.new(typ, k, ta, tot)
 	o = Vector3(d.mitte.x, Y, d.mitte.z); start = o + rb.start; process_priority = 5
-	var t: Array = InnenTexte.RAUM[typ]; th = {"n": t[0] if not tot or typ in ["ruine", "gruft"] else "Verlassene " + t[0] if typ != "turm" else "Verlassener Turm", "text": t[1][k % t[1].size()], "g": [], "st": 1}
+	var t: Array = InnenTexte.RAUM[typ]; th = {"n": t[0] if not tot or typ in ["ruine", "gruft"] else "Verlassene " + t[0] if typ != "turm" else "Verlassener Turm", "text": t[1][k % t[1].size()], "g": [], "st": 1}; if d.has("schild"): th.n = d.schild
 	licht = Color(0.5, 0.45, 0.4); schluessel = true; boss_da = null
 	warm = not tot and (typ in HALLEN + ["schenkeoben", "burgoben", "laden", "schmiede"] or h.u.stunde > 16.5 or h.u.stunde < 8.0 or ta == "D"); position = o
 func _bau() -> void: pass
@@ -630,7 +640,7 @@ func nutze(d: Dictionary) -> void:
 		"amboss": _schmied()
 		"tresen": _wirt_menue(_wirt())
 		"ladentisch":
-			var b = _wer_da(["haendler"]); if b: h.sprich(b)
+			var b = _wer_da(["haendler", "amt", "kutscher"]); if b: h.sprich(b)
 			else: S.sag(["Im Kassenbuch steht: »Wechselgeld: Vertrauenssache.«", "Letzter Eintrag: »Kunde hat geschaut. Nur geschaut.«"][randi() % 2])
 		"beten":
 			if int(g.get("gebet", -1)) == int(S.d.tag): S.sag("Du hast heute schon gebetet. Man soll nicht drängeln.")
@@ -745,17 +755,18 @@ func _wer() -> Array:
 		if _tot_(e.id) or aus.any(func(q): return q.id == e.id): return
 		var q = platz.call(arten); if q == null: return
 		e = e.duplicate(); e["innen"] = {"p": o + q.p, "yaw": q.yaw, "art": q.art if q.art != "feuer" else "steh", "decke": q.get("decke", false)}; aus.append(e)
-	var volk := Leute.L.filter(func(b): return b.z == zone and not b.has("geist")); var beruf := func(b: String, arten: Array) -> bool:
+	var volk := (Leute.L + Stadt.volk()).filter(func(b): return b.z == zone and not b.has("geist")); var beruf := func(b: String, arten: Array) -> bool:
 		for e in volk: if e.beruf == b and not _tot_(e.id): rein.call(e, arten); return true
 		return false
 	var hier: bool = W.dorf(zone).size() > 0 or zone == "H"
+	if tr.has("laden") and (not nacht or typ == "schenke"): for e in volk: if e.get("art", "") == tr.laden: rein.call(e, ["haendler", "schmied", "wirt", "priester", "amt", "steh", "sitz"])
 	match typ:
 		"schenke":
 			if not beruf.call("wirt", ["wirt"]) or not aus.size(): rein.call(_neu("Wirt " + NAMEN[1][absi(hash(hid)) % 10], "m_bauer6", "wirt", 0), ["wirt"])
 			var n: int = {"schlaf": 1, "arbeit": 3, "mittag": 4, "abend": 6}[tt]; var l := GAESTE(); for i in n: rein.call(l[(int(S.d.tag) + i) % l.size()], ["sitz", "feuer"])
 			if tt == "abend": for e in volk: if wo(e, tt) == "schenke": rein.call(e, ["sitz", "feuer"])
 		"schmiede": if not nacht: if not beruf.call("schmied", ["schmied"]) or not hier: rein.call(_neu("Schmiedegeselle " + NAMEN[1][absi(hash(hid)) % 10], "m_schmied", "schmied", 0), ["schmied"])
-		"laden": if not nacht: beruf.call("haendler", ["haendler"])
+		"laden": if not nacht and not tr.has("laden"): beruf.call("haendler", ["haendler"])
 		"tempel", "kapelle":
 			if not beruf.call("priester", ["priester"]): rein.call(_neu("Küster " + NAMEN[1][absi(hash(hid)) % 10], "m_priester", "bewohner", 0, ["Die Kerzen brennen von selbst. Nein. Ich zünde sie an. Seit dreißig Jahren.", "Leise, bitte. Jemand Wichtiges könnte zuhören."]), ["priester"])
 			if not nacht: rein.call(_person(1), ["sitz"]); if tt == "abend": rein.call(_person(2), ["sitz"])
@@ -797,12 +808,14 @@ func _wer_da(berufe: Array):
 	return null
 func _wirt(): return _wer_da(["wirt"])
 func _feinde() -> void:
+	if tr.has("laden") and art_unten(): Stadt.auslage(self, tr.laden)
 	bau_.append_array(bau_nach)
 	for q in rb.plaetze: if q.art == "geist": _gespenst(q)
 	if tr.feind != "" and typ == "burg" and int(S.d.tag) >= int(gem.get_or_add("feind", {}).get(hid, 0)):
 		for i in 4: var w := h.setze(tr.feind, o + Vector3(rb.start.x * 0.4 + [-2.0, 2.2, -1.2, 1.6][i], 0, -2.0 - i * 2.0), true); w.st = "ruhe"
 		_feinde_da = true
 var _feinde_da := false
+func art_unten() -> bool: return typ == tr.haus
 
 # ── Geister ──
 func _gespenst(q: Dictionary) -> void:

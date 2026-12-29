@@ -169,14 +169,49 @@ func geh(p: Vector3, d: Vector3, r: float, tief := -1.1) -> Vector3:
 	# In Innenecken schieben mehrere Kästen nacheinander; bleibt die Figur stecken, gilt der alte Ort
 	for i in 3: var a := schieb(q, r); var fertig := a.distance_squared_to(q) < 1e-8; q = a; if fertig: break
 	if q.distance_squared_to(p) > 1.0 and d.length() < 0.6: q = p
-	# Kantenhilfe: Wer an einem Pfosten oder einer Hausecke hängt und daneben Platz hat, wird sanft herumgeführt
+	# Kantenhilfe: Wer an einem Stamm, Pfosten oder einer Hausecke hängt und daneben Platz hat, wird sanft herumgeführt.
+	# Erst die Seite, zu der man ohnehin rutscht, und erst knapp, dann weiter ausholen.
 	var l := d.length()
-	if l > 0.001 and Vector2(q.x - p.x, q.z - p.z).length_squared() < l * l * 0.10:
-		var v := d / l; var quer := Vector3(v.z, 0, -v.x)
-		for w in [quer, -quer]:
-			var a: Vector3 = p + w * 0.45; var b: Vector3 = a + v * 0.55
-			if schieb(a, r * 0.95).distance_squared_to(a) < 1e-4 and schieb(b, r * 0.95).distance_squared_to(b) < 1e-4 and not _wand(b, HL(p.x, p.z), tief): q = schieb(p + w * l * 0.75, r); break
+	if l > 0.001 and Vector2(q.x - p.x, q.z - p.z).length_squared() < l * l * 0.16:
+		var v := d / l; var quer := Vector3(v.z, 0, -v.x); if quer.dot(q - p) < 0.0: quer = -quer
+		var hy := HL(p.x, p.z)
+		for m in [0.45, 0.85, 1.25]:
+			var gut := false
+			for w in [quer, -quer]:
+				var a: Vector3 = p + w * m; var b: Vector3 = a + v * 0.6
+				if _leer(a, r * 0.95) and _leer(b, r * 0.95) and _leer(p + w * m * 0.5, r * 0.6) and not _wand(b, hy, tief) and not _wand(a, hy, tief): var c := schieb(p + w * l * 0.85, r); if c.distance_squared_to(p) < l * l * 4.0: q = c; gut = true; break
+			if gut: break
 	q.y = H(q.x, q.z); return q
+func _leer(p: Vector3, r: float) -> bool: return schieb(p, r).distance_squared_to(p) < 1e-4
+# Kommt man von hier in irgendeine Richtung weg?
+func gefangen(p: Vector3, r := 0.38, weit := 0.9) -> bool:
+	for k in 12:
+		var q := p; var d := Vector3(sin(k * TAU / 12.0), 0, cos(k * TAU / 12.0)) * 0.1
+		for i in 16: q = geh(q, d, r)
+		if Vector2(q.x - p.x, q.z - p.z).length() > weit: return false
+	return true
+# Nächster freier Platz im Umkreis, von dem aus man weiterlaufen kann. ab = Mindestabstand.
+# Ist der jetzige Ort nicht völlig eingeschlossen, bleibt das Ziel im selben zusammenhängenden Bereich (nicht durch Tore und Wände).
+func befreie(p: Vector3, weit := 5.0, ab := 0.0) -> Vector3:
+	const E := 0.4
+	var n := int(weit / E); var da := {}; var offen: Array[Vector2i] = []; var y0 := H(p.x, p.z)
+	for a in range(-2, 3): for b in range(-2, 3): var c := Vector2i(a, b); if _leer(p + Vector3(a * E, 0, b * E), 0.24): da[c] = 1; offen.append(c)
+	var i := 0
+	while i < offen.size():
+		var c := offen[i]; i += 1
+		for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var e: Vector2i = c + s; if da.has(e) or absi(e.x) > n or absi(e.y) > n: continue
+			var q := p + Vector3(e.x * E, 0, e.y * E); if _leer(q, 0.24) and (kerker != null or absf(H(q.x, q.z) - H(q.x - s.x * E, q.z - s.y * E)) < 0.7): da[e] = 1; offen.append(e)
+	# Erst im selben Bereich suchen; nur wer in einer Tasche oder Grube sitzt, darf darüber hinaus
+	for lauf in 3 if kerker == null else 1:
+		var weiter := weit * (1.0 if lauf < 2 else 1.8); var m := int(weiter / E); var l := []
+		for a in range(-m, m + 1): for b in range(-m, m + 1): if lauf > 0 or da.has(Vector2i(a, b)): l.append(Vector2(a, b) * E)
+		l.sort_custom(func(x, y): return x.length_squared() < y.length_squared())
+		for v in l:
+			if v.length() < ab or v.length() > weiter: continue
+			var q := p + Vector3(v.x, 0, v.y); if not frei(q.x, q.z, 0.45) or (kerker == null and (steil(q.x, q.z) < 0.72 or absf(H(q.x, q.z) - y0) > 4.0 + 3.0 * lauf)) or gefangen(q, 0.38, 1.3): continue
+			q.y = H(q.x, q.z); return q
+	return p
 func _wand(q: Vector3, y: float, tief: float) -> bool:
 	var h := HL(q.x, q.z)
 	return (steil(q.x, q.z) < 0.70 and h > y + 0.005) or (h < tief and h < y)
@@ -205,9 +240,9 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 const NETZ_AN := 340.0
 var _bau := []               # [Ort, Netz, Mitte, Größe, nächste Zeile]
 var _netz_t := 0
-func orte_() -> Array: return info.zonen + info.get("weiler", []) + [{"id": "H", "v": [0, 0], "r": 40}]
+func orte_() -> Array: return info.zonen + info.get("weiler", []) + info.get("staedte", []) + [{"id": "H", "v": [0, 0], "r": 40}]
 func _netz_an(z: Dictionary) -> void:
-	var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
+	var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90 if not z.has("laeden") else ceili((float(z.r) + 14.0) * 2.0 / 1.5); var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
 	_bau = [z, g, c, n, 0]
 func _netz_weiter(zeilen: int) -> void:
 	var g: AStarGrid2D = _bau[1]; var n: int = _bau[3]; var bis := mini(n, int(_bau[4]) + zeilen)
@@ -249,7 +284,7 @@ func ort(id: String) -> Dictionary:
 	for p in info.poi: if p.id == id: return p
 	return {}
 func dorf(id: String) -> Dictionary:
-	for p in info.zonen + info.get("weiler", []): if p.id == id: return p
+	for p in info.zonen + info.get("weiler", []) + info.get("staedte", []): if p.id == id: return p
 	return {}
 
 # Steckt der Punkt in einem Hindernis? Für Pfeile und Zauber (auch runde Stämme)

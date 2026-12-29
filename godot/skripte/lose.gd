@@ -77,7 +77,11 @@ func schritt(dt: float) -> void:
 			if druck > 0.25:
 				# Auf Hüfthöhe schieben: hohe, schmale Dinge kippen, schwere rutschen langsam
 				var k := _wach(e); var rel: float = maxf(0.0, minf(h.held.tempo, 3.6) * druck - k.tempo().dot(n)); if rel > 0.0: k.impuls(n * minf(SCHUB * druck * dt, rel * k.masse), Vector3(m.x, minf(m.y + e.hb.y * 0.5, p.y + 0.95), m.z) - n * e.r * 0.8)
-			if e.ko: h.held.position = W.geh(p, -n * minf(r - l, 0.10), 0.38); p = h.held.position; _alt = p
+			if e.ko and e.get("eng", 0.0) <= 0.0:
+				var p0 := p; h.held.position = W.geh(p, -n * minf(r - l, 0.10), 0.38); p = h.held.position; _alt = p
+				# Zwischen Ding und Wand eingeklemmt: das Ding gibt nach und lässt den Helden kurz durch
+				if druck > -0.2 and (p - p0).length() < 0.02 and r - l > 0.05: e["klemm"] = e.get("klemm", 0.0) + dt; if e.klemm > 0.35: e["eng"] = 1.2; e["klemm"] = 0.0
+		if e.get("eng", 0.0) > 0.0: e.eng -= dt
 		if e.ko and not e.ko.ruht:
 			var k: Koerper = e.ko
 			# Ruhende Nachbarn wecken, sobald etwas auf sie zurutscht; den Zusammenstoß rechnet Jolt
