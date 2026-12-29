@@ -50,7 +50,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -118,6 +118,7 @@ func beginne(neu: bool, gemacht := false) -> void:
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
 	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben)
 	if S.d.hund: _hund(held.position)
+	Netz.los()
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func sichern() -> void:
@@ -358,7 +359,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
 	if not vom_held: return
-	_beute(w); S.erlegt(w.art)
+	_beute(w); S.erlegt(w.art); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
 	if w.a.has("tier"):
 		if w.a.has("zahm"): S.verbrechen(z, 12, "Viehdiebstahl"); if w.art == "huhn": _huehner()
 		return
@@ -371,7 +372,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
 func _beute(w: Wesen) -> void:
-	var u_ := w.stufe - int(S.d.stufe); var x: float = int(w.a.get("xp", 2)) * (1.0 + 0.10 * (w.stufe - 1)) * (2.4 if w.elite else 1.0) * (0.12 if u_ <= -8 else 0.45 if u_ <= -5 else 1.0 + 0.06 * clampi(u_, 0, 5)); S.erfahrung(maxi(1, roundi(x)), true)
+	var u_ := w.stufe - int(S.d.stufe); var x: float = int(w.a.get("xp", 2)) * (1.0 + 0.10 * (w.stufe - 1)) * (2.4 if w.elite else 1.0) * (0.12 if u_ <= -8 else 0.45 if u_ <= -5 else 1.0 + 0.06 * clampi(u_, 0, 5)) * (1.0 + Gilde.bonus("xp")); S.erfahrung(maxi(1, roundi(x)), true)
 	if S.rang("blutdurst") > 0 and not w.a.has("tier"): S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * 0.03 * S.rang("blutdurst"))
 	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]) * (1.0 + 0.01 * int(S.att.glueck)): S.nimm(k, 1 if not w.boss() else 3)
 	if w.a.has("tier") or not w.a.has("xp"): return
@@ -447,6 +448,7 @@ func _baue(d: Dictionary) -> void:
 	if d.has("n3"): return
 	var n := Node3D.new(); add_child(n); n.position = d.p; d["n3"] = n; var b: Array = BAU.get(d.art, ["", 1])
 	if d.art == "fund": Fundorte.baue(self, n, d); return
+	if d.art == "arena": Arena.baue_tor(self, n, d.id); return
 	if d.art == "eingang": Fundorte.eingang(self, n, d.id); return
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
@@ -536,11 +538,14 @@ func _suche_aktion() -> void:
 	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine and not d.get("id", "") in S.d.feuer: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
 	for b in leute.values(): if (b.lebt() or b.geist) and b.st in ["frei", "rede"]: var l: float = b.position.distance_to(p) - 0.4; if l < 2.6 and l < bd: bd = l; aktion = {"art": "mensch", "b": b, "txt": b.b.n}
 	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == S.ZID.size() and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
+	if aktion == null: aktion = Netz.aktion(p)
 	if aktion and wesen.any(func(w): return w.lebt() and w.st == "jagd" and w.position.distance_to(p) < 6.0) and aktion.art != "ausgang": aktion = null
 func handle(d: Dictionary) -> void:
 	var s := S.d; Ton.spiel("ui"); var weg: Dictionary = s.get_or_add("weg", {})
 	match d.art:
 		"begegnung": beg.nutze(d)
+		"arena": Arena.nutze(self)
+		"spieler": GildeUi.new(self).spieler(d.pid)
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
 		"fund": Fundorte.nutze(self, d)
@@ -725,6 +730,7 @@ func _tornado() -> Node3D:
 # ── Auftragsanzeige ──
 func _auftrag() -> void:
 	var d := S.d; var best := {}; var bd := 1e9
+	if kerker is Arena: auftrag = {"n": kerker.th.n, "t": kerker.auftragstext()}; return
 	if kerker: auftrag = {"n": kerker.th.n, "t": "Finde den Schlüssel zum Tor" if kerker.boss_da and is_instance_valid(kerker.boss_da) and not kerker.schluessel else "Besiege den Herrn dieses Ortes" if not kerker.id in d.kerker else "Geschafft. Zurück ans Tageslicht"}; return
 	if splitter() == S.ZID.size() and int(d.ende) == 0: auftrag = {"n": "Kreuzweg", "p": Vector3.ZERO, "t": "Bring die fünf Herzsplitter zum Kreuzweg in der Mitte"}; return
 	for z in S.ZID:

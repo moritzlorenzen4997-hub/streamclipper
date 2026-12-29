@@ -135,7 +135,7 @@ func schaden() -> float:
 func zauberkraft() -> float: return 15.0 * Rpg.faktor(maxi(int(_waffe.st), int(d.stufe) - 3)) * (1.0 + 0.018 * int(att.geist)) * (1.0 + 0.05 * rang("tiefe")) * (1.25 if waffe().art == "stab" else 1.0)
 # roh: schon auf die Stufe des Gegners umgerechnet
 func erfahrung(n: int, roh := false) -> void:
-	d.xp = int(d.xp) + (n if roh else roundi(n * (1.0 + 0.07 * (int(d.stufe) - 1))))
+	d.xp = int(d.xp) + (n if roh else roundi(n * (1.0 + 0.07 * (int(d.stufe) - 1)) * (1.0 + Gilde.bonus("xp"))))
 	while int(d.xp) >= bedarf() and int(d.stufe) < Rpg.MAXSTUFE: d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; d.punkte = int(d.punkte) + 2; d.fp = int(d.fp) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross"); sag("2 Attributpunkte und 1 Fähigkeitspunkt zu vergeben")
 	geaendert.emit()
 func bedarf() -> int: return 70 + 28 * int(d.stufe)
@@ -149,7 +149,7 @@ func verbrechen(z: String, n: int, was: String) -> void:
 	if sterne(z) > alt: sag("%s: Kopfgeld %d Gold" % [was, d.kopfgeld[z]], "boese")
 	geaendert.emit()
 func preis(k: String, kauf: bool) -> int:
-	var p: float = STOFF[k][1]; var r := clampf(int(d.ruf) / 100.0, -1, 1) + 0.15 * rang("handel"); return maxi(1, roundi(p * (1.5 - 0.35 * r) if kauf else p * (0.62 + 0.18 * r)))
+	var p: float = STOFF[k][1]; var r := clampf(int(d.ruf) / 100.0, -1, 1) + 0.15 * rang("handel"); return maxi(1, roundi(p * (1.5 - 0.35 * r) * (1.0 - Gilde.bonus("preis")) if kauf else p * (0.62 + 0.18 * r)))
 func genug(r: Dictionary) -> bool:
 	for k in r: if hab(k) < int(r[k]): return false
 	return true
