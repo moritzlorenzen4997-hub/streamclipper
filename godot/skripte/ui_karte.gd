@@ -42,8 +42,15 @@ func _draw() -> void:
 		if da: draw_circle(p, gb * 0.50, Color(0.07, 0.04, 0.05, 0.62)); St.mal(self, "i_haus" if o.has("dorf") else "i_hoehle" if Kerker.THEMA.has(o.id) else "i_ort", p, gb * 0.86, Color(1.15, 1.1, 1.0)); _name(p, o, voll, gb)
 		elif not voll.any(func(v): return v.grow(4).has_point(p)): _t(p + Vector2(0, 7), "?", int(21 * gr), Color(0.85, 0.80, 0.72, 0.8))
 	for i in ks.size(): var p := bild(ks[i].v[0], ks[i].v[1]) + Vector2(-29, 2) * gr; draw_circle(p, 12 * gr, Color(0.34, 0.06, 0.04)); draw_arc(p, 12 * gr, 0, TAU, 22, St.GOLD, 1.8, true); _t(p + Vector2(0, 6 * gr), ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i], int(16 * gr), Color.WHITE, "alegreya-700")
-	if h.auftrag.has("p"): var p := bild(h.auftrag.p.x, h.auftrag.p.z); p = p.clamp(Vector2(20, 20), size - Vector2(20, 20)); St.mal(self, "schein", p, 60, Color(1, 0.72, 0.25)); St.mal(self, "i_auftrag", p, 34, Color(1.4, 1.2, 0.9))
+	var neb = h._neben()
+	if neb:
+		for e in neb.ziele(h): if e.has("p") and e.id != h.auftrag.get("id", ""): _kreis(e, Color(0.62, 0.80, 1.0), 0.8)
+	if h.auftrag.has("p"): _kreis(h.auftrag, Color(1.0, 0.76, 0.30), 1.0)
+	if h.auftrag.has("p") and not h.auftrag.get("drin", false): var p := bild(h.auftrag.p.x, h.auftrag.p.z); p = p.clamp(Vector2(20, 20), size - Vector2(20, 20)); St.mal(self, "schein", p, 60, Color(1, 0.72, 0.25)); St.mal(self, "i_auftrag", p, 34, Color(1.4, 1.2, 0.9))
 	var hp := bild(h.oben.x, h.oben.z); St.mal(self, "punkt", hp, 60, Color(0.7, 0.3, 1.0, 0.9)); draw_set_transform(hp, PI - h.held.yaw); St.mal(self, "i_pfeil", Vector2.ZERO, 38, Color(1.05, 0.8, 1.6)); draw_set_transform(Vector2.ZERO)
+func _kreis(e: Dictionary, f: Color, s: float) -> void:
+	var p := bild(e.p.x, e.p.z); if not Rect2(Vector2.ZERO, size).grow(60).has_point(p): return
+	var r := maxf(9.0, float(e.get("r", 10.0)) / (W.HALF * 2.0) * _maß()); draw_circle(p, r, Color(f, 0.28 * s)); draw_arc(p, r, 0, TAU, 40, Color(0.08, 0.04, 0.02, 0.8 * s), 4.5, true); draw_arc(p, r, 0, TAU, 40, Color(f, s), 2.4, true)
 func _name(p: Vector2, o: Dictionary, voll: Array, gb: float) -> void:
 	var g := int((23 if o.has("dorf") else 18 if not o.has("klein") else 15) * (0.85 + 0.10 * z)); var b: float = St.schrift("grenze-500").get_string_size(o.name, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
 	for dy in [-gb * 0.58, gb * 0.55 + g * 0.72]:

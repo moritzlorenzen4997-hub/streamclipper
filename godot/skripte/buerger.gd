@@ -76,6 +76,9 @@ func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if liegt or not _kn.is_empty(): wecke()
 	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
 	if geist: S.sag("Die Klinge fährt durch kalten Nebel."); return
+	# Wachen parieren Hiebe von vorn, wenn sie nicht selbst gerade zuschlagen
+	if wache and st == "kampf" and vom_held and wucht < 0.4 and phase == 0 and h.held.st == "schlag" and randf() < 0.38 and Vector3(sin(yaw), 0, cos(yaw)).dot((von - position).normalized()) > 0.3:
+		phase = 3; t = 0.0; h.fx("funken", position + Vector3(sin(yaw), 1.3, cos(yaw)) * Vector3(0.6, 1, 0.6)); Ton.bei("klirr", position, 0.9); h.ui.zahl(position + Vector3(0, 1.9, 0), "pariert", Color(0.8, 0.85, 0.95)); return
 	hp -= n; blitzt = 0.1; fig.blitz(true); Ton.bei("hit", position); h.fx("blut", position + Vector3(0, 1.1, 0)); h.ui.zahl(position + Vector3(0, 1.9, 0), str(roundi(n)), Color(1, 0.92, 0.6)); var r := position - von; r.y = 0; stoss = r.normalized() * 4.0 * (1.0 + wucht); if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r.normalized(), 1.0 + 1.3 * wucht); fig.in_zeit(fig.treffclip(r.normalized()), 0.45); getr = 0.4
 	if vom_held: h.untat(self, "angriff")
 	if hp <= 0.0:
@@ -145,16 +148,16 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 	var zp: Vector3 = o.position if o else p; var dz := position.distance_to(zp)
 	if o == null and (S.d.hp <= 0.0 or d > 95.0): st = "frei"; plan(); return
 	if o == null and h.verhaftung(self, d): fig.spiel("kampf"); return
-	if phase > 0:
-		if phase == 1 and t > 0.45:
-			phase = 2
-			if dz < 2.6: if o: o.treffer(16.0 * (1.0 + 0.2 * (o.stufe - 1) if o is Wesen else 1.0), position, false)
-			else: h.held.schaden(12.0 * (1.0 + 0.13 * (int(S.d.stufe) - 1)), position)
-		if t > 0.9: phase = 0; cd = randf_range(0.6, 1.4)
-	elif dz < 2.1:
+	if phase == 3:                               # Deckung, danach sofort der Gegenstoß
+		yaw = lerp_angle(yaw, atan2(zp.x - position.x, zp.z - position.z), minf(1, dt * 9)); fig.spiel("wache" if fig.hat("wache") else "kampf"); if t > 0.45: _kunst("konter", dz)
+	elif phase > 0: _schwertkunst(dt, zp, o)
+	elif cd < 0.0 and dz < 7.5 and dz > 2.6 and randf() < dt * 0.9: _kunst(["durchlauf", "stiche", "umlauf"][randi() % 3], dz)
+	elif dz < 2.6:
 		yaw = lerp_angle(yaw, atan2(zp.x - position.x, zp.z - position.z), minf(1, dt * 8))
-		if cd < 0.0: phase = 1; t = 0.0; fig.in_zeit(["hieb", "hieb2", "hieb3"][randi() % 3], 0.9)
-		else: fig.spiel("kampf")
+		if cd < 0.0: _kunst(["kreuz", "dreier", "finte", "stiche", "ueberkopf", "schildstoss", "rueckzug", "sichel"][randi() % 8], dz)
+		else:
+			# zwischen den Hieben umkreist die Wache ihren Gegner
+			fig.spiel("kampfgeh" if fig.hat("kampfgeh") else "kampf"); var q := Vector3(sin(yaw), 0, cos(yaw)); position = W.geh(position, (q.cross(Vector3.UP) * _seite * 1.1 - q * (0.9 if dz < 1.7 else 0.0)) * dt, 0.38)
 	else:
 		# weite Wege um die Häuser herum, das letzte Stück geradeaus
 		var nz := zp; _suche -= dt
@@ -163,6 +166,26 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 			while pi_ < pfad.size() and Vector2(position.x, position.z).distance_to(pfad[pi_]) < 1.2: pi_ += 1
 			if pi_ < pfad.size(): nz = Vector3(pfad[pi_].x, position.y, pfad[pi_].y)
 		_lauf(dt, nz, 4.5 if dz < 14.0 else 5.4); fig.spiel("kampflauf")
+
+# Schwertfolgen aus derselben Tabelle wie bei den Gegnern
+var _seq: Array = []
+var _si := 0
+var _seite := 1.0
+func _kunst(k: String, _dz: float) -> void: _seq = Zuege.SEQ[k]; _si = -1; _naechster()
+func _naechster() -> void:
+	_si += 1; if _si >= _seq.size(): phase = 0; cd = randf_range(0.8, 1.7); _seite = -_seite; return
+	phase = 1; t = 0.0; var e: Dictionary = _seq[_si]; for c in e.c: if fig.hat(c): fig.in_zeit(c, e.t); break
+func _schwertkunst(dt: float, zp: Vector3, o) -> void:
+	var e: Dictionary = _seq[_si]; var q: float = t / e.t; var tr: float = e.get("h", 0.5); var v := zp - position; v.y = 0; var vor: float = e.get("v", 0.0); var s: float = e.get("s", 0.0)
+	if q < minf(tr, 0.6) * 0.85 and not e.has("g"): yaw = lerp_angle(yaw, atan2(v.x, v.z), minf(1.0, dt * 8.0))
+	if vor > 0.0 and not e.has("g") and v.length() < 1.3: vor = 0.0
+	var r := Vector3(sin(yaw), 0, cos(yaw)); if vor != 0.0 or s != 0.0: position = W.geh(position, (r * vor + r.cross(Vector3.UP) * s * _seite) * smoothstep(0.1, 0.3, q) * (1.0 - smoothstep(minf(tr, 0.85), 1.0, q)) * dt, 0.38)
+	if phase == 1 and q >= tr:
+		phase = 2; Ton.bei("swing", position, 0.6); if e.has("b"): h.fx("staub", position + r * 1.5)
+		if v.length() < 2.3 + e.get("r", 0.0) and r.dot(v.normalized()) > e.get("e", 0.35):
+			if o: o.treffer(15.0 * e.f * (1.0 + 0.2 * (o.stufe - 1) if o is Wesen else 1.0), position, false)
+			else: h.held.schaden(12.0 * e.f * (1.0 + 0.13 * (int(S.d.stufe) - 1)), position); if e.get("w", 0.0) > 0.0 and h.held.stoss.length() < 1.0 and h.held.st != "rolle": h.held.stoss = v.normalized() * float(e.w) * 0.7
+	if q >= 1.0: _naechster()
 
 func _jagdweg(zp: Vector3) -> PackedVector2Array:
 	var l := Navi.weg(position, zp); if l.is_empty(): return W.weg(position, zp)

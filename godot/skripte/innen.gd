@@ -104,6 +104,12 @@ static func _vorn(q: Dictionary) -> Vector3:
 	return Vector3(x + v.x * weit, 0, z + v.y * weit)
 
 # ── Anklopfen ──
+# Kann man einfach hineinlaufen? Nachts verriegelte Häuser und Gesuchte brauchen weiter den Knopf
+static func betretbar(h: Haupt, d: Dictionary) -> bool:
+	if not steht(h, d) or not h.ruhig: return false
+	if S.sterne(d.tal) >= 3 and not d.tot and d.haus in PRIVAT + ["schenke", "laden", "halle"]: return false
+	var spaet: bool = h.u.stunde > 21.8 or h.u.stunde < 6.0
+	return not (spaet and not d.tot and d.haus in PRIVAT + ["laden", "schmiede", "halle", "lager"] and int(S.d.get("innen", {}).get("offen", {}).get(d.id, -1)) != int(S.d.tag))
 static func klopf(h: Haupt, d: Dictionary) -> void:
 	if not steht(h, d): return
 	if not h.ruhig: S.sag("Erst die Verfolger, dann die Tür."); return
