@@ -44,7 +44,7 @@ func modell(n: String) -> Mesh:
 	return netz[n]
 
 func aufbau(q: int) -> void:
-	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _halme, _bewuchs, _gebaeude, _lampen, _wetter, _spiegel_bau, _kontakt_bau]:
+	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _ferne, _halme, _bewuchs, _gebaeude, _lampen, _wetter, _spiegel_bau, _kontakt_bau]:
 		var t := Time.get_ticks_msec(); f.call(); if OS.has_feature("editor"): print(f.get_method(), " ", Time.get_ticks_msec() - t)
 	setz_qual(q)
 
@@ -175,12 +175,43 @@ func _wasser() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 56
 	for j in n + 1: for i in n + 1:
 		var u := i * 2.0 / n - 1.0; var v := j * 2.0 / n - 1.0
-		st.add_vertex(Vector3(signf(u) * pow(absf(u), 2.4) * 2200, 0, signf(v) * pow(absf(v), 2.4) * 2200))
+		st.add_vertex(Vector3(signf(u) * pow(absf(u), 2.4) * 3600, 0, signf(v) * pow(absf(v), 2.4) * 3600))
 	for j in n: for i in n:
 		var a := j * (n + 1) + i
 		for q in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: st.add_index(q)
 	m_wasser = ShaderMaterial.new(); m_wasser.shader = load("res://shader/wasser.gdshader"); m_wasser.set_shader_parameter("rausch", rausch); m_wasser.set_shader_parameter("hoehe", m_boden.get_shader_parameter("hoehe"))
-	wasser = MeshInstance3D.new(); wasser.mesh = st.commit(); wasser.material_override = m_wasser; wasser.custom_aabb = AABB(Vector3(-3000, -20, -3000), Vector3(6000, 60, 6000)); wasser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wasser.layers = 2; add_child(wasser)
+	m_wasser.set_shader_parameter("strom", load("res://assets/welt/stroemung.png")); wasser = MeshInstance3D.new(); wasser.mesh = st.commit(); wasser.material_override = m_wasser; wasser.custom_aabb = AABB(Vector3(-6000, -20, -6000), Vector3(12000, 60, 12000)); wasser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wasser.layers = 2; add_child(wasser)
+
+# Ferngebirge hinter dem Meer, Felsen in den Flüssen, Wolkenmeer in den Tälern, Fahnenleinen
+var m_berge: ShaderMaterial; var m_talw: ShaderMaterial; var talw: MultiMeshInstance3D; var fahnen: Fahnen; var hoch_ := 0.0
+func _ferne() -> void:
+	m_berge = ShaderMaterial.new(); m_berge.shader = load("res://shader/berge.gdshader"); m_berge.set_shader_parameter("rausch", rausch); var b := MeshInstance3D.new(); b.mesh = modell("welt/gebirge"); b.material_override = m_berge; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.layers = 1; add_child(b)
+	var je := {}; for f in W.info.get("flusssteine", []): var k: String = ["baeume/fels", "baeume/fels3", "baeume/fels5"][int(f[4])]; if not je.has(k): je[k] = []
+	for f in W.info.get("flusssteine", []): je[["baeume/fels", "baeume/fels3", "baeume/fels5"][int(f[4])]].append(f)
+	for k in je:
+		var m := modell(k); var ab := m.get_aabb(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = je[k].size(); var i := 0
+		for f in je[k]: var g: float = float(f[2]) * 2.2 / maxf(ab.size.x, ab.size.z); var u0 := W.H(f[0], f[1]) - 0.35; var gy := maxf(g * 0.8, (0.42 * float(f[2]) - u0) / ab.size.y); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, f[3]) * Basis.from_scale(Vector3(g, gy, g)), Vector3(f[0], u0 - ab.position.y * gy, f[1]))); i += 1
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
+	var pm := PlaneMesh.new(); pm.size = Vector2(3800, 3800); pm.subdivide_width = 95; pm.subdivide_depth = 95; m_talw = ShaderMaterial.new(); m_talw.shader = load("res://shader/talwolken.gdshader"); m_talw.render_priority = 3; m_talw.set_shader_parameter("rausch", rausch); m_talw.set_shader_parameter("hoehe", m_boden.get_shader_parameter("hoehe")); pm.material = m_talw
+	var tm := MultiMesh.new(); tm.transform_format = MultiMesh.TRANSFORM_3D; tm.mesh = pm; tm.instance_count = 6; for i in 6: tm.set_instance_transform(i, Transform3D())
+	talw = MultiMeshInstance3D.new(); talw.multimesh = tm; talw.custom_aabb = AABB(Vector3(-4000, -10, -4000), Vector3(8000, 90, 8000)); talw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; talw.layers = 2; add_child(talw)
+	if W.info.has("maste"):
+		var c := CylinderMesh.new(); c.bottom_radius = 0.075; c.top_radius = 0.05; c.height = 4.4; c.radial_segments = 10; var hm := StandardMaterial3D.new(); hm.albedo_color = Color(0.20, 0.13, 0.08); hm.roughness = 0.9; c.material = hm; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = c; mm.instance_count = W.info.maste.size()
+		for i in mm.instance_count: var q: Array = W.info.maste[i]; mm.set_instance_transform(i, Transform3D(Basis(), Vector3(q[0], float(q[1]) + 1.85, q[2])))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = 220.0; add_child(mi)
+	fahnen = Fahnen.new(self); add_child(fahnen)
+static func _glocke(x: float, a: float, b: float, c: float, d: float) -> float: return smoothstep(a, b, x) * (1.0 - smoothstep(c, d, x))
+func blaue_stunde() -> float: return maxf(_glocke(stunde, 19.3, 20.0, 20.7, 21.5), _glocke(stunde, 4.3, 4.9, 5.4, 6.1))
+func alpengluehen() -> float: return maxf(_glocke(stunde, 18.2, 19.0, 19.6, 20.2), _glocke(stunde, 5.5, 6.0, 6.4, 7.1))
+func _fernlicht(dt: float, wg: Vector3, dir: Vector3, zen: Color, hor: Color, sf: Color, t: float, trueb: float, kerk: bool, wind: float) -> void:
+	var al: float = alpengluehen() * (1.0 - trueb); var gl := Color(1.0, 0.33, 0.20) * al * 1.75; var gr := lerpf(12.0, 44.0, clampf(smoothstep(18.4, 20.0, stunde) if stunde > 12.0 else 1.0 - smoothstep(5.6, 7.0, stunde), 0.0, 1.0)); var gv := Vector4(gl.r, gl.g, gl.b, gr)
+	m_boden.set_shader_parameter("gluehen", gv); m_berge.set_shader_parameter("gluehen", gv); m_berge.set_shader_parameter("horizont", Vector3(hor.r, hor.g, hor.b)); m_berge.set_shader_parameter("L", dir); m_berge.set_shader_parameter("trueb", trueb)
+	var li := sf * t * (1.25 - 0.95 * al) * (1.0 - trueb * 0.7) + Color(0.10, 0.13, 0.22) * (1.0 - t); var sc := (zen.lerp(Color(1, 1, 1) * (zen.get_luminance() + 0.05), 0.86) * 0.8 + hor * 0.40) * lerpf(1.2, 0.85, t); m_berge.set_shader_parameter("licht", Vector3(li.r, li.g, li.b)); m_berge.set_shader_parameter("schatten", Vector3(sc.r, sc.g, sc.b))
+	# Talwolken: morgens und abends, im Hochland auch am Tag; von unten unsichtbar und dann ohne Kosten
+	var di := clampf(maxf(maxf(blaue_stunde(), alpengluehen()) * 0.95, _glocke(stunde, 4.5, 5.5, 8.5, 10.5)) + W.gewichte(wg.x, wg.z)[4] * 0.36 + regen * 0.3, 0.0, 1.0)
+	talw.visible = qual > 0 and not kerk and wg.y > 23.0 and di > 0.05; talw.multimesh.visible_instance_count = 6 if qual > 1 else 4
+	if talw.visible: m_talw.set_shader_parameter("unten", lerpf(15.0, 27.0, W.gewichte(wg.x, wg.z)[4])); m_talw.set_shader_parameter("lagen", float(talw.multimesh.visible_instance_count)); m_talw.set_shader_parameter("mitte", Vector2(snappedf(wg.x, 40.0), snappedf(wg.z, 40.0))); m_talw.set_shader_parameter("dichte", di); var he := (Color(1, 0.97, 0.94).lerp(Color(1.0, 0.66, 0.55), al)) * lerpf(0.0, 0.92, t) * (1.0 - 0.45 * trueb) + hor * 0.75 * (1.0 - t); m_talw.set_shader_parameter("hell", Vector3(he.r, he.g, he.b)); var du := hor.lerp(zen, 0.45) * 0.85; m_talw.set_shader_parameter("dunkel", Vector3(du.r, du.g, du.b)); m_talw.set_shader_parameter("horizont", Vector3(hor.r, hor.g, hor.b))
+	fahnen.visible = not kerk; if not kerk: fahnen.schritt(dt, wg, wind)
 
 const TON := {"gras": Color(0.50, 0.60, 0.38), "gras2": Color(0.5, 0.6, 0.4), "gras6": Color(0.62, 0.72, 0.52), "gras7": Color(0.50, 0.60, 0.38), "gras8": Color(0.62, 0.72, 0.52), "gras3": Color(0.6, 0.68, 0.45), "gras4": Color(0.40, 0.38, 0.31), "gras5": Color(0.42, 0.42, 0.36), "schilf": Color(0.6, 0.7, 0.5), "schilf2": Color(0.7, 0.75, 0.6)}
 class Typ:
@@ -425,19 +456,21 @@ func schritt(dt: float, p: Vector3) -> void:
 	var mond := Color(0.50, 0.55, 0.95); sonne.light_color = mond.lerp(sf, smoothstep(0.03, 0.3, t)); sonne.light_energy = lerpf(1.5, 2.25, t) * (1.0 - trueb * 0.72 * t) if absf(t - 0.03) > 0.004 else 0.0
 	var ztag := Color(0.10, 0.26, 0.62); var htag: Color = mix4(g, [Color(0.58, 0.67, 0.76), Color(0.84, 0.72, 0.70), Color(0.25, 0.29, 0.33), Color(0.44, 0.44, 0.47), Color(0.66, 0.74, 0.86)])
 	var hd := htag.lerp(Color(0.95, 0.55, 0.32), daem * 0.75 * (1.0 - trueb)); var hor := (Color(0.050, 0.070, 0.125).lerp(Color(0.17, 0.135, 0.25), g[2])).lerp(hd, t); var zen := (Color(0.012, 0.020, 0.052).lerp(Color(0.026, 0.024, 0.075), g[2])).lerp(ztag.lerp(Color(0.16, 0.18, 0.21), trueb * 0.9), t)
+	var bl: float = blaue_stunde() * (1.0 - g[2]) * (1.0 - trueb); hor = hor.lerp(Color(0.27, 0.38, 0.66), bl * 0.88); zen = zen.lerp(Color(0.045, 0.105, 0.33), bl * 0.92); var ag: float = alpengluehen() * (1.0 - trueb)
 	if blitz > 0.0: blitz = maxf(0.0, blitz - dt * 3.2); hor += Color(0.3, 0.34, 0.5) * blitz
 	himmel.set_shader_parameter("zenit", zen); himmel.set_shader_parameter("horizont", hor); himmel.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8) + Color(0.05, 0.07, 0.12) * (1.0 - t)); himmel.set_shader_parameter("sterne", (1.0 - t) * (1.0 - trueb)); himmel.set_shader_parameter("blitz", blitz)
 	_wt += dt
 	# Wolken streifenweise rechnen: jedes Bild ein Achtel, damit kein einzelnes Bild länger dauert
 	if _streif == 0: m_wolk.set_shader_parameter("zeit", Time.get_ticks_msec() * 0.001); m_wolk.set_shader_parameter("L", dir)
 	wolkrect.position.y = _streif * 64.0; m_wolk.set_shader_parameter("ab", _streif / 8.0); kuppel.render_target_update_mode = SubViewport.UPDATE_ONCE; _streif = (_streif + 1) % 8
-	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80, 0.62]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t))
+	m_wolk.set_shader_parameter("sonne", sf * t * (1.0 - trueb * 0.8)); m_wolk.set_shader_parameter("wolken", mix4(g, [0.42, 0.36, 0.88, 0.80, 0.62]) + regen * 0.2); m_wolk.set_shader_parameter("hell", Color(0.05, 0.06, 0.10).lerp(Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.7, 0.5), daem) * lerpf(1.0, 0.5, trueb), t).lerp(Color(0.30, 0.38, 0.62), bl * 0.8).lerp(Color(1.0, 0.50, 0.42), ag * 0.6)); m_wolk.set_shader_parameter("dunkel", Color(0.012, 0.016, 0.03).lerp(Color(0.50, 0.56, 0.66) * lerpf(1.0, 0.36, trueb), t).lerp(Color(0.10, 0.15, 0.32), bl * 0.8).lerp(Color(0.34, 0.27, 0.38), ag * 0.6))
 	if qual > 0 and not kerk: _kontakt(p)
 	if kontakt: kontakt.visible = qual > 0 and not kerk; kontakt.material_override.set_shader_parameter("kraft", lerpf(0.40, 0.54, t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
 	umg.ambient_light_energy *= lerpf(0.80, 0.98, t) * (1.0 + 0.45 * daem); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.66, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
-	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = (0.22 + 0.35 * daem) * t; umg.fog_density = mix4(g, [0.0030, 0.0032, 0.0110, 0.0042, 0.0036]) * (1.0 + 0.9 * daem * t) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
-	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [0.98, 0.98, 1.02, 1.04, 1.03]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.16 * g[4], t)
+	himmelslicht.light_color = himmelslicht.light_color.lerp(Color(0.38, 0.54, 1.0), bl * 0.8); umg.ambient_light_color = umg.ambient_light_color.lerp(Color(0.36, 0.50, 0.95), bl * 0.75); umg.ambient_light_energy *= 1.0 + 0.25 * bl; sonne.light_energy *= (1.0 - 0.6 * bl) * (1.0 - 0.45 * alpengluehen())
+	umg.fog_light_color = hor.lerp(Color(0.40, 0.58, 0.88) * (0.15 + hor.get_luminance()), 0.42 * (1.0 - trueb) * maxf(t * (1.0 - daem), bl)).lerp(Color(0.30, 0.31, 0.47), 0.72 * ag); umg.fog_light_energy = 1.0; umg.fog_sun_scatter = (0.22 + 0.35 * daem) * t; umg.fog_density = mix4(g, [0.0019, 0.0021, 0.0110, 0.0036, 0.0013]) * (1.0 + 0.9 * daem * t) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
+	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [0.98, 0.98, 1.02, 1.04, 1.03]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.06 * g[4], t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012); if W.kerker.stil: _kerkerluft(W.kerker)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
 	if kerk != ausgeblendet:
@@ -446,7 +479,8 @@ func schritt(dt: float, p: Vector3) -> void:
 	var wg := p; if kam: wg = kam.global_position
 	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen * (1.0 - g[4])); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
 	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2, 1.5]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p); var sr := sonne.global_basis.z; RenderingServer.global_shader_parameter_set("sonnr", Vector4(sr.x, sr.y, sr.z, 0.0 if kerk else t * (1.0 - regen)))
-	Bauwerk.wetter(maxf(smoothstep(0.42, 0.10, t), daem * 0.75), regen * (1.0 - g[4]))
+	if not kerk or talw.visible: _fernlicht(dt, wg, dir, zen, umg.fog_light_color if not kerk else hor, sf, t, clampf(trueb, 0.0, 1.0), kerk, wi)
+	Bauwerk.wetter(maxf(maxf(smoothstep(0.42, 0.10, t), daem * 0.75), bl), regen * (1.0 - g[4]), 1.0 if bl > 0.3 else 0.0)
 	if not kerk: _streu(wg); _lade(1.3); _bau_lade(0.5)
 	_licht(p, 1.0 - t, g[2], kerk)
 	if kam: _spiegel(dt, kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))

@@ -133,7 +133,13 @@ const L := [
 	{"id": "wF3c", "n": "Schmied Ivar", "z": "wF3", "m": "m_schmied", "beruf": "schmied", "rufe": "frost", "schmiede": 1},
 	{"id": "wF4a", "n": "Lichtwärterin Alva", "z": "wF4", "m": "f_2", "beruf": "bummel", "rufe": "frost", "frau": 1},
 	{"id": "wF4b", "n": "Händler Tjark", "z": "wF4", "m": "m_adel", "beruf": "haendler", "rufe": "frost", "laden": 1},
-	{"id": "wF4c", "n": "Alter Olaf", "z": "wF4", "m": "m_alter", "beruf": "bummel", "rufe": "frost"}
+	{"id": "wF4c", "n": "Alter Olaf", "z": "wF4", "m": "m_alter", "beruf": "bummel", "rufe": "frost"},
+	{"id": "wHSa", "n": "Fahnenweberin Tashi", "z": "wHS", "m": "f_3", "beruf": "magd", "rufe": "frost", "frau": 1},
+	{"id": "wHSb", "n": "Händler Norbu", "z": "wHS", "m": "m_adel", "beruf": "haendler", "rufe": "frost", "laden": 1},
+	{"id": "wHSc", "n": "Mönch Dorin", "z": "wHS", "m": "m_priester", "beruf": "bummel", "rufe": "frost"},
+	{"id": "wHSd", "n": "Treppenwache Pelle", "z": "wHS", "m": "m_wache1", "beruf": "wache", "rufe": "frost"},
+	{"id": "wHSe", "n": "Trägerin Yangri", "z": "wHS", "m": "f_6", "beruf": "bummel", "rufe": "frost", "frau": 1},
+	{"id": "wHSf", "n": "Schmied Temur", "z": "wHS", "m": "m_schmied", "beruf": "schmied", "rufe": "frost", "schmiede": 1}
 ]
 const REDE := {
 	"hanne": ["Frisch vom Karren! Na ja. Vom Karren."], "e1": ["Ein Baum fällt, zwei wachsen nach. So geht das hier.", "Wenn du Holz brauchst: Totholz liegt überall, wo es dicht wird."], "e2": ["Die halbe Brücke hab ich gebaut. Die andere Hälfte steht noch auf der Rechnung."], "e3": ["Mein Kuchen stand am Fenster. EINEN Moment hab ich nicht hingesehen. Falls du ihn findest: am Werkhof habe ich Krümel gesehen."], "e4": ["Abends ist hier Betrieb. Am Tag nur Durst."],
@@ -201,7 +207,13 @@ const REDE := {
 	"wF3c": ["Kaltes Eisen? Hier gibt es kein anderes."],
 	"wF4a": ["Ich lasse jede Nacht eine Lampe brennen. Falls jemand aus der Kathedrale zurückfindet."],
 	"wF4b": ["Letzter Laden vor dem Ende der Welt. Darum auch die Preise."],
-	"wF4c": ["Dahinter kommt nur noch Weiß. Und dahinter vermutlich Weiß."]
+	"wF4c": ["Dahinter kommt nur noch Weiß. Und dahinter vermutlich Weiß."],
+	"wHSa": ["Jede Fahne trägt einen Wunsch. Die meisten Wünsche handeln von weniger Treppen.", "Wenn der Wind dreht, lesen die Berge mit."],
+	"wHSb": ["Alles hier oben wurde heraufgetragen. Auch der Preis."],
+	"wHSc": ["Bei Sonnenuntergang glühen die Gipfel. Setz dich hin und sag nichts. Das ist die ganze Lehre."],
+	"wHSd": ["Vier Runden bis zur Burg. Ich laufe sie täglich. Frag nicht nach meinen Knien."],
+	"wHSe": ["Morgens liegen die Wolken unter uns. Dann ist das Tal ein Meer und wir sind die Insel."],
+	"wHSf": ["Dünne Luft, heißes Feuer. Gute Klingen mögen beides."]
 }
 static func tal(z: String) -> String:
 	# Weiler gehören zu ihrem Tal: "wE1" -> "E"; Ruf und Kopfgeld zählen dort

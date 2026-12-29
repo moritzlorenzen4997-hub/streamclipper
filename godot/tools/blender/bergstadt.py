@@ -64,7 +64,8 @@ if sys.argv[2] == 'plan':
             if sp[0] == 'tuer' and l < 3.4: x, z, a = ort(l, .57); tx, tz, _ = ort(l, .30); haus.append(dict(n=f'himmel_{k}', x=round(x, 2), z=round(z, 2), rot=round(math.pi / 2 - a, 3), tx=round(tx, 2), tz=round(tz, 2)))
     nr = len(W['obj']); W['obj'].append(['orte/himmel_burg', H['x'], round(hoch(9), 2), H['z'], 0, 1]); W['koll'].append([H['x'], H['z'], 5.6, 5.0, 0, 20, nr])
     W['weiler'].append(dict(id='wHS', tal='F', name='Himmelstieg', r=62, v=[H['x'], H['z']], y=round(hoch(9), 2), dorf='Himmelstieg', haus=haus[::max(1, len(haus) // 14)][:14], berg=1)); W['poi'] = [p for p in W['poi'] if p['id'] != 'wHS'] + [dict(id='wHS', name='Himmelstieg', x=H['x'], z=H['z'], r=62, weiler=1, y=round(hoch(9), 2))]
-    json.dump(W, open(O + '/welt/welt.json', 'w'), separators=(',', ':'), ensure_ascii=False); print('Stücke', len(STK), 'Spalten', sum(map(len, STK)), 'Räume', nb, 'Türen', len(haus)); [print(''.join(dict(leer=" ", tuer="T", stube="s", stand="M", wand="#", fenster="o", balkon="B", erker="E", flach="_", dach="^")[sp[y] if y < len(sp) else "leer"] for sp in STK[2] + STK[3] + STK[4])) for y in range(GE, -1, -1)]; sys.exit()
+    g_ = lambda sp: sum(t in VOLL for t in sp); H['daecher'] = [[*[round(v, 2) for v in ort(l, .57 - 2.2 / H['gang'])[:2]], round(hoch(l) + g_(sp) * 3 + .5, 2), round(l, 3)] for stk in STK for l, sp in stk if g_(sp)]; H['rand'] = [[*[round(v, 2) for v in ort(l, .03)[:2]], round(hoch(l) + 3.7, 2)] for stk in STK for l, sp in stk if g_(sp)]; H['spitze'] = round(hoch(9) + 16.6, 2)
+    json.dump(W, open(O + '/welt/welt.json', 'w'), separators=(',', ':'), ensure_ascii=False); print('Stücke', len(STK), 'Spalten', sum(map(len, STK)), 'Räume', nb, 'Türen', len(haus)); sys.exit()
 import numpy as np
 from haeuser import *; from teile_bi import walmdach
 O_ = v3(0, 1, 0); SCHIEFER = 9; ROT = (.78, .30, .24); WEISS = [(1.02, .98, .92), (.98, .90, .78), (.94, .92, .90), (1.0, .84, .70), (.90, .82, .74)]; DUNKEL = (.55, .45, .40)
@@ -94,7 +95,7 @@ def stueck(B, k):
             continue
         mauer(s, p, n, w, -1.6, .55, (.92, .90, .90), .14, bild=STEIN)
         for e in range(g):
-            t = sp[e]; y0, y1 = max(.55, e * 3.0), (e + 1) * 3.0; mauer(s, p, n, w, y0, y1, putz, .05 if e == 0 else 0.); licht = lambda: R.choice((0., .8, 1., 1., .5))
+            t = sp[e]; y0, y1 = max(.55, e * 3.0), (e + 1) * 3.0; mauer(s, p, n, w, y0, y1, putz, .05 if e == 0 else 0.); licht = lambda: R.choice((0., .8, 1., 1., .5, 1.))
             if t == 'tuer': s.tuer(p + O_ * .06 + n * .06, n, 1.05, 2.05, 1); glas(s, p + q * 1.55 + O_ * 1.75, n, .6, .8, 1.); band(s, p, q, n, w, 2.82, .16)
             elif t == 'stube': [glas(s, p + q * u + O_ * 1.75, n, .72, .95, licht()) for u in (-1.15, 1.15)]
             elif t == 'stand':

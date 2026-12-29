@@ -40,7 +40,7 @@ var sperre := 0.0            # Atempause nach dem Rundumschlag
 var dreh := 0.0             # Körperdrehung beim Rundumschlag
 
 func _init(haupt: Haupt) -> void:
-	h = haupt; fig = Figur.neu("alt/held"); add_child(fig); kam = Camera3D.new(); kam.fov = 64; kam.near = 0.1; kam.far = 2400; h.add_child(kam)
+	h = haupt; fig = Figur.neu("alt/held"); add_child(fig); kam = Camera3D.new(); kam.fov = 64; kam.near = 0.1; kam.far = 6500; h.add_child(kam)
 	for m in fig.netze:
 		m.lod_bias = 0.7
 		if m.name == "Umhang":
@@ -356,4 +356,14 @@ func _kamera(dt: float, e: Dictionary) -> void:
 	schulter = lerpf(schulter, seite, minf(1.0, dt * 4.0)); var sr := W.strahl(ziel, re * signf(schulter), 0.9); re *= schulter * (0.42 if sr >= 0.9 else clampf(sr - 0.4, 0.0, 0.42))
 	var l := W.strahl(ziel + re, d, weit); kd = minf(l, lerpf(kd, l, minf(1.0, dt * 5.0))) if l < kd else lerpf(kd, l, minf(1.0, dt * 4.0))
 	var p := ziel + re * minf(1.0, kd / 2.0) + d * kd; p.y = maxf(p.y, maxf(W.H(p.x, p.z), W.wasser(p.x, p.z)) + 0.3)
-	var s := wackel * wackel * 0.16; kam.position = p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); kam.look_at(p - d * 5.0 + Vector3(0, 0, 0)); fig.visible = kd > 0.9; _platz_kamera()
+	var s := wackel * wackel * 0.16; kam.position = p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); kam.look_at(p - d * 5.0 + Vector3(0, 0, 0)); fig.visible = kd > 0.9; _platz_kamera(); _fernrohr(dt, e)
+# Fernrohr: enger Blickwinkel schiebt Stadt und Berge zusammen; ein Schritt oder Hieb beendet den Blick
+var _fern = null; var _fz := 0.0; var _fo := Vector3.ZERO
+func fernblick(z: Vector3) -> void:
+	_fern = z; _fz = 0.0; _fo = position; var v := (z - position - Vector3(0, 1.62, 0)).normalized(); kyaw = atan2(-v.x, -v.z); kpitch = clampf(-asin(v.y), -1.1, 0.55); S.sag("Das Fernrohr holt die Berge heran. Geh weiter, um abzusetzen.")
+func _fernrohr(dt: float, _e: Dictionary) -> void:
+	if _fern == null:
+		if kam.fov != 64.0: kam.fov = move_toward(kam.fov, 64.0, dt * 90.0)
+		return
+	_fz += dt; kam.fov = lerpf(kam.fov, 17.0, minf(1.0, dt * 3.5)); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); kam.position = position + Vector3(0, 1.75, 0) - d * 0.8; kam.look_at(kam.position - d * 5.0); fig.visible = false
+	if h.zustand != "spiel" or position.distance_to(_fo) > 0.5: _fern = null; fig.visible = true

@@ -1,5 +1,5 @@
-"""Hochland: gefaltete Bergkämme (Domain Warping), der Stadtberg Himmelstieg, Flusssteine und Strömungskarte, Ferngebirge.
-python3 hochland.py <alte Weltdaten> <assets/welt>      liest die Ausgabe von welt_aussen.py und schreibt sie ergänzt; danach bergstadt.py"""
+"""Hochland: gefaltete Bergkämme (Domain Warping), weiche Ufer, Flusssteine und Strömungskarte, Ferngebirge.
+python3 hochland.py <alte Weltdaten> <assets/welt>      liest die Ausgabe von welt_aussen.py und schreibt sie ergänzt; danach blender/bergstadt.py plan, dann dorfschmuck.py"""
 import sys, json, math, zlib, numpy as np
 from scipy.ndimage import gaussian_filter as gf, map_coordinates, distance_transform_edt as edt, label
 from scipy.spatial import cKDTree
@@ -17,16 +17,20 @@ def grat(x, z, sc, saat, o=5):
     return s / t
 def falten(x, z, sc, st, saat): qx = fbm(x, z, sc, saat, 3); qz = fbm(x, z, sc, saat + 9, 3); return x + st * qx + st * .35 * fbm(x + 40 * qz, z + 40 * qx, sc * .35, saat + 20, 2), z + st * qz + st * .35 * fbm(x - 40 * qx, z + 40 * qz, sc * .35, saat + 30, 2)
 # ── Kämme: nur im Hochgebirge und weit weg von Wegen und Orten ──
-P = [o[1:4:2] for o in W['obj']] + [q[:2] for l in W['wege'] + W['pfade'] for q in l] + [q[:2] for q in W['strasse']] + [[f[0], f[1]] for f in W['felder']]
+P = [[p['x'] + a_ * math.cos(q), p['z'] + a_ * math.sin(q)] for p in W['poi'] for a_ in (0, min(p.get('r', 9), 40)) for q in range(6)] + [o[1:4:2] for o in W['obj']] + [q[:2] for l in W['wege'] + W['pfade'] for q in l] + [q[:2] for q in W['strasse']] + [[f[0], f[1]] for f in W['felder']]
 fest = np.zeros((N, N), bool); q = np.array([p[:2] for p in P], float); fest[np.clip(((q[:, 1] + HALF) / CELL).round().astype(int), 0, N - 1), np.clip(((q[:, 0] + HALF) / CELL).round().astype(int), 0, N - 1)] = True; frei = edt(~fest) * CELL
 v = W['vulkan']; print('Vulkan', str(v)[:120]); vx, vz = (v[0], v[1]) if isinstance(v, list) else (v.get('x', 0), v.get('z', 0))
-wx, wz = falten(X, Z, 170., 46., 71); k = ss(30, 66, gf(h, 8)) * ss(24, 80, frei) * ss(130, 210, np.hypot(X - vx, Z - vz)) * (np.maximum(np.abs(X), np.abs(Z)) < 1500); r = grat(wx, wz, 128., 51); h += k * (r - .30) * 62; print('Grate: ', round(float((k > .3).mean() * 100), 1), '% der Fläche, neu', h.min().round(1), h.max().round(1))
+wx, wz = falten(X, Z, 170., 46., 71); k = ss(22, 52, gf(h, 8)) * ss(14, 56, frei) * ss(130, 210, np.hypot(X - vx, Z - vz)) * (np.maximum(np.abs(X), np.abs(Z)) < 1524); r = grat(wx, wz, 128., 51); h += k * (r - .30) * 62; print('Grate: ', round(float((k > .3).mean() * 100), 1), '% der Fläche, neu', h.min().round(1), h.max().round(1))
+# kleinere Falten im übrigen Hügelland, damit auch sanfte Hänge Rippen und Rinnen haben
+bod = ss(5, 20, frei) * ss(1.5, 6, h) * (1 - ss(30, 66, gf(h, 8)) * ss(24, 80, frei)); ax_, az_ = falten(X, Z, 62., 17., 311); h += bod * (grat(ax_, az_, 44., 333, 4) - .30) * (3.2 + 5.5 * ss(.10, .45, np.hypot(*np.gradient(gf(h, 3), CELL))))
+# weiche Ufer: die geraden Grabenwände laufen flach und ungleich aus
+nah = edt(h > -.25) * 0 + edt(~(h < -.25)) * CELL; brei = 5 + 4 * noise(X, Z, 23., 401); w = ss(22, 6, nah) * ss(5, 12, frei) * (nah > 0) * (np.maximum(np.abs(X), np.abs(Z)) < 1440); flach = np.minimum(h, .35 + np.maximum(0, nah - brei * .35) * .34 + .5 * noise(X, Z, 6., 77) * ss(1, 5, nah)); h = lerp(h, gf(flach, 1.2), w)
 # ── Stadtberg: eine Straße windet sich hinauf, dahinter Hausplätze, dann die Stützwand zur nächsten Windung ──
 BX, BZ, R0, R1, GANG, HUB, PH0 = -186., -1344., 68., 11., 15., 13.5, .55; dx, dz = X - BX, Z - BZ; rr = np.hypot(dx, dz); ph = np.mod(np.arctan2(dz, dx) - PH0, math.tau) / math.tau
 grund = float(np.median(h0[(rr > R0) & (rr < R0 + 14) & (h0 > 3)])); u = (R0 - rr) / GANG - ph; n = np.floor(u); f = u - n; lauf = n + ph; ende = (R0 - R1) / GANG
 def hoehe(l): return grund + .4 + HUB * np.clip(l, 0, ende)
 kl = ss(.60, .80, f); berg = lerp(hoehe(lauf), hoehe(lauf + 1), kl); berg = np.where(lauf < 0, lerp(grund + .4, hoehe(np.maximum(lauf + 1, 0)), kl), berg); berg = np.minimum(berg, hoehe(ende)); berg = np.where(rr < R1 + 1.5, hoehe(ende), berg)
-w = ss(R0 + 24, R0 + 1, rr); w = np.where(h0 < 1, w * ss(R0 + 9, R0 + 1, rr), w); h = lerp(h, berg, w); strasse = (f < .36) & (rr < R0 + .5) & (lauf >= 0) & (lauf < ende) | (rr < R1 + 1)
+w = ss(R0 + 24, R0 + 1, rr); w = np.where(h0 < 1, w * ss(R0 + 9, R0 + 1, rr), w); h = lerp(h, berg, w); q = ss(R0 - 3, R0 + 2, rr) * ss(R0 + 40, R0 + 20, rr); h = lerp(h, gf(h, 2.2), q); strasse = (f < .36) & (rr < R0 + .5) & (lauf >= 0) & (lauf < ende) | (rr < R1 + 1)
 t = np.linspace(0, ende, 260); a = PH0 + t * math.tau; rad = R0 - GANG * (t + .16); W['_weg'] = weg = np.c_[BX + np.cos(a) * rad, BZ + np.sin(a) * rad]; stadt = dict(x=BX, z=BZ, r0=R0, r1=R1, gang=GANG, hub=HUB, ph=PH0, grund=grund, ende=ende)
 ma[..., 0] = np.maximum(np.where(rr < R0 + 3, 0, ma[..., 0]), np.where(strasse, 90, 0)); ma[..., 1] = np.maximum(ma[..., 1], (gf(strasse * 1., .8) * 215).astype('u1')); ma[..., 2] = (ma[..., 2] * ss(R0 - 4, R0 + 14, rr)).astype('u1')
 # Anschluss an den nächsten Pfad
@@ -61,14 +65,13 @@ for c in range(1, nl + 1):
     print('Fluss', c, 'Länge', round(laenge), 'Steine', len(da))
 fx, fz = gf(fx, .7), gf(fz, .7); fl = np.clip(np.dstack([fx * .5 + .5, fz * .5 + .5, schaum]), 0, 1); Image.fromarray((fl * 255).round().astype('u1')).save(O + '/stroemung.png'); W['flusssteine'] = STEINE
 W['koll'] = [k for k in W['koll'] if k[2] and math.hypot(k[0] - BX, k[1] - BZ) > R0 + 4] + [[x, z, round(s * .82, 2), 0, 0, 3.0] for x, z, s, _, _ in STEINE]
-weg_ = [o for o in W['obj'] if math.hypot(o[1] - BX, o[3] - BZ) < R0 + 4]; print('Objekte im Stadtgebiet (bleiben):', weg_[:5])
-# ── Bewuchs folgt dem Boden; im Stadtgebiet und auf nacktem Fels verschwindet er ──
+# ── Bewuchs folgt dem Boden ; auf nacktem Fels verschwindet er ──
 dh = h - h0; gx = np.gradient(h, CELL, axis=1); gz = np.gradient(h, CELL, axis=0); nl_ = 1 / np.sqrt(1 + gx * gx + gz * gz); s_ = lambda F, x, z: map_coordinates(F, [(z + HALF) / CELL, (x + HALF) / CELL], order=1, mode='nearest')
-def nach(a): x, z = a[:, 3], a[:, 11]; a[:, 7] += s_(dh, x, z).astype('f4'); fort = (np.hypot(x - BX, z - BZ) < R0 + 3) | (s_(nl_, x, z) < .62) & (np.abs(s_(dh, x, z)) > .5) | (s_(gf(np.isfinite(d) & (d < 3) & (rr > R0), .7) * 1., x, z) > .3); a[fort, 7] = -400; return int(fort.sum())
+def nach(a): x, z = a[:, 3], a[:, 11]; a[:, 7] += s_(dh, x, z).astype('f4'); fort = (np.hypot(x - BX, z - BZ) < R0 + 3) | (s_(gf(np.isfinite(d) & (d < 3) & (rr > R0), .7) * 1., x, z) > .3) | (s_(nl_, x, z) < .62) & (np.abs(s_(dh, x, z)) > .5) | (s_(h, x, z) < .05) & (s_(h0, x, z) > .3); a[fort, 7] = -400; return int(fort.sum())
 a = np.fromfile(A + '/bewuchs.bin', '<f4').reshape(-1, 12); print('Bewuchs fort', nach(a), 'von', len(a)); a.tofile(O + '/bewuchs.bin'); a = np.fromfile(A + '/fern.bin', '<f4').reshape(-1, 16); nach(a); a.tofile(O + '/fern.bin')
-roh = open(A + '/stamm.bin', 'rb').read(); M8 = int(2 * HALF / 8); kopf = (M8 * M8 + 1) * 4; st = np.frombuffer(roh[kopf:], '<f4').reshape(-1, 3).copy(); st[(np.hypot(st[:, 0] - BX, st[:, 1] - BZ) < R0 + 3) | (s_(nl_, st[:, 0], st[:, 1]) < .62) & (np.abs(s_(dh, st[:, 0], st[:, 1])) > .5) | (cKDTree(zug).query(st[:, :2])[0] < 3), 2] = 0; open(O + '/stamm.bin', 'wb').write(roh[:kopf] + st.tobytes())
-b8 = lambda q: np.clip(np.round(q * 255), 0, 255).astype('u1'); neu = np.abs(gf(np.abs(dh), 2)) > .01; q = np.dstack([b8(-gx * nl_ * .5 + .5), b8(-gz * nl_ * .5 + .5), b8(np.clip(.5 + (h - gf(h, 7)) * .05, 0, 1))]); no[..., :3] = np.where(neu[..., None], q, no[..., :3]); no[rr < R0 + 2, 3] = 0
-h.astype('<f4').tofile(O + '/hoehe.bin'); ma.tofile(O + '/maske.bin'); no.tofile(O + '/normal.bin'); W['himmelstieg'] = stadt; json.dump(W, open(O + '/welt.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+roh = open(A + '/stamm.bin', 'rb').read(); M8 = int(2 * HALF / 8); kopf = (M8 * M8 + 1) * 4; st = np.frombuffer(roh[kopf:], '<f4').reshape(-1, 3).copy(); st[(np.hypot(st[:, 0] - BX, st[:, 1] - BZ) < R0 + 3) | (cKDTree(zug).query(st[:, :2])[0] < 3) | (s_(nl_, st[:, 0], st[:, 1]) < .62) & (np.abs(s_(dh, st[:, 0], st[:, 1])) > .5), 2] = 0; open(O + '/stamm.bin', 'wb').write(roh[:kopf] + st.tobytes())
+b8 = lambda q: np.clip(np.round(q * 255), 0, 255).astype('u1'); neu = np.abs(gf(np.abs(dh), 2)) > .01; q = np.dstack([b8(-gx * nl_ * .5 + .5), b8(-gz * nl_ * .5 + .5), b8(np.clip(.5 + (h - gf(h, 7)) * .05, 0, 1))]); no[..., :3] = np.where(neu[..., None], q, no[..., :3])
+h.astype('<f4').tofile(O + '/hoehe.bin'); ma.tofile(O + '/maske.bin'); no[rr < R0 + 2, 3] = 0; no.tofile(O + '/normal.bin'); W['himmelstieg'] = stadt; json.dump(W, open(O + '/welt.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 # ── Karte: nur die geänderten Stellen nachschattieren ──
 K = np.asarray(Image.open(A + '/karte.webp').convert('RGB').resize((N, N))).astype(float); def_ = lambda H: (lambda a, b: 1.0 / np.sqrt(1 + 2.2 * (a * a + b * b)) * (1 + .74 * a + .89 * b))(np.gradient(gf(H, .8), CELL, axis=1), np.gradient(gf(H, .8), CELL, axis=0)); K *= np.where(neu, np.clip(def_(h), .25, 1.6) / np.clip(def_(h0), .25, 1.6), 1).clip(.4, 1.7)[..., None]; q = (strasse & (rr < R0 + 1))[..., None]; K = np.where(q, [215, 180, 130], K); K = lerp(K, np.array([205., 175, 125]), (ss(2.4, 1.2, np.where(np.isfinite(d), d, 99)) * .9)[..., None]); Image.fromarray(K.clip(0, 255).astype('u1')).save(O + '/karte.webp', quality=84, method=6)
 # ── Ferngebirge: Ring um die Welt, wird zum Horizont hin höher ──

@@ -481,6 +481,8 @@ func _bereite() -> void:
 	var o := func(id: String, dx := 0.0, dz := 0.0) -> Vector3: var q = W.ort(id); return _platz(Vector3(q.x + dx, 0, q.z + dz))
 	for k in Kerker.THEMA: if not W.ort(k).is_empty(): f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
 	for z in W.ORD + ["H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
+	for q in W.info.get("fernrohr", []): f.call(Vector3(q.x, W.H(q.x, q.z), q.z), {"art": "fernrohr", "id": "fernrohr_" + str(q.name), "txt": "Durchs Fernrohr blicken", "bau": 1, "r": 3.0, "ziel": Vector3(q.zx, q.zy, q.zz)})
+	if W.info.has("himmelstieg"): var hs: Dictionary = W.info.himmelstieg; f.call(_platz(Vector3(hs.x, 0, hs.z + 8.5)), {"art": "truhe", "id": "himmelsburg", "txt": "Truhe des Himmelsburgvogts öffnen"})
 	fest.append_array(Fundorte.orte()); fest.append_array(Mini.orte())
 	var r := RandomNumberGenerator.new(); r.seed = 11; var m = W.dorf("B")
 	for i in 9: var a := i * 0.7 + 0.2; f.call(_platz(Vector3(430 + cos(a) * 120, 0, 440 + sin(a) * 110)), {"art": "mond", "id": "m%d" % i, "txt": "Mondblüte pflücken"})
@@ -533,6 +535,12 @@ func _da(d: Dictionary) -> bool:
 		"ereignis": return int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag)
 		"pflanze", "erz", "holz": return int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag)
 	return true
+# Messingrohr auf drei Beinen, auf das Ziel gerichtet
+func _fernrohr(n: Node3D, ziel: Vector3) -> void:
+	var mess := StandardMaterial3D.new(); mess.albedo_color = Color(0.78, 0.55, 0.24); mess.metallic = 0.85; mess.roughness = 0.32; var holz := StandardMaterial3D.new(); holz.albedo_color = Color(0.24, 0.15, 0.09); holz.roughness = 0.85; var k := Vector3(0, 1.42, 0); var d := (ziel - n.global_position - k).normalized()
+	var stab := func(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> void: var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = a.distance_to(b); c.radial_segments = 18; c.material = m; var x := MeshInstance3D.new(); x.mesh = c; var y := (b - a).normalized(); var s := y.cross(Vector3(0.3, 0.1, 1)).normalized(); x.transform = Transform3D(Basis(s, y, s.cross(y)), (a + b) * 0.5); x.visibility_range_end = 90.0; n.add_child(x)
+	for i in 3: var a := i * TAU / 3.0; stab.call(Vector3(cos(a) * 0.55, -0.1, sin(a) * 0.55), k - Vector3(0, 0.08, 0), 0.028, 0.034, holz)
+	stab.call(k - d * 0.55, k + d * 0.10, 0.045, 0.055, mess); stab.call(k + d * 0.10, k + d * 0.60, 0.060, 0.072, mess); stab.call(k + d * 0.57, k + d * 0.64, 0.084, 0.084, mess); stab.call(k - d * 0.62, k - d * 0.53, 0.040, 0.062, mess)
 const BAU := {"brett": ["dinge/bench_1", 1.0], "laterne": ["dinge/obelisk_b", 0.7], "sturm": ["dinge/obelisk", 0.8], "feuer": ["dinge/campfire", 1.3], "truhe": ["dinge/crate_a", 0.8], "erz": ["dinge/stone_pile", 0.7], "holz": ["dinge/wood_sm_pile_a", 1.0], "pflanze": ["", 1], "grab": ["dinge/block_granite", 0.6], "strauss": ["dinge/basket_celt_a", 1.0], "puppe": ["dinge/sack_1", 0.6]}
 func _baue(d: Dictionary) -> void:
 	if d.has("n3"): return
@@ -543,6 +551,7 @@ func _baue(d: Dictionary) -> void:
 	if d.art == "eingang": Fundorte.eingang(self, n, d.id); return
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
+	elif d.art == "fernrohr": _fernrohr(n, d.ziel)
 	elif b[0] != "": var m := MeshInstance3D.new(); m.mesh = u.modell(b[0]); m.scale = Vector3.ONE * b[1]; m.rotation.y = hash(d.id) % 6; m.visibility_range_end = 90; n.add_child(m)
 	var c = {"mond": Color(0.3, 0.6, 1), "laterne": Color(0.4, 0.7, 1), "sturm": Color(0.4, 0.8, 1), "feuer": Color(1, 0.55, 0.2, 0.9 if d.get("id", "") in S.d.feuer else 0.12), "strauss": Color(1, 1, 1), "puppe": Color(1, 0.3, 0.3), "pflanze": Color(0.5, 1, 0.5, 0.5), "ei": Color(1, 0.85, 0.4, 0.4), "truhe": Color(1, 0.8, 0.4, 0.35), "eingang": Color(1, 0.5, 0.2, 0.5), "ausgang": null}.get(d.art)
 	if d.art in ["laterne", "sturm"] and not d.id in S.d.lampen + S.d.steine: c = Color(c.r, c.g, c.b, 0.15)
@@ -662,6 +671,7 @@ func handle(d: Dictionary) -> void:
 		"spieler": GildeUi.new(self).spieler(d.pid)
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
+		"fernrohr": held.fernblick(d.ziel)
 		"fund": Fundorte.nutze(self, d)
 		"neben": Neben.nutze(self, d)
 		"mini": Mini.nutze(self, d)

@@ -16,6 +16,6 @@ static func kern() -> Material:
 	return heil
 static func bruch(m: Material) -> Material: return kaputt if m == fest and fest else m
 # Abendlicht in den Fenstern und Regennässe
-static func wetter(nacht: float, nass: float) -> void:
+static func wetter(nacht: float, nass: float, alle := 0.0) -> void:
 	if fest == null: return
-	fest.set_shader_parameter("nacht", nacht); fest.set_shader_parameter("nass", nass); kaputt.set_shader_parameter("nass", nass); heil.set_shader_parameter("nass", nass); halme.set_shader_parameter("nass", nass)
+	fest.set_shader_parameter("nacht", nacht); fest.set_shader_parameter("alle", alle); fest.set_shader_parameter("nass", nass); kaputt.set_shader_parameter("nass", nass); heil.set_shader_parameter("nass", nass); halme.set_shader_parameter("nass", nass)
