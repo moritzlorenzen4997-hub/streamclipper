@@ -91,15 +91,15 @@ static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int) -> Array:
 	# Dreiecke unterteilen, bis sie klein genug sind, und nach Zellen sammeln. Läuft im Nebenfaden.
 	var zs := {}; var ra := FastNoiseLite.new(); ra.seed = saat; ra.frequency = 0.8 / kante
 	for s in fl.size():
-		var a: Array = fl[s]; var V: PackedVector3Array = a[0]; var N: PackedVector3Array = a[1]; var T: PackedFloat32Array = a[2]; var U: PackedVector2Array = a[4]; var I: PackedInt32Array = a[12]
+		var a: Array = fl[s]; var V: PackedVector3Array = a[0]; var N: PackedVector3Array = a[1]; var T: PackedFloat32Array = a[2]; var C: PackedColorArray = a[3] if a[3] != null else PackedColorArray(); var U: PackedVector2Array = a[4]; var U2: PackedVector2Array = a[5] if a[5] != null else PackedVector2Array(); var I: PackedInt32Array = a[12]
 		for i in range(0, I.size(), 3):
 			var st := []; var d := []
-			for q in 3: var e := I[i + q]; d.append([V[e], N[e], Plane(T[e * 4], T[e * 4 + 1], T[e * 4 + 2], T[e * 4 + 3]) if T.size() else Plane(1, 0, 0, 1), U[e] if U.size() else Vector2.ZERO])
+			for q in 3: var e := I[i + q]; d.append([V[e], N[e], Plane(T[e * 4], T[e * 4 + 1], T[e * 4 + 2], T[e * 4 + 3]) if T.size() else Plane(1, 0, 0, 1), U[e] if U.size() else Vector2.ZERO, C[e] if C.size() else Color.WHITE, U2[e] if U2.size() else Vector2.ZERO])
 			st.append(d); var n := 0
 			while st.size():
 				var t: Array = st.pop_back(); var l := [t[0][0].distance_squared_to(t[1][0]), t[1][0].distance_squared_to(t[2][0]), t[2][0].distance_squared_to(t[0][0])]; var m := 0 if l[0] >= l[1] and l[0] >= l[2] else 1 if l[1] >= l[2] else 2
 				if l[m] > kante * kante and n < 900:
-					n += 1; var x: Array = t[m]; var y: Array = t[(m + 1) % 3]; var z: Array = t[(m + 2) % 3]; var h_ := [(x[0] + y[0]) * 0.5, (x[1] + y[1]).normalized(), x[2], (x[3] + y[3]) * 0.5]; st.append([x, h_, z]); st.append([h_, y, z]); continue
+					n += 1; var x: Array = t[m]; var y: Array = t[(m + 1) % 3]; var z: Array = t[(m + 2) % 3]; var h_ := [(x[0] + y[0]) * 0.5, (x[1] + y[1]).normalized(), x[2], (x[3] + y[3]) * 0.5, x[4].lerp(y[4], 0.5), x[5]]; st.append([x, h_, z]); st.append([h_, y, z]); continue
 				var c: Vector3 = (t[0][0] + t[1][0] + t[2][0]) / 3.0; var w := ra.get_noise_3dv(c) * 0.9; var k := Vector3i(((c + Vector3(w, w * 0.35, -w) * kante) / zelle).floor())
 				if not zs.has(k): zs[k] = {}
 				if not zs[k].has(s): zs[k][s] = []
@@ -116,13 +116,13 @@ static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int) -> Array:
 		for s in zs[k]: for t in zs[k][s]: for e in t: var x: Vector3 = inv * e[0]; lo = lo.min(x); hi = hi.max(x)
 		var mi := (lo + hi) * 0.5; var fe := {}
 		for s in zs[k]:
-			var v := PackedVector3Array(); var n := PackedVector3Array(); var g := PackedFloat32Array(); var u := PackedVector2Array()
-			for t in zs[k][s]: for e in t: var tg: Vector3 = inv * Vector3(e[2].x, e[2].y, e[2].z); v.append(inv * e[0] - mi); n.append(inv * e[1]); g.append_array([tg.x, tg.y, tg.z, e[2].d]); u.append(e[3])
-			fe[s] = [v, n, g, u]
+			var v := PackedVector3Array(); var n := PackedVector3Array(); var g := PackedFloat32Array(); var u := PackedVector2Array(); var c := PackedColorArray(); var u2 := PackedVector2Array()
+			for t in zs[k][s]: for e in t: var tg: Vector3 = inv * Vector3(e[2].x, e[2].y, e[2].z); v.append(inv * e[0] - mi); n.append(inv * e[1]); g.append_array([tg.x, tg.y, tg.z, e[2].d]); u.append(e[3]); c.append(e[4]); u2.append(e[5])
+			fe[s] = [v, n, g, u, c if fl[s][3] != null else null, u2 if fl[s][5] != null else null]
 		aus.append({"f": fe, "m": ba * mi, "b": ba, "hb": (hi - lo) * 0.5, "y": unten, "o": oben, "z": zahl})
 	aus.sort_custom(func(a, b): return a.hb.x * a.hb.y + a.hb.z * a.hb.y + a.hb.x * a.hb.z > b.hb.x * b.hb.y + b.hb.z * b.hb.y + b.hb.x * b.hb.z); return aus
 func _beid(m: Material, russ: bool) -> Material:
-	if not m is BaseMaterial3D: return m
+	if not m is BaseMaterial3D: return Bauwerk.bruch(m)
 	if not _mat2.has(m):
 		var d: BaseMaterial3D = m.duplicate(); d.cull_mode = BaseMaterial3D.CULL_DISABLED; if russ: d.albedo_color *= Color(0.52, 0.49, 0.47)
 		_mat2[m] = d
@@ -149,7 +149,7 @@ func _fertig() -> void:
 				if t.has("mesh"): continue
 				if Time.get_ticks_usec() > ende: return
 				var am := ArrayMesh.new()
-				for s in t.f: var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = t.f[s][0]; f[1] = t.f[s][1]; f[2] = t.f[s][2]; f[4] = t.f[s][3]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); am.surface_set_material(am.get_surface_count() - 1, _beid(a[3].surface_get_material(s), a[5]))
+				for s in t.f: var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = t.f[s][0]; f[1] = t.f[s][1]; f[2] = t.f[s][2]; f[4] = t.f[s][3]; f[3] = t.f[s][4]; f[5] = t.f[s][5]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); am.surface_set_material(am.get_surface_count() - 1, _beid(a[3].surface_get_material(s), a[5]))
 				t["mesh"] = am; t.erase("f")
 			_bruch[a[2]] = a[1][0]
 		_auftrag.erase(a); a[4].call(_bruch[a[2]]); return
@@ -296,7 +296,7 @@ func _hell(k: MeshInstance3D, m: Mesh, an: bool) -> void:
 		k.set_surface_override_material(i, x)
 var _mat3 := {}
 func _sauber(m: Material) -> Material:
-	if not m is BaseMaterial3D: return m
+	if not m is BaseMaterial3D: return Bauwerk.bruch(m)
 	if not _mat3.has(m): var d: BaseMaterial3D = m.duplicate(); d.cull_mode = BaseMaterial3D.CULL_DISABLED; _mat3[m] = d
 	return _mat3[m]
 # Hindernis für stehende Wandstücke am Boden, damit man durch die Bresche, aber nicht durch die Wand kommt

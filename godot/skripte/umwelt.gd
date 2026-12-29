@@ -40,7 +40,7 @@ func modell(n: String) -> Mesh:
 	if not netz.has(n):
 		var s: Node = load("res://assets/" + n + ".gltf").instantiate(); var m: Mesh = null
 		for c in s.find_children("*", "MeshInstance3D", true, false): m = c.mesh; break
-		netz[n] = m; s.free()
+		netz[n] = m; s.free(); if m: Bauwerk.stoffe(m)
 	return netz[n]
 
 func aufbau(q: int) -> void:
@@ -55,6 +55,8 @@ func setz_qual(q: int) -> void:
 	umg.ssao_enabled = q > 1; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
 	for x in schein: x.material_override = m_lampe if q > 0 else null; (x.mesh as QuadMesh).size = Vector2(6.8, 6.8) if q > 0 else Vector2(2.6, 2.6)
 	if spv: spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; m_wasser.set_shader_parameter("spiegel_an", 0.0); spv.mesh_lod_threshold = [8.0, 6.0, 3.0][q]
+	nahweit = [20.0, 30.0, 44.0][q]; for x in get_tree().get_nodes_in_group("bau_nah"): x.visibility_range_end = nahweit
+	for x in get_tree().get_nodes_in_group("bau_fern"): x.visibility_range_begin = nahweit
 	_halme_qual(q); v.msaa_3d = Viewport.MSAA_2X if q > 1 else Viewport.MSAA_DISABLED
 	m_wolk.set_shader_parameter("schritte", [14, 20, 28][q])
 	for t in typen.values(): t.mat_weit(float([0.62, 0.85, 1.15][q]))
@@ -86,7 +88,7 @@ func _himmel() -> void:
 	# Himmelslicht: schwaches kühles Licht von der sonnenfernen Seite. Es formt die Schattenseiten, die sonst flach wären.
 	himmelslicht = DirectionalLight3D.new(); himmelslicht.shadow_enabled = false; himmelslicht.light_specular = 0.0; himmelslicht.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(himmelslicht)
 	# Umgebungsverdeckung: dunkelt Ecken, Traufen und den Boden dicht an Gegenständen ab
-	umg.ssao_radius = 1.4; umg.ssao_intensity = 2.4
+	umg.ssao_radius = 1.4; umg.ssao_intensity = 1.8
 
 func _gelaende() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
@@ -121,16 +123,16 @@ func _gelaende() -> void:
 var halme: MultiMeshInstance3D
 var m_halme: ShaderMaterial
 func _halme() -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 4
-	for i in 9:
-		var a := i * 2.399; var p := Vector3(cos(a), 0, sin(a)) * (0.05 + 0.22 * sqrt(i / 9.0)); var q := Vector3(cos(a * 1.7), 0, sin(a * 1.7)) * 0.022; var h := r.randf_range(0.22, 0.46); var n := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.03, 0.16); var m := p + n * 0.35 + Vector3(0, h * 0.6, 0)
-		if i > 4: for v in [[p - q, 0.0], [p + q, 0.0], [p + n * 0.6 + Vector3(0, h * 0.8, 0), 0.85]]: st.set_uv(Vector2(0, v[1])); st.add_vertex(v[0])
-		else: for v in [[p - q, 0.0], [p + q, 0.0], [m + q * 0.7, 0.6], [p - q, 0.0], [m + q * 0.7, 0.6], [m - q * 0.7, 0.6], [m - q * 0.7, 0.6], [m + q * 0.7, 0.6], [p + n + Vector3(0, h, 0), 1.0]]: st.set_uv(Vector2(0, v[1])); st.add_vertex(v[0])
-	m_halme = ShaderMaterial.new(); m_halme.shader = load("res://shader/halme.gdshader")
+	# drei gekreuzte Karten je Staude, unten eng, oben nach außen geneigt
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 3:
+		var a := i * PI / 3.0 + 0.2; var q := Vector3(cos(a), 0, sin(a)) * 0.40; var n := Vector3(-sin(a), 0, cos(a)) * (0.10 if i % 2 else -0.10); var o := Vector3(0, 0.50, 0) + n; var k := [[-q - n * 0.5, 0.0, 0.0], [q - n * 0.5, 1.0, 0.0], [q * 1.1 + o, 1.0, 1.0], [-q * 1.1 + o, 0.0, 1.0]]
+		for v in [0, 1, 2, 0, 2, 3]: st.set_uv(Vector2(k[v][1], k[v][2])); st.set_uv2(Vector2(i, 0)); st.add_vertex(k[v][0])
+	m_halme = ShaderMaterial.new(); m_halme.shader = load("res://shader/halme.gdshader"); m_halme.set_shader_parameter("bild", load("res://assets/boden/halmbild.webp"))
 	for k in ["hoehe", "maske", "normalen", "rausch"]: m_halme.set_shader_parameter(k, m_boden.get_shader_parameter(k))
 	halme = MultiMeshInstance3D.new(); halme.material_override = m_halme; halme.cast_shadow = 0; halme.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 300, 6000)); halme.multimesh = MultiMesh.new(); halme.multimesh.transform_format = MultiMesh.TRANSFORM_3D; halme.multimesh.mesh = st.commit(); halme.layers = 2; add_child(halme)
 func _halme_qual(q: int) -> void:
-	var n: int = [38, 60, 92][q]; var ab: float = [0.66, 0.56, 0.48][q]; var mm := halme.multimesh; mm.instance_count = n * n; var r := RandomNumberGenerator.new(); r.seed = 7
+	var n: int = [44, 72, 108][q]; var ab: float = [0.56, 0.45, 0.37][q]; var mm := halme.multimesh; mm.instance_count = n * n; var r := RandomNumberGenerator.new(); r.seed = 7
 	for i in n * n: mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i % n + r.randf() * 0.9) * ab, 0, (i / n + r.randf() * 0.9) * ab)))
 	m_halme.set_shader_parameter("feld", n * ab)
 
@@ -334,6 +336,15 @@ func _bau_eins(o: Array, k: int) -> void:
 	if o[5] < 0.8: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if o[1].z < W.FROST + 6.0: _schneedecke(mi)
 	bauhaus.add_child(mi); bauk[k].append(mi); knoten[o[7]] = mi
+	if not Bauwerk.FEIN.has(o[6]):
+		Bauwerk.FEIN[o[6]] = modell(o[6] + "_nah") if ResourceLoader.exists("res://assets/" + o[6] + "_nah.gltf") else null
+	var fein: Mesh = Bauwerk.FEIN[o[6]]; if fein == null: return
+	# Nah alle Einzelheiten, ab NAH Metern die leichte Fassung; den Schatten wirft immer die leichte
+	var nah := _bau_kind(mi, fein); nah.visibility_range_end = nahweit; nah.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nah.add_to_group("bau_nah")
+	var sch := _bau_kind(mi, o[0]); sch.visibility_range_end = 95.0; sch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_begin = nahweit; mi.add_to_group("bau_fern")
+var nahweit := 34.0
+func _bau_kind(mi: MeshInstance3D, m: Mesh) -> MeshInstance3D: var k := MeshInstance3D.new(); k.mesh = m; k.lod_bias = 0.8; mi.add_child(k); return k
 func _schneedecke(mi: MeshInstance3D) -> void:
 	for s in mi.mesh.get_surface_count():
 		var a := mi.mesh.surface_get_material(s) as BaseMaterial3D; if a == null: continue
@@ -409,8 +420,8 @@ func schritt(dt: float, p: Vector3) -> void:
 	var w := (stunde - 6.0) / 13.6 * PI; var hoch := sin(w); var daem := (1.0 - smoothstep(0.02, 0.45, absf(hoch))) if t > 0.01 else 0.0
 	var dir := Vector3(cos(w) * 0.9, maxf(0.16, hoch * 0.62), 0.55).normalized() if tag() > 0.03 and g[2] < 0.6 else Vector3(-0.35, 0.60, -0.4).normalized()
 	sonne.look_at_from_position(Vector3.ZERO, -dir, Vector3.UP)
-	var sf := Color(1.0, 0.90, 0.74).lerp(Color(1.0, 0.56, 0.27), daem); var trueb: float = mix4(g, [0.0, 0.0, 0.62, 0.35, 0.22]) + regen * 0.3
-	var mond := Color(0.50, 0.55, 0.95); sonne.light_color = mond.lerp(sf, smoothstep(0.03, 0.3, t)); sonne.light_energy = lerpf(1.5, 2.5, t) * (1.0 - trueb * 0.72 * t) if absf(t - 0.03) > 0.004 else 0.0
+	var sf := Color(1.0, 0.88, 0.70).lerp(Color(1.0, 0.56, 0.27), daem); var trueb: float = mix4(g, [0.0, 0.0, 0.62, 0.35, 0.22]) + regen * 0.3
+	var mond := Color(0.50, 0.55, 0.95); sonne.light_color = mond.lerp(sf, smoothstep(0.03, 0.3, t)); sonne.light_energy = lerpf(1.5, 2.25, t) * (1.0 - trueb * 0.72 * t) if absf(t - 0.03) > 0.004 else 0.0
 	var ztag := Color(0.10, 0.26, 0.62); var htag: Color = mix4(g, [Color(0.58, 0.67, 0.76), Color(0.84, 0.72, 0.70), Color(0.25, 0.29, 0.33), Color(0.44, 0.44, 0.47), Color(0.66, 0.74, 0.86)])
 	var hd := htag.lerp(Color(0.95, 0.55, 0.32), daem * 0.75 * (1.0 - trueb)); var hor := (Color(0.050, 0.070, 0.125).lerp(Color(0.17, 0.135, 0.25), g[2])).lerp(hd, t); var zen := (Color(0.012, 0.020, 0.052).lerp(Color(0.026, 0.024, 0.075), g[2])).lerp(ztag.lerp(Color(0.16, 0.18, 0.21), trueb * 0.9), t)
 	if blitz > 0.0: blitz = maxf(0.0, blitz - dt * 3.2); hor += Color(0.3, 0.34, 0.5) * blitz
@@ -423,9 +434,9 @@ func schritt(dt: float, p: Vector3) -> void:
 	if qual > 0 and not kerk: _kontakt(p)
 	if kontakt: kontakt.visible = qual > 0 and not kerk; kontakt.material_override.set_shader_parameter("kraft", lerpf(0.40, 0.54, t))
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
-	umg.ambient_light_energy *= lerpf(0.80, 0.66, t) * (1.0 + 0.55 * daem); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.54, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
-	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = 0.20 * t; umg.fog_density = mix4(g, [0.0019, 0.0024, 0.0110, 0.0040, 0.0034]) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
-	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [1.05, 1.03, 1.04, 1.08, 1.06]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.16 * g[4], t)
+	umg.ambient_light_energy *= lerpf(0.80, 0.98, t) * (1.0 + 0.45 * daem); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.66, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
+	umg.fog_light_color = hor; umg.fog_light_energy = 1.0; umg.fog_sun_scatter = (0.22 + 0.35 * daem) * t; umg.fog_density = mix4(g, [0.0030, 0.0032, 0.0110, 0.0042, 0.0036]) * (1.0 + 0.9 * daem * t) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
+	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [0.98, 0.98, 1.02, 1.04, 1.03]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.16 * g[4], t)
 	if kerk: sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012); if W.kerker.stil: _kerkerluft(W.kerker)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
 	if kerk != ausgeblendet:
@@ -434,6 +445,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	var wg := p; if kam: wg = kam.global_position
 	var m := Vector2(snappedf(wg.x, 12.0), snappedf(wg.z, 12.0)); m_boden.set_shader_parameter("mitte", m); m_halme.set_shader_parameter("mitte", Vector2(wg.x, wg.z) + (Vector2(p.x - wg.x, p.z - wg.z)).normalized() * m_halme.get_shader_parameter("feld") * 0.36); m_wasser.set_shader_parameter("mitte", m); m_boden.set_shader_parameter("nass", regen * (1.0 - g[4])); m_wasser.set_shader_parameter("himmel", hor.lerp(zen, 0.35)); m_wasser.set_shader_parameter("flut", W.flut); m_wasser.set_shader_parameter("sturm", g[3])
 	var wi: float = mix4(g, [0.8, 0.7, 1.1, 2.2, 1.5]) + regen * 0.6; RenderingServer.global_shader_parameter_set("windf", Vector4(1, 0.4, 1.0, wi)); RenderingServer.global_shader_parameter_set("heldpos", p); var sr := sonne.global_basis.z; RenderingServer.global_shader_parameter_set("sonnr", Vector4(sr.x, sr.y, sr.z, 0.0 if kerk else t * (1.0 - regen)))
+	Bauwerk.wetter(maxf(smoothstep(0.42, 0.10, t), daem * 0.75), regen * (1.0 - g[4]))
 	if not kerk: _streu(wg); _lade(1.3); _bau_lade(0.5)
 	_licht(p, 1.0 - t, g[2], kerk)
 	if kam: _spiegel(dt, kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))
