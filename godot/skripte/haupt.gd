@@ -447,7 +447,7 @@ func _bereite() -> void:
 	# feste Fundstellen: Aufträge, Geheimnisse, Truhen, Eingänge
 	var f := func(p: Vector3, d: Dictionary) -> void: d["p"] = p; fest.append(d)
 	var o := func(id: String, dx := 0.0, dz := 0.0) -> Vector3: var q = W.ort(id); return _platz(Vector3(q.x + dx, 0, q.z + dz))
-	for k in Kerker.THEMA: f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
+	for k in Kerker.THEMA: if not W.ort(k).is_empty(): f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
 	for z in W.ORD + ["H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
 	fest.append_array(Fundorte.orte()); fest.append_array(Mini.orte())
 	var r := RandomNumberGenerator.new(); r.seed = 11; var m = W.dorf("B")

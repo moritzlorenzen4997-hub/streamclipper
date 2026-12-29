@@ -1,7 +1,7 @@
 class_name Vorbei
 # Schlossgeister: gleiten in Burgen, Grüften und alten Dungeons aus der Wand, schweben vorbei und verschwinden in der nächsten.
 # Sie tun nichts. Manche grüßen, manche ziehen zu mehreren, einer nimmt den Weg durch den Helden.
-const DUNGEON := ["krypta", "beinhaus", "grab", "thron", "eisgruft", "keller"]
+const DUNGEON := ["krypta", "beinhaus", "grab", "thron", "eisgruft", "keller", "verlies", "bibliothek", "bad", "kathedrale"]
 const SPUK := ["burg", "kaserne", "gruft", "turm", "kapelle", "ruine"]     # verlassen: hier spukt es ständig
 const SCHLOSS := ["burg", "kaserne"]                                         # bewohnt: hin und wieder ein Geist, der höflich bleibt
 const WER := ["m_priester", "f_7", "m_alter", "k_4", "f_3", "m_adel", "m_hauptmann", "f_5"]
