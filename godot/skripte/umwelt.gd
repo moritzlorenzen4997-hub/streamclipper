@@ -153,7 +153,7 @@ func _spiegel(dt: float, kerk: bool) -> void:
 	_wn -= dt; _bild += 1; var k: Transform3D = kam.global_transform
 	if _wn <= 0.0:
 		_wn = 0.3; _wsicht = false
-		if not kerk and qual > 0:
+		if not kerk and qual > 0 and not W.info.get("staedte", []).any(func(s): return Vector2(s.v[0], s.v[1]).distance_to(Vector2(k.origin.x, k.origin.z)) < s.r):   # hinter Stadtmauern sieht man kein Wasser
 			for a in [-0.75, -0.4, 0.0, 0.4, 0.75]:
 				var v := -k.basis.z; v.y = 0; v = v.normalized().rotated(Vector3.UP, a)
 				for d: float in [4.0, 9.0, 18.0, 32.0, 55.0, 85.0, 130.0]:
@@ -371,6 +371,7 @@ func _lampen() -> void:
 		if sl < 54.0 or (b.x < -40 and b.y < -40 and b.y > W.FROST): continue
 		var p := b + (b - a).normalized().orthogonal() * (4.3 if lampen.size() % 2 else -4.3)
 		if W.frei(p.x, p.y, 0.3) and not lampen.any(func(q): return Vector2(q.x, q.z).distance_to(b) < 24.0): lampen.append(Vector3(p.x, W.HL(p.x, p.y), p.y)); sl = 0.0
+	for st in W.info.get("staedte", []): for q in st.laternen: lampen.append(Vector3(q[0], W.HL(q[0], q[1]), q[1]))
 	var it := SurfaceTool.new(); it.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var kasten := func(s: Vector3, p: Vector3, r := Vector3.ZERO) -> void:
 		var b := BoxMesh.new(); b.size = s; it.append_from(b, 0, Transform3D(Basis.from_euler(r), p))
