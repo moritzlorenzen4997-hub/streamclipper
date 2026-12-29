@@ -992,8 +992,8 @@ static func _fest(teile: Array) -> ArrayMesh:
 		g[q[2]].append_from(q[0], 0, q[1])
 	var a := ArrayMesh.new(); for m in g: g[m].commit(a); a.surface_set_material(a.get_surface_count() - 1, m)
 	return a
-static func _rohr(r0: float, r1: float, l: float, seg := 6) -> CylinderMesh: var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = l; c.radial_segments = seg; c.rings = 1; return c
-static func _kugel(r: float, hh: float) -> SphereMesh: var c := SphereMesh.new(); c.radius = r; c.height = hh; c.radial_segments = 10; c.rings = 6; return c
+static func _rohr(r0: float, r1: float, l: float, seg := 6) -> CylinderMesh: seg = maxi(10, seg * 2) if maxf(r0, r1) > 0.02 else 6; var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = l; c.radial_segments = seg; c.rings = 1; return c
+static func _kugel(r: float, hh: float) -> SphereMesh: var c := SphereMesh.new(); c.radius = r; c.height = hh; c.radial_segments = 18; c.rings = 10; return c
 static func _tr(p: Vector3, e := Vector3.ZERO, s := Vector3.ONE) -> Transform3D: return Transform3D(Basis.from_euler(e) * Basis.from_scale(s), p)
 static func _scheuche_netz() -> void:
 	if _netz.has("scheuche"): return

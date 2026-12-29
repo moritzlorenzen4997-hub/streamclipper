@@ -94,7 +94,7 @@ func _gelaende() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
 	var idx := 0
 	for k in 6:
-		var c := 1.5 * pow(2, k); var h := 32
+		var c := 1.5 * pow(2, k); var h := 48     # feineres Netz: runde Hügel und Berge auch in der Ferne
 		for j in range(-h, h + 1): for i in range(-h, h + 1):
 			if k > 0 and absi(i) < h / 2 and absi(j) < h / 2: continue
 			var o := Vector2.ZERO

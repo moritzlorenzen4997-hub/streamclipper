@@ -552,8 +552,8 @@ func _baue(d: Dictionary) -> void:
 var _bl := {}
 func _blume(blau: bool) -> Mesh:
 	if not _bl.has(blau):
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var c := CylinderMesh.new(); c.top_radius = 0.012; c.bottom_radius = 0.016; c.height = 0.5; c.radial_segments = 4; c.rings = 0; st.set_color(Color(0.2, 0.4, 0.12)); st.append_from(c, 0, Transform3D(Basis(), Vector3(0, 0.25, 0))); var a := st.commit(); var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.2, 0.42, 0.14); a.surface_set_material(0, sm)
-		var s2 := SurfaceTool.new(); s2.begin(Mesh.PRIMITIVE_TRIANGLES); var k := SphereMesh.new(); k.radius = 0.09; k.height = 0.05; k.radial_segments = 6; k.rings = 3
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var c := CylinderMesh.new(); c.top_radius = 0.012; c.bottom_radius = 0.016; c.height = 0.5; c.radial_segments = 7; c.rings = 0; st.set_color(Color(0.2, 0.4, 0.12)); st.append_from(c, 0, Transform3D(Basis(), Vector3(0, 0.25, 0))); var a := st.commit(); var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.2, 0.42, 0.14); a.surface_set_material(0, sm)
+		var s2 := SurfaceTool.new(); s2.begin(Mesh.PRIMITIVE_TRIANGLES); var k := SphereMesh.new(); k.radius = 0.09; k.height = 0.05; k.radial_segments = 14; k.rings = 6
 		for i in 6: var w := i / 6.0 * TAU; s2.append_from(k, 0, Transform3D(Basis(Vector3.UP, w) * Basis(Vector3.BACK, 0.5), Vector3(cos(w) * 0.09, 0.53, -sin(w) * 0.09)))
 		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.35, 0.6, 1) if blau else Color(0.95, 0.85, 0.4); bm.emission_enabled = blau; bm.emission = Color(0.2, 0.5, 1); bm.emission_energy_multiplier = 1.6; s2.commit(a); a.surface_set_material(1, bm); _bl[blau] = a
 	return _bl[blau]

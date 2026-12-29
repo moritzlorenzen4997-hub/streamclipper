@@ -171,7 +171,7 @@ func _bau() -> void:
 	for f in fackeln: var s: Node3D = h.u.leuchtpunkt(Color(leucht[f][0], 0.55) if leucht.has(f) else Color(1, 0.55, 0.2, 0.9), 0.9); s.position = f; add_child(s); scheine.append(s)
 	_schreckpunkte(pfad, kasten)
 	for f in fallen:
-		var m := MeshInstance3D.new(); var st := SurfaceTool.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.09; c.height = 1.1; c.radial_segments = 5; c.rings = 0
+		var m := MeshInstance3D.new(); var st := SurfaceTool.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.09; c.height = 1.1; c.radial_segments = 10; c.rings = 0
 		for a in 5: for b in 5: st.append_from(c, 0, Transform3D(Basis(), Vector3(-1.1 + a * 0.55, 0, -1.1 + b * 0.55)))
 		m.mesh = st.commit(); var em := StandardMaterial3D.new(); em.albedo_color = Color(0.35, 0.33, 0.32); em.metallic = 0.6; em.roughness = 0.45; m.material_override = em; m.position = welt(f.c.x, f.c.y) + Vector3(0, -0.62, 0); add_child(m); f["n"] = m; f["hit"] = false
 	luft = stil.luft(); add_child(luft); luft.position = start + Vector3(0, 1.8, 0); tuecke = KerkerTuecke.new(self, kasten, pfad, arten, tuer)

@@ -84,7 +84,7 @@ func _kristalle() -> void:
 	for i in 9:
 		var w := i * TAU / 9.0 + g.randf() * 0.4; var p := Vector3(cos(w), 0, sin(w)) * g.randf_range(3.0, 3.5)
 		for e in 4:
-			var c := CylinderMesh.new(); c.radial_segments = 6; c.rings = 0; c.top_radius = 0.0; c.bottom_radius = g.randf_range(0.10, 0.2); c.height = g.randf_range(0.5, 1.4); var q := m + p + Vector3(g.randf_range(-0.3, 0.3), 0, g.randf_range(-0.3, 0.3)); q.y = W.HL(q.x, q.z) + c.height * 0.4; st.append_from(c, 0, Transform3D(Basis(Vector3(g.randf_range(-1, 1), 0, g.randf_range(-1, 1)).normalized(), g.randf_range(0.0, 0.45)), q))
+			var c := CylinderMesh.new(); c.radial_segments = 10; c.rings = 0; c.top_radius = 0.0; c.bottom_radius = g.randf_range(0.10, 0.2); c.height = g.randf_range(0.5, 1.4); var q := m + p + Vector3(g.randf_range(-0.3, 0.3), 0, g.randf_range(-0.3, 0.3)); q.y = W.HL(q.x, q.z) + c.height * 0.4; st.append_from(c, 0, Transform3D(Basis(Vector3(g.randf_range(-1, 1), 0, g.randf_range(-1, 1)).normalized(), g.randf_range(0.0, 0.45)), q))
 	st.generate_normals(); var n := MeshInstance3D.new(); n.mesh = st.commit(); n.material_override = mt; n.visibility_range_end = 45.0; add_child(n)
 	var li := OmniLight3D.new(); li.position = m + Vector3(0, 2.0, 0); li.light_color = fa; li.light_energy = 1.6; li.omni_range = 5.5; li.distance_fade_enabled = true; li.distance_fade_begin = 22.0; li.distance_fade_length = 8.0; add_child(li)
 # ── Abstand und Begehbarkeit ──
@@ -146,7 +146,7 @@ static var _steine := []
 func _brocken(p: Vector3, g: float, von: Vector3) -> void:
 	if _steine.is_empty():
 		for i in 4:
-			var s := SphereMesh.new(); s.radial_segments = 6; s.rings = 3; s.radius = 1.0; s.height = 2.0; var a := s.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; for k in v.size(): var z := v[k]; v[k] = z * (0.78 + 0.22 * sin(z.x * 5.0 + i * 2.0) * cos(z.z * 4.0 + i) + 0.1 * sin(z.y * 6.0))
+			var s := SphereMesh.new(); s.radial_segments = 14; s.rings = 7; s.radius = 1.0; s.height = 2.0; var a := s.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; for k in v.size(): var z := v[k]; v[k] = z * (0.78 + 0.22 * sin(z.x * 5.0 + i * 2.0) * cos(z.z * 4.0 + i) + 0.1 * sin(z.y * 6.0))
 			a[Mesh.ARRAY_VERTEX] = v; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var st := SurfaceTool.new(); st.create_from(am, 0); st.generate_normals(); am = st.commit(); am.surface_set_material(0, _stoff()); _steine.append(am)
 	h.zerst._flieg({"mesh": _steine.pick_random(), "b": Basis(), "m": Vector3.ZERO, "hb": Vector3.ONE * 0.8, "teil": true}, Transform3D(Basis().scaled(Vector3.ONE * g), p), g, "stein", (p - von).normalized() * randf_range(2.0, 4.5) + Vector3(0, 2.4, 0), 12.0)
 # Was keine Verbindung zum Boden mehr hat, bricht herunter. Grob im doppelten Raster gerechnet

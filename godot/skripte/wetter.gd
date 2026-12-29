@@ -43,8 +43,8 @@ func _ready() -> void:
 		n.visible = false; add_child(n); bomben.append({"n": n, "t": -1.0, "f": f, "q": q})
 func _mat(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shader/" + n + ".gdshader"); m.set_shader_parameter("rausch", h.u.rausch); return m
 func _stein() -> Mesh:
-	var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 6; s.rings = 3; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a := s.get_mesh_arrays(); var r := RandomNumberGenerator.new(); r.seed = 3; var v := {}
-	for i in a[Mesh.ARRAY_INDEX]: var p: Vector3 = a[Mesh.ARRAY_VERTEX][i]; var k := (p * 50).round(); v.get_or_add(k, p * r.randf_range(0.65, 1.2)); st.set_smooth_group(-1); st.add_vertex(v[k])
+	var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 14; s.rings = 8; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a := s.get_mesh_arrays(); var r := RandomNumberGenerator.new(); r.seed = 3; var v := {}
+	for i in a[Mesh.ARRAY_INDEX]: var p: Vector3 = a[Mesh.ARRAY_VERTEX][i]; var k := (p * 50).round(); v.get_or_add(k, p * (0.92 + 0.16 * sin(p.x * 3.1 + 1.0) * cos(p.z * 2.7) + 0.12 * sin(p.y * 4.3 + p.x * 2.0) + r.randf_range(-0.035, 0.035))); st.set_smooth_group(0); st.add_vertex(v[k])
 	st.generate_normals(); return st.commit()
 func _wolke(n: int, zeit: float, f: Color, gr: float, vmin: float, vmax: float, schwer: float, streu: float, expl := 0.92, hell := false) -> CPUParticles3D:
 	var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = expl; c.amount = n; c.lifetime = zeit; c.direction = Vector3.UP; c.spread = streu; c.flatness = 0.0; c.initial_velocity_min = vmin; c.initial_velocity_max = vmax; c.damping_min = 1.5; c.damping_max = 3.0; c.gravity = Vector3(0, schwer, 0); c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.7

@@ -36,7 +36,7 @@ func _init(haupt) -> void: h = haupt
 func _ready() -> void:
 	for i in 14:
 		var n := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(2, 2); n.mesh = q; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = _pfuetze(); m.render_priority = -1; n.material_override = m; n.cast_shadow = 0; n.visible = false; add_child(n); flaechen.append({"n": n, "t": 9.0, "d": 0.0, "p": Vector3.ZERO, "r": 1.0, "art": "", "k": 0.0, "x": 0.0})
-	_seil = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var c := CapsuleMesh.new(); c.radius = 0.075; c.height = 0.75; c.radial_segments = 7; c.rings = 2; _seilm = StandardMaterial3D.new(); _seilm.roughness = 0.8; c.material = _seilm; mm.mesh = c; mm.instance_count = 22; _seil.multimesh = mm; _seil.visible = false; _seil.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 30, 60)); add_child(_seil)
+	_seil = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var c := CapsuleMesh.new(); c.radius = 0.075; c.height = 0.75; c.radial_segments = 10; c.rings = 2; _seilm = StandardMaterial3D.new(); _seilm.roughness = 0.8; c.material = _seilm; mm.mesh = c; mm.instance_count = 22; _seil.multimesh = mm; _seil.visible = false; _seil.custom_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 30, 60)); add_child(_seil)
 static var _pf: ImageTexture
 static func _pfuetze() -> ImageTexture:
 	if _pf: return _pf
