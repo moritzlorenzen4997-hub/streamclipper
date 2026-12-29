@@ -10,11 +10,13 @@ timeout 200 adb wait-for-device; timeout 300 bash -c 'until [ "$(adb shell getpr
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell cmd connectivity airplane-mode enable || true
 adb install ${APK:-probe.apk}; adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null
 foto(){ adb exec-out screencap -p > "probe/$1.png"; }
-for i in $(seq 1 50); do sleep 5; adb logcat -d -s godot:* | grep -q "SK bereit" && break; done
+for i in $(seq 1 110); do sleep 5; adb logcat -d -s godot:* | grep -q "SK bereit" && break; done
 sleep 8; foto 1-titel; read -r B H <<< "$(python3 -c "
 import struct;d=open('probe/1-titel.png','rb').read(24);print(*struct.unpack('>II',d[16:24]))")"
 tipp(){ adb shell input tap $((B * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }
-tipp 200 455 10; foto 2-start; for i in 1 2 3 4 5 6; do tipp 500 860 2; done; sleep 6; foto 3-spiel
+tipp 233 689 12; foto 2-start
+# Figur erstellen: zweimal Weiter, dann Aufbrechen; danach die Begrüßung wegtippen
+for i in 1 2 3; do tipp 897 928 8; done; for i in 1 2 3 4 5 6; do tipp 500 860 3; done; sleep 6; foto 3-spiel
 adb shell input swipe $((B/6)) $((H*3/4)) $((B/6)) $((H/3)) 5000; sleep 1; foto 4-gelaufen; adb shell input keyevent 4; sleep 3; foto 5-menue
 echo "Läuft: $(adb shell pidof $P)"; adb logcat -d -s godot:* GodotEngine:* Godot:* AndroidRuntime:E DEBUG:* TextToSpeech:E > probe/log.txt; grep -v "^-" probe/log.txt | cut -c1-260 | tail -70
 for f in probe/*.png; do convert "$f" -resize 900x -quality 60 k.jpg && echo "BILD $(basename "$f") $(base64 -w0 k.jpg)"; done
