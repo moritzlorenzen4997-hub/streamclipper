@@ -354,9 +354,19 @@ func _neben_rede(k: String, s: int, a) -> void:
 	sichern()
 func gnade(w: Wesen) -> void:
 	await get_tree().create_timer(0.7).timeout
-	partner = null; ui.rede("Einauge Rolf", ["Schon gut! Schon GUT! Ich hab nur das eine Auge, lass mir wenigstens den Rest.", ["*Rolf kniet im Staub. Die Schattenklinge flüstert.*", ["Verschwinde aus dem Tal.", func(): S.d.gnade = 1; S.ruf(12); w.knie = false; w.hp = 0; w.tot = true; w.t = 3.4; fx("staub", w.position + Vector3(0, 1, 0)); wesen_tot(w, true); w.visible = false; S.sag("Rolf rennt, ohne sich umzusehen.")], ["Die Klinge hat Hunger.", func(): S.d.gnade = 2; S.ruf(-10); w.knie = false; w.sterben(true)]]])
+	# Der Held kann in dem Moment gefallen sein: dann steht Rolf wieder auf
+	if not is_instance_valid(w): return
+	if zustand != "spiel": w.knie = false; return
+	partner = null; ui.rede("Einauge Rolf", ["Schon gut! Schon GUT! Ich hab nur das eine Auge, lass mir wenigstens den Rest.", ["*Rolf kniet im Staub. Die Schattenklinge flüstert.*", ["Verschwinde aus dem Tal.", _gnade_wahl.bind(w, true)], ["Die Klinge hat Hunger.", _gnade_wahl.bind(w, false)]]])
+func _gnade_wahl(w, frei: bool) -> void:
+	S.d.gnade = 1 if frei else 2; S.ruf(12 if frei else -10); if frei: S.sag("Rolf rennt, ohne sich umzusehen.")
+	if not is_instance_valid(w): _boss_tat("einauge"); return
+	w.knie = false; if not frei: w.sterben(true); return
+	w.hp = 0; w.tot = true; w.t = 3.4; fx("staub", w.position + Vector3(0, 1, 0)); wesen_tot(w, true); w.visible = false
 
 # ── Tod und Beute ──
+func _boss_tat(art: String) -> void:
+	for q in S.ZID: if S.g.auftrag[q].boss[0] == art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); sichern()
 func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
@@ -369,7 +379,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if w.art in ["gauner", "brand"]: S.haupt_plus("E")
 	if w.art == "skelett": S.neben_plus("wache"); fx("seele", w.position + Vector3(0, 1, 0))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
-	for q in S.ZID: if S.g.auftrag[q].boss[0] == w.art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); sichern()
+	_boss_tat(w.art)
 	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); sichern()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
