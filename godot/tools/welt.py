@@ -426,7 +426,10 @@ T(['toteiche_0', 'toteiche_1', 'toteiche_2', 'totulme_0', 'tot2_0', 'tot3_0', 't
 T(['tanne_0', 'tanne_1', 'tanne_2', 'tanne_1', 'kiefer_1', 'kiefer_2'], w5 * .92, .75, 1.45); T(['totkiefer_0', 'birke_1'], w5 * .07, .7, 1.1)
 x, z = streu(7.); hh, st, wd = f(h), f(steil), f(wald); gut = (hh > 1.5) * (st < .25) * (f(offen) > .95) * (f(acker) < .1) * (f(eis) < .02) * (f(lava) < .05) * (f(ds) > 5) * (f(dr) > 4) * (f(drp) > 1.9) * (hh < 90); e, b, dd, s, w5 = f(wE), f(wB), f(wD), f(wS), f(wF)
 wahl(['busch', 'busch2', 'beere', 'farn', 'farn'], x, z, gut * e * (.05 + .22 * wd), .35, .7); wahl(['farn', 'busch', 'beere'], x, z, gut * b * (.04 + .2 * wd), .35, .7); wahl(['trocken', 'busch3'], x, z, gut * (dd * .14 + s * .1 + w5 * .09), .35, .7)
-wahl(['fels', 'fels2', 'fels3', 'fels5', 'fels6'], x, z, (st < .5) * (hh > -1) * (f(offen) > .95) * (f(eis) < .02) * (f(ds) > 6) * (f(dr) > 6) * (f(drp) > 5.2) * (.02 + .08 * ss(.05, .25, st) + .05 * s + .02 * w5), .6, 1.7, sink=.35)
+burgfrei = np.ones(len(x))
+for p_ in POI:
+    if p_.get('burg'): burgfrei *= np.hypot(x - p_['x'], z - p_['z']) > p_['r'] + 4
+wahl(['fels', 'fels2', 'fels3', 'fels5', 'fels6'], x, z, burgfrei * (st < .5) * (hh > -1) * (f(offen) > .95) * (f(eis) < .02) * (f(ds) > 6) * (f(dr) > 6) * (f(drp) > 5.2) * (.02 + .08 * ss(.05, .25, st) + .05 * s + .02 * w5), .6, 1.7, sink=.35)
 x, z = streu(3.3); hh, st, wd = f(h), f(steil), f(wald); gut = (hh > 1.2) * (st < .2) * (f(offen) > .9) * (f(acker) < .1) * (f(eis) < .02) * (f(lava) < .02) * (f(weg) < .25) * (f(pflaster) < .2) * (hh < 60); b, e = f(wB), f(wE); bf = ss(-.3, .15, f(fbm(55, 330, 3))); fa = f(noise(26, 340))
 wahl(['mohn_0'], x, z, gut * b * bf * (fa > .18) * .75, .3, .5, sink=.05); wahl(['lavendel_0'], x, z, gut * b * bf * (fa < -.18) * .75, .3, .5, sink=.05); wahl(['gras3', 'mohn_0', 'lavendel_0'], x, z, gut * b * bf * (np.abs(fa) <= .18) * .7, .3, .5, sink=.05); wahl(['gras3', 'mohn_0'], x, z, gut * e * .05, .3, .45, sink=.05)
 x, z = streu(2.1); hh, st = f(h), f(steil); gut = (hh > 1.1) * (st < .2) * (f(offen) > .85) * (f(acker) < .1) * (f(eis) < .02) * (f(lava) < .02) * (1 - ss(.15, .5, f(weg))) * (f(pflaster) < .2) * (hh < 45); e, b, dd, s, w5 = f(wE), f(wB), f(wD), f(wS), f(wF); kl_ = .35 + .65 * ss(-.4, .2, f(noise(11, 350)))

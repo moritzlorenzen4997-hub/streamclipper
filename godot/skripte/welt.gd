@@ -199,16 +199,35 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 		t += 0.35
 	return l
 
-# Wegsuche im Umkreis der Dörfer. Die Netze entstehen beim Laden, eins je Bild, sonst hakt es beim Betreten eines Dorfs.
-# Nicht in einem Nebenfaden: _netz liest Hindernisse, die das Laden gleichzeitig ändert.
+# Wegsuche im Umkreis der Dörfer. Ein Netz entsteht zeilenweise, sobald man sich einem Ort nähert, und verschwindet wieder, wenn er weit weg ist.
+# Nicht in einem Nebenfaden: gelesen werden Hindernisse, die das Spiel gleichzeitig ändert.
+const NETZ_AN := 340.0
+var _bau := []               # [Ort, Netz, Mitte, Größe, nächste Zeile]
+var _netz_t := 0
 func orte_() -> Array: return info.zonen + info.get("weiler", []) + [{"id": "H", "v": [0, 0], "r": 40}]
-func _netz(z: Dictionary) -> void:
+func _netz_an(z: Dictionary) -> void:
 	var c := Vector2(z.v[0], z.v[1]); var n := 140 if z.has("tal") == false else 90; var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.cell_size = Vector2(1.5, 1.5); g.offset = c - Vector2.ONE * n * 0.75; g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; g.update()
-	for j in n: for i in n:
+	_bau = [z, g, c, n, 0]
+func _netz_weiter(zeilen: int) -> void:
+	var g: AStarGrid2D = _bau[1]; var n: int = _bau[3]; var bis := mini(n, int(_bau[4]) + zeilen)
+	for j in range(_bau[4], bis): for i in n:
 		var x: float = g.offset.x + i * 1.5; var y: float = g.offset.y + j * 1.5
 		if not frei(x, y, 0.35) or steil(x, y) < 0.75: g.set_point_solid(Vector2i(i, j))
 		elif mask(x, y, 0) < 0.3: g.set_point_weight_scale(Vector2i(i, j), 1.7)
-	_netz_da(z.id, g, c, n * 0.75 - 1.0)
+	_bau[4] = bis
+	if bis == n: _netz_da(_bau[0].id, g, _bau[2], n * 0.75 - 1.0); _bau = []
+func _netz(z: Dictionary) -> void: _netz_an(z); _netz_weiter(999)
+func netz_schritt(p: Vector3) -> void:
+	# je Bild ein paar Zeilen; mitten im Ort (Schnellreise, Laden) mehr auf einmal
+	if _bau.size(): _netz_weiter(24 if Vector2(p.x, p.z).distance_to(_bau[2]) < 130.0 else 3); return
+	_netz_t -= 1; if _netz_t > 0: return
+	_netz_t = 20; var best = null; var bd := NETZ_AN
+	for z in orte_():
+		var d := Vector2(p.x - z.v[0], p.z - z.v[1]).length()
+		if netze.has(z.id):
+			if d > NETZ_AN + 160.0: netze.erase(z.id)
+		elif d < bd: bd = d; best = z
+	if best: _netz_an(best); _netz_t = 0
 func _netz_da(id: String, g: AStarGrid2D, c: Vector2, r: float) -> void: netze[id] = [g, c, r, g.region.size.x]
 func weg(a: Vector3, b: Vector3) -> PackedVector2Array:
 	if kerker: return PackedVector2Array([Vector2(b.x, b.z)])

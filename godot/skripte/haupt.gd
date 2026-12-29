@@ -72,7 +72,8 @@ func _laden(c: Node) -> void:
 
 func _rundgang() -> void:
 	# Hinter dem Ladebild einmal alles zeichnen: So übersetzt der Grafiktreiber jeden Shader jetzt und nicht mitten im Kampf
-	for z in W.orte_(): W._netz(z); await get_tree().process_frame
+	var ab := Vector2(S.d.pos[0], S.d.pos[1]) if S.d.has("pos") and S.d.pos is Array and S.d.pos.size() > 1 else Vector2(W.dorf("E").v[0], W.dorf("E").v[1])
+	for z in W.orte_(): if Vector2(z.v[0], z.v[1]).distance_to(ab) < W.NETZ_AN: W._netz(z); await get_tree().process_frame
 	Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: ProgressBar = _lade.get_child(0).get_child(1); var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
 	if not kopf:
 		held.setz(_platz(Vector3(14, 0, 26))); var p := held.position; var i := 0
@@ -450,7 +451,7 @@ func _baue(d: Dictionary) -> void:
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
 	elif b[0] != "": var m := MeshInstance3D.new(); m.mesh = u.modell(b[0]); m.scale = Vector3.ONE * b[1]; m.rotation.y = hash(d.id) % 6; m.visibility_range_end = 90; n.add_child(m)
-	var c = {"mond": Color(0.3, 0.6, 1), "laterne": Color(0.4, 0.7, 1), "sturm": Color(0.4, 0.8, 1), "feuer": Color(1, 0.55, 0.2, 0.12 if not d.id in S.d.feuer else 0.9), "strauss": Color(1, 1, 1), "puppe": Color(1, 0.3, 0.3), "pflanze": Color(0.5, 1, 0.5, 0.5), "ei": Color(1, 0.85, 0.4, 0.4), "truhe": Color(1, 0.8, 0.4, 0.35), "eingang": Color(1, 0.5, 0.2, 0.5), "ausgang": null}.get(d.art)
+	var c = {"mond": Color(0.3, 0.6, 1), "laterne": Color(0.4, 0.7, 1), "sturm": Color(0.4, 0.8, 1), "feuer": Color(1, 0.55, 0.2, 0.9 if d.get("id", "") in S.d.feuer else 0.12), "strauss": Color(1, 1, 1), "puppe": Color(1, 0.3, 0.3), "pflanze": Color(0.5, 1, 0.5, 0.5), "ei": Color(1, 0.85, 0.4, 0.4), "truhe": Color(1, 0.8, 0.4, 0.35), "eingang": Color(1, 0.5, 0.2, 0.5), "ausgang": null}.get(d.art)
 	if d.art in ["laterne", "sturm"] and not d.id in S.d.lampen + S.d.steine: c = Color(c.r, c.g, c.b, 0.15)
 	if c != null: var l: Node3D = u.leuchtpunkt(c, 1.6 if d.art != "pflanze" else 0.9); l.position.y = {"laterne": 2.2, "sturm": 2.6, "feuer": 0.9, "eingang": 3.4}.get(d.art, 0.6); n.add_child(l); d["l"] = l
 	if d.art in ["pflanze", "mond"]: var m := MeshInstance3D.new(); m.mesh = _blume(d.art == "mond"); n.add_child(m)
@@ -757,7 +758,7 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
-	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt)
+	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); W.netz_schritt(oben)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
 	for w in wesen.duplicate():
