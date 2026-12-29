@@ -1,5 +1,5 @@
 class_name Mini
-# Kleine Aufgaben an den 57 Bühnen der Welt (W.info.poi mit "mini"): Angeln, Schießbahn, Rätseltore, Steinkreise …
+# Kleine Aufgaben an den Bühnen der Welt (W.info.poi mit "mini"): Angeln, Schießbahn, Rätseltore, Steinkreise …
 # Eingebunden in haupt.gd: orte() -> fest, da(d), nutze(h, d), hieb(h, q), schritt(h, dt)
 const TXT := {"schiessbahn": "Auf die Scheiben zielen", "pfahl": "Übung beginnen", "angelsteg": "Angel auswerfen", "eisloch": "Angel ins Loch halten", "steinkreis": "Den Steinen lauschen", "raetseltor": "Das Tor ansprechen", "statue": "Statue ansehen", "floss": "Floß freistoßen", "bienenstock": "Honig nehmen", "brunnen": "Münze werfen", "aussicht": "Ins Land schauen", "altar": "Altar berühren", "grab": "Am Grab verweilen", "wrack": "Wrack durchsuchen", "schneemann": "Schneemann begutachten"}
 const TAEGLICH := ["angelsteg", "eisloch", "brunnen", "schiessbahn", "pfahl", "statue"]      # nach der ersten Belohnung jeden Tag eine kleine
@@ -8,13 +8,19 @@ const RAETSEL := {
 	"mb_tor": ["Je mehr man davon wegnimmt, desto größer wird es. Was ist es?", "Ein Loch", "Hunger", "Eine Steuer"],
 	"md_tor": ["Es folgt dir bei Licht und verlässt dich im Dunkeln. Was ist es?", "Mein Schatten", "Mein Mut", "Der Zöllner"],
 	"ms_tor": ["Es schreit ohne Mund und fliegt ohne Flügel. Was ist es?", "Der Wind", "Eine Möwe mit Halsweh", "Ein Troll im Fall"],
-	"mf_tor": ["Bei Wärme weint es, bei Kälte wächst es von oben nach unten. Was ist es?", "Ein Eiszapfen", "Ein Einsiedler", "Ein umgedrehter Baum"]}
+	"mf_tor": ["Bei Wärme weint es, bei Kälte wächst es von oben nach unten. Was ist es?", "Ein Eiszapfen", "Ein Einsiedler", "Ein umgedrehter Baum"],
+	"ab_tor": ["Jung bin ich hoch, alt bin ich klein, und im Wind sterbe ich. Was bin ich?", "Eine Kerze", "Ein Zwerg mit Vergangenheit", "Mein Kontostand"],
+	"ad_tor": ["Wer mich macht, braucht mich nicht. Wer mich kauft, will mich nicht. Wer mich benutzt, weiß es nicht. Was bin ich?", "Ein Sarg", "Ein Gedicht", "Die Rüstung vom Trödler"],
+	"af_tor": ["Du kannst mich brechen, ohne mich zu berühren. Was bin ich?", "Ein Versprechen", "Die Nase", "Ein Tor, das zu viel fragt"]}
 const GRAB := {
 	"me_grab": "»Hier ruht Konrad, der jeden Meilenstein nachgemessen hat. Er lag stets drei Schritt daneben. Auch jetzt.«",
 	"mb_grab": "Ein Grab, so groß wie eine Handfläche. »Hummel Berta. Sie wusste nicht, dass sie nicht fliegen kann. Wir haben es ihr nie gesagt.«",
 	"md_grab": "Das Grab ist offen und leer. Auf dem Stein steht: »Bin gleich zurück.« Das Datum ist zweihundert Jahre alt.",
 	"ms_grab": "»Hier ruht Vigo, der für heute klaren Himmel versprach.« Der Stein ist an drei Stellen geschmolzen.",
-	"mf_grab": "»Sie wollte nur noch den ersten Krokus sehen.« Unter dem Schnee liegt eine kleine Gießkanne. Jemand füllt sie immer noch."}
+	"mf_grab": "»Sie wollte nur noch den ersten Krokus sehen.« Unter dem Schnee liegt eine kleine Gießkanne. Jemand füllt sie immer noch.",
+	"ae_grab": "»Hier ruht Ruben, Bärenjäger. Bären gejagt: vierzig. Von Bären gejagt: einmal.«",
+	"ad_grab": "Zwei Namen, ein Todestag. »Wir haben uns bis zuletzt gestritten, wer zuerst geht.« Darunter, frischer: »Unentschieden.«",
+	"as_grab": "»Klaas hielt dreißig Jahre das Licht.« Auf dem Stein steht eine Lampe. Sie brennt. Niemand hat Öl gebracht."}
 static var _sp := {}         # laufende Geschicklichkeitsprobe
 static func liste() -> Array: return S.d.get_or_add("mini", [])
 static func zahl() -> int: return W.info.poi.filter(func(p): return p.has("mini")).size()

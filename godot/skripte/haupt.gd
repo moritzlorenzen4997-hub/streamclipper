@@ -489,15 +489,19 @@ func _bereite() -> void:
 	for i in 46:
 		for v in 30:
 			var p := Vector3(r.randf_range(-700, 700), 0, r.randf_range(-700, 700)); if W.HL(p.x, p.z) > 0.8 and W.steil(p.x, p.z) > 0.85 and W.frei(p.x, p.z, 1.0) and W.mask(p.x, p.z, 0) < 0.1: f.call(p, {"art": "truhe" if i < 30 else "grab", "id": "w%d" % i, "txt": "Truhe öffnen" if i < 30 else "Graben"}); break
-	for i in 40:   # der neue Ring: eigene Kennungen, damit die alten Truhen bleiben, wo sie waren
-		for v in 40:
-			var p := Vector3(r.randf_range(-W.HALF + 70, W.HALF - 70), 0, r.randf_range(-W.HALF + 70, W.HALF - 70)); if maxf(absf(p.x), absf(p.z)) > 720 and W.HL(p.x, p.z) > 0.8 and W.steil(p.x, p.z) > 0.85 and W.frei(p.x, p.z, 1.0) and W.mask(p.x, p.z, 0) < 0.1: f.call(p, {"art": "truhe" if i < 28 else "grab", "id": "r%d" % i, "txt": "Truhe öffnen" if i < 28 else "Graben"}); break
-	for i in 16:
+	# zweiter Ring: früher gewürfelt; die Plätze stehen jetzt fest in welt.json, damit kein Umbau der Landschaft sie verschiebt
+	var alt: Array = W.info.innen.truhen; for i in alt.size(): f.call(Vector3(alt[i][0], 0, alt[i][1]), {"art": "truhe" if i < 28 else "grab", "id": "r%d" % i, "txt": "Truhe öffnen" if i < 28 else "Graben"})
+	alt = W.info.innen.ereignisse; for i in alt.size(): f.call(Vector3(alt[i][0], W.HL(alt[i][0], alt[i][1]), alt[i][1]), {"art": "ereignis", "id": "e%d" % i, "was": ["ueberfall", "verletzt", "haendler"][i % 3], "txt": ""})
+	r.seed = 23   # der Außenring: eigener Zufall und eigene Kennungen
+	for i in 46:
 		for v in 60:
-			var w: Array = W.info.wege[r.randi() % 20 if i < 10 else r.randi_range(20, W.info.wege.size() - 1)]; var q: Array = w[r.randi() % w.size()]; var p := Vector3(q[0], 0, q[1]); var gut := W.steil(p.x, p.z) > 0.85
+			var p := Vector3(r.randf_range(-W.HALF + 90, W.HALF - 90), 0, r.randf_range(-W.HALF + 90, W.HALF - 90)); if maxf(absf(p.x), absf(p.z)) > 1110 and W.HL(p.x, p.z) > 0.8 and W.steil(p.x, p.z) > 0.85 and W.frei(p.x, p.z, 1.0) and W.mask(p.x, p.z, 0) < 0.1: f.call(p, {"art": "truhe" if i < 32 else "grab", "id": "a%d" % i, "txt": "Truhe öffnen" if i < 32 else "Graben"}); break
+	for i in range(16, 26):
+		for v in 60:
+			var w: Array = W.info.wege[r.randi_range(24, W.info.wege.size() - 1)]; var q: Array = w[r.randi() % w.size()]; var p := Vector3(q[0], 0, q[1]); var gut := W.steil(p.x, p.z) > 0.85
 			for z in Stadt.alle(): if Vector2(z.v[0] - p.x, z.v[1] - p.z).length() < float(z.r) + 40.0: gut = false
-			for z in W.ORD + ["H"]: if Vector2(_dorfdaten(z).v[0] - p.x, _dorfdaten(z).v[1] - p.z).length() < 90: gut = false
 			for x in fest: if x.art == "ereignis" and x.p.distance_to(p) < 110: gut = false
+			for z in W.info.weiler: if Vector2(z.v[0] - p.x, z.v[1] - p.z).length() < 60: gut = false
 			if gut: f.call(_platz(p + Vector3(3, 0, 2)), {"art": "ereignis", "id": "e%d" % i, "was": ["ueberfall", "verletzt", "haendler"][i % 3], "txt": ""}); break
 	fest.append_array(Innen.tueren(self)); Neben.bereite(self)
 func _da(d: Dictionary) -> bool:

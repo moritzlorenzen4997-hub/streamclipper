@@ -1,9 +1,10 @@
 extends Node
 # Mehrspieler (Autoload "Netz"): Sitzung, Mitspieler in der Welt, Herausforderungen, Gildenabgleich, Begleiter.
 # Ohne ausdrückliche Handlung des Spielers wird keine Verbindung geöffnet; ohne Sitzung, Kampf oder Begleiter läuft hier nichts.
-# Nachrichten: Byte 1 = 1: Lage (feste 16 Byte), 2: JSON-Wörterbuch. Es werden nur geprüfte Zahlen und kurze Texte übernommen.
+# Nachrichten: Byte 1 = 3: Lage (feste 16 Byte), 2: JSON-Wörterbuch. Es werden nur geprüfte Zahlen und kurze Texte übernommen.
 signal geaendert
-const LAGE := 1
+const LAGE := 3                  # war 1, solange die Welt 2304 m maß: alte Fassungen lesen die neuen Lagen falsch
+const SCHRITT := 21.0            # Schritte je Meter in der Lage: 16 Bit reichen damit bis 1560 m
 const WORT := 2
 const TAKT := 0.075              # gut 13 Lagen je Sekunde
 const SICHT := 85.0
@@ -136,7 +137,7 @@ func _paket(von: int, p: PackedByteArray) -> void:
 func _lage_an(von: int, p: PackedByteArray) -> bool:
 	if p.size() != 16: return false
 	var e := p[1]; var ar = arena(); if e != von and (ar == null or not ar.im_kampf() or ar._eintrag(e).get("o", 0) != von): return true      # Schatten eines Kampfes, den ich nicht sehe
-	var x := p.decode_s16(5) / 28.0; var z := p.decode_s16(7) / 28.0; if absf(x) > W.HALF or absf(z) > W.HALF or p[2] > 2 or p[11] >= Kaempfer.ANI.size(): return false
+	var x := p.decode_s16(5) / SCHRITT; var z := p.decode_s16(7) / SCHRITT; if absf(x) > W.HALF or absf(z) > W.HALF or p[2] > 2 or p[11] >= Kaempfer.ANI.size(): return false
 	var s := spur(e); if s.rein(p.decode_u16(3), x, z, p.decode_u16(9) / 65535.0 * TAU): s.ort = p[2]; s.ani = p[11]; s.tempo = p[12] / 50.0; s.zahl = p[13]; s.hp = p[14] / 255.0; s.kampf = p[15]
 	return true
 func spur(e: int) -> Kaempfer.Spur:
@@ -292,7 +293,7 @@ func _lage(e: int, ort: int, nr: int, p: Vector3, yaw: float, f: Figur, hp: floa
 	var l: Array = _letzte.get_or_add(e, ["", 0.0, 0, Vector3.INF, 0.0]); var st: float = f.ap.current_animation_position if f.ap.is_playing() else l[1]; if f.akt != l[0] or (st < l[1] - 0.02 and not f.akt in Figur.SCHLEIFE): l[2] = (l[2] + 1) & 255
 	var steht: bool = f.akt == l[0] and p.distance_squared_to(l[3]) < 0.0004; l[0] = f.akt; l[1] = st; l[3] = p; l[4] = l[4] + TAKT if steht else 0.0
 	if l[4] > 0.6 and fmod(l[4], 0.6) >= TAKT: return             # wer steht, meldet sich nur noch gelegentlich
-	var b := PackedByteArray(); b.resize(16); b[0] = LAGE; b[1] = e; b[2] = ort; b.encode_u16(3, Time.get_ticks_msec() & 0xffff); b.encode_s16(5, clampi(roundi(p.x * 28.0), -32000, 32000)); b.encode_s16(7, clampi(roundi(p.z * 28.0), -32000, 32000)); b.encode_u16(9, int(fposmod(yaw, TAU) / TAU * 65535.0)); b[11] = maxi(0, Kaempfer.ANI.find(f.akt)); b[12] = clampi(roundi(f.ap.speed_scale * 50.0), 0, 255); b[13] = l[2]; b[14] = clampi(ceili(hp * 255.0), 0, 255); b[15] = nr
+	var b := PackedByteArray(); b.resize(16); b[0] = LAGE; b[1] = e; b[2] = ort; b.encode_u16(3, Time.get_ticks_msec() & 0xffff); b.encode_s16(5, clampi(roundi(p.x * SCHRITT), -32000, 32000)); b.encode_s16(7, clampi(roundi(p.z * SCHRITT), -32000, 32000)); b.encode_u16(9, int(fposmod(yaw, TAU) / TAU * 65535.0)); b[11] = maxi(0, Kaempfer.ANI.find(f.akt)); b[12] = clampi(roundi(f.ap.speed_scale * 50.0), 0, 255); b[13] = l[2]; b[14] = clampi(ceili(hp * 255.0), 0, 255); b[15] = nr
 	zaehl.raus += 1; dienst.sende(NetzDienst.ALLE, b, false)
 func _mitspieler(dt: float, a) -> void:
 	var ort := 0 if h.kerker == null else 1 if a else 2; var im_kampf: bool = a != null and a.im_kampf(); var gebaut := false
