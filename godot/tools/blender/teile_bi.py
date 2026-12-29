@@ -145,7 +145,9 @@ def hang(s, m, n, L, W, st, k=0, bild=ZIEGEL, ton=EINS, dick=.10, prof=None, unt
             x = xs(u); w = v * wm(x); d = dick + s.wind(m + np.outer(x, q) - np.outer(w, n), 1.1) * .028
             if not s.grob: d = d + .030 * np.cos(x / .2 * math.tau) * np.clip(wm(x) / .3, 0, 1)
             return fl(x, w, d)
-        a = max(8, round(2 * L / .2) * (4 if .6 < W < 2.5 else 3)); gi(s, f, a if bild == ZIEGEL else 12, 1 if W < .6 else 3 if getattr(s, 'sparsam', 0) else 5, bild, ((len(kn) - 1) * (2 if len(kn) < 4 else 1), 2), ton=ton, aussen=N, uv=uv, tonf=tf); gi(s, lambda u, v: f(u, 0 * v) - O * ((1 - v) * (dick * nn + .01))[:, None], a if bild == ZIEGEL else 8, 1, bild, (1 if not k else 2, 1), ton=np.array(ton) * .55, aussen=n - O * .2, uv=lambda u, v, P: np.c_[((P - m) @ q) / K, .02 + v * .05])
+        a = max(8, round(2 * L / .2) * (4 if .6 < W < 2.5 else 3)); gi(s, f, a if bild == ZIEGEL else 12, 1 if W < .6 else 3 if getattr(s, 'sparsam', 0) else 5, bild, ((len(kn) - 1) * (2 if len(kn) < 4 else 1), 2), ton=ton, aussen=N, uv=uv, tonf=tf)
+        if s.grob: s.T[0][-1][1][:] = N          # in den Walmecken fallen Punkte zusammen, dort wäre die Normale falsch
+        gi(s, lambda u, v: f(u, 0 * v) - O * ((1 - v) * (dick * nn + .01))[:, None], a if bild == ZIEGEL else 8, 1, bild, (1 if not k else 2, 1), ton=np.array(ton) * .55, aussen=n - O * .2, uv=lambda u, v, P: np.c_[((P - m) @ q) / K, .02 + v * .05])
     else:                       # Steinplatten: jede Reihe ein eigener Absatz
         R = max(2, round(W * nn / .30)); a = max(3, round(2 * L / .5))
         for r in range(R):
@@ -213,9 +215,12 @@ def giebelwand(s, a, b, n, y, first, bild=PUTZ, ton=None, dach=.0):
 def ring(s, x, z, r0, r1, y, bild=STEIN, ton=None, unten=False):
     """waagrechter Kreisring"""
     k = 16 if s.grob else 40; f = lambda u, v: np.stack([x + np.sin(u * math.tau) * (r0 + (r1 - r0) * v), np.full(len(u), float(y)), z + np.cos(u * math.tau) * (r0 + (r1 - r0) * v)], -1); gi(s, f, k, max(1, round((r1 - r0) / .6)), bild, (k, 1), ton=ton, aussen=-O if unten else O, uv=lambda u, v, P: P[:, [0, 2]] / KA[bild])
+def gluehe(s):
+    """zuletzt gebautes Teil glüht"""
+    s.T[0][-1][6][:] = 4.0
 def esse(s, x, z, n=Z, ton=1.0, hoch=6.5, b=1.25, bild=STEIN, huete=None):
     """Schmiedeesse mit Glut, Rauchfang und Blasebalg; offen nach n"""
-    q, n = quer(n), np.asarray(n, float); m = v3(x, 0, z); T = np.array([ton] * 3); s.quader(m + O * .42, q, O, (b, .52, .85), STEIN, T, .05, .02); s.quader(m + O * .97 + n * .08, q, O, (b * .62, .05, .52), LEINEN, (.10, .08, .07), .03); s.quader(m + O * 1.03 + n * .08, q, O, (b * .46, .05, .36), LEINEN, (.45, .09, .02), .03); s.T[0][-1][6][:] = 4.0
+    q, n = quer(n), np.asarray(n, float); m = v3(x, 0, z); T = np.array([ton] * 3); s.quader(m + O * .42, q, O, (b, .52, .85), STEIN, T, .05, .02); s.quader(m + O * .97 + n * .08, q, O, (b * .62, .05, .52), LEINEN, (.10, .08, .07), .03); s.quader(m + O * 1.03 + n * .08, q, O, (b * .46, .05, .36), LEINEN, (.45, .09, .02), .03); gluehe(s)
     if not s.grob:
         for i in range(16): s.quader(m + O * 1.07 + n * (.08 + s.r.uniform(-.38, .38)) + q * s.r.uniform(-.6, .6), (1, .3, i), O, (.07, .045, .055), LEINEN, (.07, .06, .06) if i % 3 else (.45, .09, .02), .02); s.T[0][-1][6][:] = 0 if i % 3 else 4.0
     for k in (-1, 1): s.quader(m + q * k * (b - .16) + O * 1.55 + n * .58, O, q, (.72, .15, .15), STEIN, T, .03, .012)
@@ -345,7 +350,8 @@ def wehrtuer(s, m, n, w=1.1, h=2.05, stufen=2, licht=True, ton=1.0, dach=True):
 def wehrschlot(s, x, z, y0, y1, w=.42, ton=.9, glut=False):
     """gedrungener Steinkamin, nach oben schmaler, Platte auf vier Steinen"""
     zug(s, rechteck(s, x - w, x + w, z - w, z + w, .05, .4, 2), y0, y1, STEIN, (ton,) * 3, w * .30, tonf=russton(s, y1, .5)); s.quader((x, y1 + .02, z), X, O, (w + .10, .07, w + .10), STEIN, s.zufall(.06) * ton * .8, .03, .01); s.quader((x, y1 + .10, z), X, O, (w * .6, .012, w * .6), LEINEN, (.02, .02, .02) if not glut else (.45, .09, .02), .003)
-    if glut: s.T[0][-1][6][:] = 4.0
+    if glut: gluehe(s)
+    if s.grob: s.quader((x, y1 + .19, z), X, O, (w * .8, .13, w * .8), STEIN, (.10, .09, .09))
     for a in (-1, 1):
         for b in (-1, 1): s.quader((x + a * w * .72, y1 + .19, z + b * w * .72), X, O, (.10, .11, .10), STEIN, s.zufall(.12) * ton * .7, .03, .012)
     s.quader((x, y1 + .34, z), (1, .03, 0), O, (w + .08, .05, w + .08), SCHIEFER, s.zufall(.08) * .8, .02, .01)
@@ -383,9 +389,9 @@ def anker(s, m, n, g=.26):
     m, n = np.asarray(m, float), np.asarray(n, float); q = quer(n); [s.quader(m + n * .05, einheit(q * k + O), n, (g, .018, .032), LEINEN, EISEN, .006) for k in (-1, 1)]; s.quader(m + n * .07, q, O, (.06, .06, .03), LEINEN, np.array(EISEN) * 1.4, .015)
 def feuerschale(s, x, z, y=0.0, h=.9, r=.36):
     """Eisenschale mit Glut auf drei Beinen"""
-    for i in range(3): w = i * 2.094 + .5; s.balken((x + math.sin(w) * r * .95, y - .05, z + math.cos(w) * r * .95), (x + math.sin(w) * r * .5, y + h, z + math.cos(w) * r * .5), .05, .05, bild=LEINEN, ton=EISEN, wack=0)
-    pr = [(0, .35), (.35, .8), (.85, 1.0), (1, 1.06)]; gi(s, lambda u, v: np.stack([x + np.sin(u * math.tau) * r * np.interp(v, *zip(*pr)), y + h - .12 + v * .26, z + np.cos(u * math.tau) * r * np.interp(v, *zip(*pr))], -1), 14, 4, LEINEN, (8, 1), ton=EISEN); s.quader((x, y + h + .06, z), X, O, (r * .70, .03, r * .70), LEINEN, (.45, .09, .02), .02); s.T[0][-1][6][:] = 4.0
-    for i in range(0 if s.grob else 9): w = i * 2.4; d = r * .75 * (i / 9) ** .5; s.quader((x + math.sin(w) * d, y + h + .11, z + math.cos(w) * d), (1, .3, i), O, (.085, .06, .07), LEINEN, (.45, .09, .02) if i % 2 else (.06, .05, .05), .025); s.T[0][-1][6][:] = 4.0 if i % 2 else 0
+    for i in range(3): w = i * 2.094 + .5; s.balken((x + math.sin(w) * r * .95, y - .05, z + math.cos(w) * r * .95), (x + math.sin(w) * r * .5, y + h, z + math.cos(w) * r * .5), .12 if s.grob else .05, .12 if s.grob else .05, bild=LEINEN, ton=EISEN, wack=0)
+    pr = [(0, .35), (.35, .8), (.85, 1.0), (1, 1.06)]; gi(s, lambda u, v: np.stack([x + np.sin(u * math.tau) * r * np.interp(v, *zip(*pr)), y + h - .12 + v * .26, z + np.cos(u * math.tau) * r * np.interp(v, *zip(*pr))], -1), 14, 4, LEINEN, (8, 1), ton=EISEN); s.quader((x, y + h + .06, z), X, O, (r * .70, .03, r * .70), LEINEN, (.45, .09, .02), .02); gluehe(s)
+    for i in range(0 if s.grob else 9): w = i * 2.4; d = r * .75 * (i / 9) ** .5; s.quader((x + math.sin(w) * d, y + h + .11, z + math.cos(w) * d), (1, .3, i), O, (.085, .06, .07), LEINEN, (.45, .09, .02) if i % 2 else (.06, .05, .05), .025); gluehe(s) if i % 2 else 0
 def haufen(s, x, z, r=.9, h=.6, ton=(.35, .33, .34), bild=STEIN):
     """Erz-, Kohle- oder Schlackehaufen"""
     f = lambda u, v: np.stack([x + np.sin(u * math.tau) * r * (1 - v) * (1 + .12 * np.sin(u * 19 + x)), -.05 + h * (v ** .8) + .04 * np.sin(u * 31 + v * 9), z + np.cos(u * math.tau) * r * (1 - v) * (1 + .12 * np.cos(u * 25))], -1); gi(s, f, 14, 4, bild, (8, 2), ton=ton)
