@@ -30,6 +30,12 @@ const BOSS := {
 	"mundschenk": {"rede": ["Seine Majestät ist verhindert. Darf es etwas Kaltes sein?", "Auf das Wohl!", "Das war der gute Jahrgang!"], "hilf": [["skelett", "golem"], 2, 18.0, 4], "ph": [{"kelch": [4, 4, 17, 1], "stiche": [3, 0, 4, 1], "finte": [2, 0, 5, 1]}, {"kelch": [3, 4, 17, 1], "dreier": [3, 0, 0, 1], "parade": [2, 0, 5, 1], "riss": [3, 4, 17, 1]}, {"kelch": [3, 4, 17, 1], "hagel": [3, 0, 17, 1], "durchlauf": [3, 3, 11, 1], "wirbel": [2, 0, 0, 1], "graben": [2, 4, 18, 1]}]},
 	"winterpriester": {"rede": ["Knie nieder. Es wird nicht wärmer.", "Hört ihr? Der Schnee betet.", "Kein Frühling. Nie wieder.", "AMEN."], "hilf": [["skelett", "golem", "wolf"], 2, 16.0, 5], "ph": [{"kreis": [3, 2, 18, 1], "hagel": [3, 0, 18, 1], "sichel": [2, 0, 0, 1]}, {"graben": [3, 0, 18, 1], "riss": [3, 3, 18, 1], "hagel": [3, 0, 18, 1], "heilen": [2, 6, 20, 1]}, {"sog": [3, 3, 13, 1], "kreis": [3, 0, 18, 1], "riss": [3, 3, 18, 1], "ueberkopf": [2, 0, 0, 1]}, {"graben": [3, 0, 18, 1], "sog": [3, 3, 13, 1], "kreis": [4, 0, 18, 1], "hagel": [4, 0, 18, 1], "riss": [3, 3, 18, 1]}]},
 	"graumaul": {"rede": ["*Er wartet nicht auf dich. Er hat dich erwartet.*", "*Das Rudel antwortet.*"], "hilf": [["wolf"], 1, 20.0, 3], "ph": [{"biss": [3, 0, 0, 1], "sprung": [4, 3.5, 10, 1], "umlauf": [3, 1, 6, 1]}, {"biss": [3, 0, 0, 1], "durchlauf": [4, 3, 11, 1], "sprung": [3, 3.5, 11, 1], "ansturm": [2, 6, 15, 1]}]}}
+# Leben und Schaden zusätzlich zur Stufe: je weiter im Spiel, desto länger und härter der Kampf
+static func haerte(art: String, st: int) -> Vector2:
+	if art == "frostkoenig": return Vector2(1.35, 1.0)
+	if art == "koloss": return Vector2(1.45, 1.0)
+	if art in ["rankenmutter", "gloeckner"]: return Vector2(1.6, 1.0)
+	return Vector2(1.45 + 0.02 * st, 0.95 + 0.012 * st) if BOSS.has(art) else Vector2.ONE
 static func zuege(w) -> Dictionary:
 	if not BOSS.has(w.art): return Taktik.ZUEGE.get(w.art, {"hieb": [1, 0, 0, 1]})
 	var p: Array = BOSS[w.art].ph; return p[clampi(w.bphase, 0, p.size() - 1)]

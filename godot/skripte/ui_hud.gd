@@ -274,8 +274,7 @@ func _m_mini(c: Control) -> void:
 	var p: Vector3 = h.held.position; var a: Dictionary = h.auftrag
 	for o in _orte:
 		var q := _mp(o[1] - p); if q.length() < MR - 9.0 and o[4] != "i_haus": St.mal(c, o[4], q, 17, Color(1.2, 1.12, 0.95, 0.95) if o[0] in S.d.orte else Color(0.8, 0.8, 0.85, 0.5))
-	var neb = h._neben()
-	if neb: for e in _offen: var q := _mp(e.p - p); if q.length() < MR - 6.0: _s(c, q + Vector2(0, 7), "!", 22, Color(1.0, 0.85, 0.3), "alegreya-700", true)
+	for e in _offen: var q := _mp(e.p - p); if q.length() < MR - 6.0: _s(c, q + Vector2(0, 7), "!", 22, Color(1.0, 0.85, 0.3), "alegreya-700", true)
 	for w in h.wesen:
 		if not w.lebt() or w.a.has("tier") and w.st != "jagd" and w.st != "angriff": continue
 		var q := _mp(w.position - p); if q.length() < MR - 5.0 and (w.st != "ruhe" and w.st != "geh" or q.length() < MR * 0.42): c.draw_circle(q, 4.6 if w.boss() else 3.2, Color(0.12, 0.02, 0.02)); c.draw_circle(q, 3.6 if w.boss() else 2.3, Color(1.0, 0.25, 0.18))
@@ -340,7 +339,7 @@ func _selten() -> void:
 	if OS.has_feature("mobile"): var s := DisplayServer.get_display_safe_area(); if _wert("rand", s): _lege()
 	if S.d.opt.fps: fps.text = "%d Bilder/s" % Engine.get_frames_per_second()
 	if _wert("auf", [a.get("n", ""), a.get("t", "")]): auf_n.text = _alt.auf[0]; auf_t.text = _alt.auf[1]; auf.queue_redraw(); auf.visible = _alt.auf[0] != ""
-	var nb = h._neben(); _offen = nb.offen(h) if nb and W.kerker == null else []
+	_offen = Neben.offen(h)
 	_nah.clear(); if W.kerker != null: _gebiet = "#"; return
 	if _orte.is_empty():
 		for z in W.info.zonen: _orte.append([z.id, Vector3(z.v[0], 0, z.v[1]), z.dorf, float(z.r) * 1.1, "i_haus"])

@@ -168,20 +168,25 @@ const ROM := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 func _buch() -> void:
 	var d := S.d; var z := HBoxContainer.new(); z.add_theme_constant_override("separation", 10); i.add_child(z); z.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var seiten := []
 	for n in 2: var p := St.tafel(z, "pergament", 0, Vector4(30, 22, 24, 22)); p.get_meta("tafel").size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.get_meta("tafel").size_flags_stretch_ratio = 1.0; seiten.append(St.rolle(p, 4))
-	var v: Control = seiten[0]; St.titel(v, "Die Geschichte", 32, St.TINTE2); kapitel(v, true); St.text(v, "Herzsplitter: %d von 4" % h.splitter(), 20, St.TINTE, "alegreya-700")
+	var v: Control = seiten[0]; St.titel(v, "Die Geschichte", 32, St.TINTE2); kapitel(v, true); St.text(v, "Herzsplitter: %d von %d" % [h.splitter(), S.ZID.size()], 20, St.TINTE, "alegreya-700")
 	v = seiten[1]; St.titel(v, "Nebenbei", 32, St.TINTE2); var leer := true
-	for k in S.g.neben: if S.neben(k) in [1, 2]: leer = false; _eintrag(v, S.g.neben[k].n, S.g.neben[k].r if S.neben(k) == 2 else "%s%s" % [S.g.neben[k].t, " (%d/%d)" % [d.sn.get(k, 0), S.g.neben[k].need] if S.g.neben[k].has("need") else ""], S.neben(k) == 2)
-	for a in d.aushang: leer = false; var n: int = S.hab(a.was) if a.art == "liefer" else int(a.n); _eintrag(v, "Aushang", "%s (%d/%d), %d Gold" % [a.t, n, a.need, a.gold], n >= int(a.need))
+	for e in Neben.ziele(h):
+		leer = false; var gold := ""; for a in d.aushang: if "a_" + str(a.id) == e.id: gold = ", %d Gold" % a.gold
+		_folge(_eintrag(v, e.n, e.t + gold, S.neben(e.id) == 2 or Neben.q.has(e.id) and Neben.bereit(e.id)), e.id)
 	if leer: St.text(v, "Gerade will niemand etwas von dir. Genieß es, das hält nie lange.", 19, St.TINTE)
 	St.titel(v, "Entdeckt", 26, St.TINTE2); St.text(v, "%d Orte, %d Geheimnisse, %d Truhen, %d von %d Verliesen bezwungen, %d Gegner und Unbeteiligte auf dem Gewissen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size(), Kerker.THEMA.size(), d.getoetet], 19, St.TINTE); var ko := 0; for q in d.kopfgeld: ko += int(d.kopfgeld[q])
 	if ko > 0: St.text(v, "Kopfgeld insgesamt: %d Gold. Wachen verhaften dich. Zahlen kannst du bei ihnen oder bei einem Priester." % ko, 19, Color(0.62, 0.06, 0.03), "alegreya-700")
-func _eintrag(v: Control, n: String, t: String, fertig := false) -> void: var z := St.reihe(v, 8); var s := St.zeichen(z, "i_haken" if fertig else "i_auftrag", 24); s.modulate = Color(0.55, 0.36, 0.18); var q := St.spalte(z, -3); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.text(q, n, 21, St.TINTE2, "alegreya-700"); St.text(q, t, 18, St.TINTE)
+func _eintrag(v: Control, n: String, t: String, fertig := false) -> HBoxContainer: var z := St.reihe(v, 8); var s := St.zeichen(z, "i_haken" if fertig else "i_auftrag", 24); s.modulate = Color(0.55, 0.36, 0.18); var q := St.spalte(z, -3); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.text(q, n, 21, St.TINTE2, "alegreya-700"); St.text(q, t, 18, St.TINTE); return z
+# Knopf neben einem Auftrag: diesem folgen Karte und Wegweiser
+func _folge(z: Control, id: String) -> void:
+	var an: bool = S.d.get("folge", "") == id; var b := St.taste(z, "Verfolgt" if an else "Verfolgen", func(): Neben.verfolgen(id); St.leeren(i); _buch(), true, "i_haken" if an else ""); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.custom_minimum_size.x = 128; b.add_theme_font_size_override("font_size", 18)
 func kapitel(v: Control, papier: bool) -> void:
 	var n := 0; var c1 := St.TINTE2 if papier else St.GOLD; var c2 := St.TINTE if papier else St.PAPIER
 	for z in zonen():
 		if not S.g.auftrag.has(z.id): continue
 		var q: Dictionary = S.g.auftrag[z.id]; var s := int(S.d.q.get(z.id, 0)); var sp: Vector2i = ui.hud.spanne(z); var r := St.reihe(v, 10); var rz := St.text(r, ROM[n], 27, Color(c1, 0.55 if s >= 4 else 1.0), "alegreya-700", false); rz.custom_minimum_size.x = 38; rz.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var t := St.spalte(r, -3); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		St.text(t, q.name, 21, Color(c1, 0.6 if s >= 4 else 1.0), "alegreya-700"); St.text(t, S.haupt_text(z.id), 18, Color(c2, 0.65 if s >= 4 else 1.0)); St.text(t, "%s, Stufe %d bis %d" % [z.name, sp.x, sp.y], 16, Color(c2, 0.62) if papier else Rpg.stufenfarbe(sp.x, int(S.d.stufe))); if s >= 4: St.zeichen(r, "i_haken", 24).modulate = Color(0.35, 0.55, 0.22) if papier else Color.WHITE
+		elif papier: _folge(r, "haupt_" + z.id)
 		n += 1
 
 # ── Karte ──

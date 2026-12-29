@@ -126,9 +126,9 @@ func _toene() -> void:
 			m.set_surface_override_material(i, n)
 
 func setz_stufe(s: int, e := false) -> void:
-	stufe = clampi(s, 1, 60); elite = e and not boss() and not a.has("tier"); mhp = float(a.hp) * (minf(3.6, 1.6 + 0.055 * stufe) if boss() else 1.0) * (1.0 + 0.22 * (stufe - 1)) * (2.2 if elite else 1.0) * (0.65 + 0.12 * stufe if stufe < 4 else 1.0); hp = mhp; name_ = a.n
+	stufe = clampi(s, 1, 60); elite = e and not boss() and not a.has("tier"); mhp = float(a.hp) * (minf(3.6, 1.6 + 0.055 * stufe) * Endgegner.haerte(art, stufe).x if boss() else 1.0) * (1.0 + 0.22 * (stufe - 1)) * (2.2 if elite else 1.0) * (0.65 + 0.12 * stufe if stufe < 4 else 1.0); hp = mhp; name_ = a.n
 	if elite: name_ = {"gauner": "Bandenführer", "wolf": "Leittier", "skelett": "Ahnherr", "ranke": "Alte Ranke", "golem": "Urgolem", "brand": "Brandmeister"}.get(art, a.n + ", uralt"); fig.scale = Vector3.ONE * 1.16
-func kraft() -> float: return float(a.get("d", 5)) * (1.0 + 0.13 * (stufe - 1)) * (1.3 if elite else 1.0) * Rpg.einsteck(stufe, int(S.d.stufe))
+func kraft() -> float: return (Endgegner.haerte(art, stufe).y if boss() else 1.0) * float(a.get("d", 5)) * (1.0 + 0.13 * (stufe - 1)) * (1.3 if elite else 1.0) * Rpg.einsteck(stufe, int(S.d.stufe))
 # Nebenwirkung von Zaubern und Klingen
 func zauber(w: String) -> void:
 	if w == "feuer" or w == "brand": brennt = maxf(brennt, 2.5); glut_ = maxf(glut_, S.schaden() * 0.28)
