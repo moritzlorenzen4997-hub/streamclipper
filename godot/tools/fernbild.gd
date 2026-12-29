@@ -19,7 +19,7 @@ func lauf() -> void:
 			var p := im.get_pixel(x, y); if p.a > 0.5: mu += p; n += 1.0
 		mu /= maxf(n, 1.0)
 		for y in S: for x in S:
-			var p := im.get_pixel(x, y); if p.a < 0.5: im.set_pixel(x, y, Color(mu.r, mu.g, mu.b, minf(1.0, p.a * 1.5)))
-			else: im.set_pixel(x, y, Color(p.r, p.g, p.b, minf(1.0, p.a * 1.5)))
+			var p := im.get_pixel(x, y); if p.a < 0.5: im.set_pixel(x, y, Color(mu.r, mu.g, mu.b, minf(1.0, p.a * (3.0 if ns[i].begins_with("tot") else 1.5))))
+			else: im.set_pixel(x, y, Color(p.r, p.g, p.b, minf(1.0, p.a * (3.0 if ns[i].begins_with("tot") else 1.5))))
 		at.blit_rect(im, Rect2i(0, 0, S, S), Vector2i(i % G, i / G) * S); out[ns[i]] = [i % G, i / G, gr / 2, gr]; s.queue_free()
 	at.save_png("res://assets/welt/fernbild.png"); FileAccess.open("res://assets/welt/fernbild.json", FileAccess.WRITE).store_string(JSON.stringify(out)); print("fernbild ", ns.size()); quit()

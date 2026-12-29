@@ -94,7 +94,7 @@ func _gelaende() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
 	var idx := 0
 	for k in 6:
-		var c := 1.5 * pow(2, k); var h := 32
+		var c := 1.5 * pow(2, k); var h := 48     # feineres Netz: runde Hügel und Berge auch in der Ferne
 		for j in range(-h, h + 1): for i in range(-h, h + 1):
 			if k > 0 and absi(i) < h / 2 and absi(j) < h / 2: continue
 			var o := Vector2.ZERO
@@ -206,6 +206,7 @@ func _bewuchs() -> void:
 			for s in t.mesh.get_surface_count():
 				var a: BaseMaterial3D = t.mesh.surface_get_material(s); var m: ShaderMaterial
 				if t.gras: m = ShaderMaterial.new(); m.shader = load("res://shader/gras.gdshader"); m.set_shader_parameter("bild", a.albedo_texture); m.set_shader_parameter("weit", t.weit); m.set_shader_parameter("ton", TON.get(n, Color.WHITE))
+				elif a.resource_name == "TOTHOLZ": m = ShaderMaterial.new(); m.shader = load("res://shader/totholz.gdshader"); m.set_shader_parameter("bild", a.albedo_texture); m.set_shader_parameter("rinde", a.normal_texture); m.set_shader_parameter("weit", t.weit); m.set_shader_parameter("laub", 0.0)
 				else: m = laub(a.albedo_texture, a.transparency != 0, t.weit, 0.0 if fels else 1.0)
 				if g == "baum" and not t.gras and not fels and a.transparency != 0:
 					var k := AABB(); var vs: PackedVector3Array = t.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]; k = AABB(vs[0], Vector3.ZERO)

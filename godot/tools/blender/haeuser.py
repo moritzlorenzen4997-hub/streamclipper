@@ -6,7 +6,7 @@ import zlib, sys, json, math, random, numpy as np
 import bpy  # macht mathutils verfügbar
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-HOLZ, PUTZ, REET, STEIN, BRETT, SCHINDEL, GLAS, LEINEN = range(8); QUADER, MODER = 10, 11; KACHEL = [1.25, 2.6, 1.4, 1.8, 1.6, 1.7, 1.0, .8, 1.8, 1.8, 2.4, 1.25]
+HOLZ, PUTZ, REET, STEIN, BRETT, SCHINDEL, GLAS, LEINEN = range(8); QUADER, MODER = 10, 11; KACHEL = [1.25, 2.6, 1.4, 1.8, 1.6, 1.7, 1.0, .8, 1.6, 1.8, 2.4, 1.25]     # 8 Ziegel, 9 Schiefer: stoffe_b.py
 # Lage der einzelnen Steine im Bild 10 (u0, v0, u1, v1), ausgegeben von stoffe_d.py
 STEINE = [[0.022, 0.829, 0.195, 0.988], [0.219, 0.829, 0.52, 0.988], [0.543, 0.829, 0.736, 0.988], [0.76, 0.829, 0.999, 0.988], [0.141, 0.677, 0.474, 0.806], [0.497, 0.677, 0.772, 0.806], [0.795, 0.677, 1.117, 0.806], [0.056, 0.503, 0.297, 0.654], [0.321, 0.503, 0.558, 0.654], [0.582, 0.503, 0.773, 0.654], [0.796, 0.503, 1.032, 0.654], [0.156, 0.337, 0.508, 0.48], [0.532, 0.337, 0.753, 0.48], [0.776, 0.337, 1.133, 0.48], [0.145, 0.163, 0.33, 0.313], [0.353, 0.163, 0.654, 0.313], [0.678, 0.163, 0.91, 0.313], [0.934, 0.163, 1.122, 0.313], [0.126, 0.012, 0.355, 0.139], [0.378, 0.012, 0.587, 0.139], [0.61, 0.012, 0.818, 0.139], [0.842, 0.012, 1.103, 0.139]]
 v3 = lambda *a: np.array(a, float)
@@ -15,7 +15,7 @@ class Bau:
     rw = .35; fasemin = .036      # darunter (zweitkleinstes halbes Maß) keine gebrochenen Kanten
     grob = False      # leichte Fassung: Ferne, Schatten, Zerstörung
     def __init__(s, saat, putz=(1, 1, 1), holz=(1, 1, 1), reet=(1, 1, 1), stein=(1, 1, 1)):
-        s.saat = saat; s.r = random.Random(saat); s.g = np.random.default_rng(saat); s.T = {0: [], 1: []}; s.ton = {HOLZ: holz, PUTZ: putz, REET: reet, STEIN: stein, BRETT: holz, SCHINDEL: (1, 1, 1), GLAS: (1, 1, 1), LEINEN: (1, 1, 1)}; s.ph = s.g.uniform(0, 6.3, 12)
+        s.saat = saat; s.r = random.Random(saat); s.g = np.random.default_rng(saat); s.T = {0: [], 1: []}; s.ton = {HOLZ: holz, PUTZ: putz, REET: reet, STEIN: stein, BRETT: holz, SCHINDEL: (1, 1, 1), GLAS: (1, 1, 1), LEINEN: (1, 1, 1), 8: (1, 1, 1), 9: (1, 1, 1), 10: (1, 1, 1), 11: (1, 1, 1)}; s.ph = s.g.uniform(0, 6.3, 12)
     def dazu(s, P, N, U, F, bild, ton=None, leucht=0.0, fl=0):
         P = np.asarray(P, float); n = len(P); c = np.asarray(ton if ton is not None else (1, 1, 1), float) * np.asarray(s.ton.get(bild, (1, 1, 1)), float); s.T[fl].append([P, np.asarray(N, float), np.asarray(U, float), np.asarray(F, int), np.broadcast_to(c, (n, 3)).copy(), np.full(n, float(bild)), np.full(n, float(leucht))])
     def zufall(s, d=.14): a = 1 + s.r.uniform(-d, d); return np.array([a * (1 + s.r.uniform(-.03, .03)), a, a * (1 + s.r.uniform(-.04, .02))])
@@ -60,6 +60,8 @@ class Bau:
                     l = []
                     for t, w in ((-1, b), (1, b), (1, c), (-1, c)): q = [0] * 3; q[a] = t; q[b] = sb; q[c] = sc; l.append(ix[(w, *q)])
                     fl(l)
+        if f > .03 and not ohne.strip():          # stark gebrochene Kanten: auch die acht Ecken schließen
+            for q in [(i, j, k) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]: fl([ix[(a, *q)] for a in range(3)])
         N2 = np.array(N) + np.sign(np.array(P)) * .16; N2 /= np.linalg.norm(N2, axis=1, keepdims=True); s.dazu(np.array(P) @ R + m, N2 @ R, U, F, bild, ton if ton is not None else s.zufall())
     def leiste(s, m, ax, ay, hm, bild, ton, ohne=''):
         ax = einheit(ax); az = einheit(np.cross(ax, ay)); ay = np.cross(az, ax); R = np.stack([ax, ay, az]); P = []; N = []; U = []; F = []; o = s.g.random(2) * 7; K = KACHEL[bild]; stein = bild == QUADER and max(hm) < .95; s.r_stein = s.r.choice(STEINE) if stein else None
@@ -306,7 +308,7 @@ class Bau:
     def sack(s, x, z, y=0.0, h=.62): t = s.zufall(.1) * (.80, .68, .50); s.dreh(lambda u, v: np.stack([x + np.cos(u * math.tau) * (.23 * np.interp(v, [0, .1, .5, .8, .9, 1], [.8, 1, 1.02, .65, .35, .5]) * (1 + .05 * np.sin(u * 19))), y + v * h, z + np.sin(u * math.tau) * (.21 * np.interp(v, [0, .1, .5, .8, .9, 1], [.8, 1, 1.02, .65, .35, .5]))], -1), 10, 7, LEINEN, t, (x, z), None)
     def korb(s, x, z, y, ton, r=.24):
         s.dreh(lambda u, v: np.stack([x + np.cos(u * math.tau) * r * (.78 + .22 * v), y + v * .2, z + np.sin(u * math.tau) * r * (.78 + .22 * v)], -1), 10, 1, REET, (.62, .5, .38), (x, z), None)
-        for i in range(11): a = s.r.random() * 6.3; d = r * .72 * math.sqrt(s.r.random()); s.quader(v3(x + math.cos(a) * d, y + .19 + .05 * (1 - d / r), z + math.sin(a) * d), (math.cos(a), .2, math.sin(a)), (0, 1, 0), (.052, .046, .05), LEINEN, np.array(ton) * s.zufall(.2), .024)
+        for i in range(7 if getattr(s, 'sparsam', 0) else 11): a = s.r.random() * 6.3; d = r * .72 * math.sqrt(s.r.random()); s.quader(v3(x + math.cos(a) * d, y + .19 + .05 * (1 - d / r), z + math.sin(a) * d), (math.cos(a), .2, math.sin(a)), (0, 1, 0), (.052, .046, .05), LEINEN, np.array(ton) * s.zufall(.2), .024)
     def schild(s, m, n, ton=(.55, .20, .14)):
         """Wirtshausschild am Ausleger"""
         n = np.asarray(n, float); m = np.asarray(m, float); o = v3(0, 1, 0); q = np.cross(o, n); s.balken(m, m + n * 1.15, .09, .09); s.balken(m - o * .5, m + n * .55 - o * .03, .07, .07)
@@ -347,7 +349,7 @@ class Bau:
                 n = N[e]; t = einheit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0))); b = np.cross(n, t); c = 0.
                 for weg in (.025, .5):          # verdeckte Wandpunkte (unter Bändern, Pfeilern) messen weiter vorn, sonst strahlt ihr Schwarz über die ganze Fläche
                     p = Vector(P[e] + n * weg); c = 0.
-                    for d in D: h = bv.ray_cast(p, Vector(t * d[0] + b * d[1] + n * d[2]), weit)[3]; c += 1 if h is None else (h / weit) ** .8 * .9
+                    for d in D: ri = Vector(t * d[0] + b * d[1] + n * d[2]); _, hn, _, h = bv.ray_cast(p, ri, weit); c += 1 if h is None or h < .4 and hn.dot(ri) > 0 else (h / weit) ** .8 * .9     # Rückseite dicht davor: Punkt steckt in einem Stein, sonst Rußflecken
                     if weg > .1: c *= .8
                     if c > strahlen * .22: break
                 a[j] = c / strahlen
@@ -361,6 +363,7 @@ class Bau:
             g['accessors'].append(d); return len(g['accessors']) - 1
         for fl, (P, N, U, F, C, L, G, A) in E.items():
             c = np.c_[np.clip(C * .62, 0, 1), A]; f4 = lambda x: np.ascontiguousarray(x, '<f4'); g['meshes'][0]['primitives'].append(dict(attributes=dict(POSITION=acc(f4(P), 'VEC3', 5126, 34962, True), NORMAL=acc(f4(N), 'VEC3', 5126, 34962), TEXCOORD_0=acc(f4(U), 'VEC2', 5126, 34962), TEXCOORD_1=acc(f4(np.c_[L, G]), 'VEC2', 5126, 34962), COLOR_0=acc((c * 255).round().astype('u1'), 'VEC4', 5121, 34962, norm=True)), indices=acc(F.astype('<u4').ravel()[:, None], 'SCALAR', 5125, 34963), material=len(g['materials']))); g['materials'].append(dict(name=['BAU', 'BAU_HALME'][fl]))
+        # Prüfsumme im Kopf: Godot liest ein Modell nur neu ein, wenn sich die .gltf selbst ändert
         g['buffers'] = [dict(uri=name + '.bin', byteLength=len(bu))]; g['asset']['extras'] = dict(pruef=zlib.crc32(bu)); open(f'{ordner}/{name}.bin', 'wb').write(bu); json.dump(g, open(f'{ordner}/{name}.gltf', 'w')); P = np.concatenate([e[0] for e in E.values()]); info = dict(hi=[round(float(x), 2) for x in P.max(0)], lo=[round(float(x), 2) for x in P.min(0)], tri=int(sum(len(e[3]) for e in E.values()))); print(name, info); return info
 from bauplaene import PLAENE
 import plaene_d, plaene_m, plaene_f   # Dunkeltal, Mauern und Burgen, Frostkrone

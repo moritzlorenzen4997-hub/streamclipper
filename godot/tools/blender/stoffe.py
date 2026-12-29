@@ -1,11 +1,11 @@
 """Oberflächen der Gebäude, in Blender aus echter Geometrie geformt und nahtlos abgelichtet.
 Aufruf: python stoffe.py <Zwischenordner> <schicht> [schicht ...]   (braucht bpy 4.5)
         python stoffe.py <Zwischenordner> packen <assets/bau>
-Schichten: 0 balken 1 putz 2 reet 3 stein 4 bretter 5 schindel 6 glas 7 leinen 8 9 (anderer Helfer) 10 quader 11 moder (stoffe_d.py)
+Schichten: 0 balken 1 putz 2 reet 3 stein 4 bretter 5 schindel 6 glas 7 leinen 8 ziegel 9 schiefer (stoffe_b.py) 10 quader 11 moder (stoffe_d.py)
 Ergebnis: farbe.webp (Bild) und relief.webp (Normale xy, Rauheit z), je 4 x 3 Kacheln"""
 import sys, os, math, numpy as np
 from PIL import Image
-aus = sys.argv[1]; N = 1024; ALLE = 'balken putz reet stein bretter schindel glas leinen frei_8 frei_9 quader moder'.split()
+aus = sys.argv[1]; N = 1024; ALLE = 'balken putz reet stein bretter schindel glas leinen ziegel schiefer quader moder'.split()
 def rausch(seed, fx, fy, steil=1.6, n=N):
     """nahtloses Rauschen; fx, fy: Zahl der Wellen je Kachel, ungleich = gestreckt"""
     g = np.random.default_rng(seed); k = np.fft.fftfreq(n) * n; X, Y = np.meshgrid(k / fx, k / fy); r = np.hypot(X, Y); f = np.fft.ifft2(np.fft.fft2(g.normal(size=(n, n))) / (1 + r ** 2) ** steil * (r > 1e-6)).real; return (f - f.mean()) / f.std()
@@ -139,4 +139,5 @@ if __name__ == '__main__':
             for i, n in enumerate(ALLE): b.paste(Image.open(f'{aus}/{n if os.path.exists(f"{aus}/{n}_{k}.png") else "stein"}_{k}.png'), (i % 4 * N, i // 4 * N))
             b.save(f'{sys.argv[3]}/{z}.webp', quality=90 if k == 'f' else 92, method=6)
     else:
+        from stoffe_b import *          # weitere Schichten
         for n in sys.argv[2:]: globals()[n]()

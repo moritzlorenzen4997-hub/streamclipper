@@ -61,7 +61,7 @@ func stufen_aus(nr: int, aus: bool) -> void:
 		else: _tritt(k)
 func hind(q: Vector2i) -> Array:
 	var o: Array = gitter.get(q, []).duplicate(); var a := _feld(q)
-	if a >= 0: for i in range(stamm_ab[a], stamm_ab[a + 1]): o.append([stamm[i * 3], stamm[i * 3 + 1], stamm[i * 3 + 2], 0.0, 0.0, 12.0])
+	if a >= 0: for i in range(stamm_ab[a], stamm_ab[a + 1]): if stamm[i * 3 + 2] > 0.0: o.append([stamm[i * 3], stamm[i * 3 + 1], stamm[i * 3 + 2], 0.0, 0.0, 12.0])
 	return o
 func _feld(q: Vector2i) -> int:
 	var i := q.x + NF / 2; var j := q.y + NF / 2
@@ -130,7 +130,7 @@ func schieb(p: Vector3, r: float) -> Vector3:
 	var fe := Vector2i(int(floor(p.x / FELD)), int(floor(p.z / FELD))); var fi := _feld(fe)
 	if fi >= 0:
 		for i in range(stamm_ab[fi], stamm_ab[fi + 1]):
-			var ax := p.x - stamm[i * 3]; var az := p.z - stamm[i * 3 + 1]; var am := stamm[i * 3 + 2] + r; var ad := ax * ax + az * az
+			var ax := p.x - stamm[i * 3]; var az := p.z - stamm[i * 3 + 1]; var am := stamm[i * 3 + 2] + r; var ad := ax * ax + az * az; if stamm[i * 3 + 2] <= 0.0: continue     # gefällt
 			if ad < am * am and ad > 1e-6: var aq := am / sqrt(ad); p.x = stamm[i * 3] + ax * aq; p.z = stamm[i * 3 + 1] + az * aq
 	var l = gitter.get(fe)
 	if l == null: return p if Sprengfels.da.is_empty() else Sprengfels.schieb(p, r)

@@ -11,7 +11,7 @@ static var _t := 0.0
 
 # ── Orte ──
 static func bereite(h: Haupt) -> void:
-	q = JSON.parse_string(FileAccess.get_file_as_string("res://daten/neben2.json")); _ort.clear(); _da.clear(); _ab.clear(); _nein.clear()
+	q = JSON.parse_string(FileAccess.get_file_as_string("res://daten/neben2.json")); _ort.clear(); _jo.clear(); _da.clear(); _ab.clear(); _nein.clear()
 	for id in q:
 		var l := []; for i in q[id].schritte.size(): l.append(_stelle(h, id, i))
 		_ort[id] = l
@@ -53,6 +53,13 @@ static func text(id: String) -> String:
 static func _mensch(id: String) -> Dictionary:
 	for b in Leute.L: if b.id == id: return b
 	return {}
+static func gebraucht(id: String) -> bool:
+	for k in S.g.neben: if S.g.neben[k].giver == id and S.neben(k) != 3: return true
+	for k in q:
+		if fertig(k): continue
+		if q[k].g == id: return true
+		if aktiv(k) and _sch(k).get("id", "") == id: return true
+	return false
 static func _tot(id: String) -> bool: return int(S.d.tot.get(id, 0)) < 0
 static func _bei(h: Haupt, id: String) -> Dictionary:
 	if h.kerker == null and h.leute.has(id) and is_instance_valid(h.leute[id]): return {"p": h.leute[id].position, "r": 8.0}
@@ -93,12 +100,32 @@ static func ziele(h: Haupt) -> Array[Dictionary]:
 		if gut and a.art != "brief": z.merge(_brett(h, a.z)); z.t = "Hol dir am Aushang den Lohn ab"
 		elif a.art == "brief": z.merge(_brett(h, a.was if not gut else a.z))
 		elif a.art == "jagd":
-			var o = W.ort("rolf") if a.was in ["gauner", "brand"] and Leute.tal(a.z) == "E" else null
-			if o == null: for x in W.info.poi: if x.get("feind", "") == a.was and W.ORD[W.zone(x.x, x.z)] == Leute.tal(a.z): o = x; break
-			if o != null: z.merge(_kreis(Vector3(o.x, 0, o.z), 50.0, a.id))
+			z.merge(_kreis(_jagdort(h, a), 50.0, a.id))
 		aus.append(z)
 	return aus
 # Leute in der Nähe, die noch einen neuen Auftrag haben
+# Revier zu einem Jagdzettel: ein bekanntes Lager oder eine feste Stelle in der Wildnis vor dem Dorf
+static var _jo := {}
+static func _jagdort(h: Haupt, a: Dictionary) -> Vector3:
+	if _jo.has(a.id): return _jo[a.id]
+	var tal := Leute.tal(a.z); if tal == "H": tal = "E"
+	var o = W.ort("rolf") if a.was in ["gauner", "brand"] and tal == "E" else null
+	if o == null: for x in W.info.poi: if x.get("feind", "") == a.was and W.ORD[W.zone(x.x, x.z)] == tal: o = x; break
+	if o != null: _jo[a.id] = Vector3(o.x, W.HL(o.x, o.z), o.z); return _jo[a.id]
+	var d := h._dorfdaten(a.z); var c := Vector3(d.v[0], 0, d.v[1]); var r := RandomNumberGenerator.new(); r.seed = hash(str(a.z) + str(a.was)); var orte: Array = W.info.zonen + W.info.weiler + W.info.get("staedte", []); var best := h._platz(c + Vector3(110, 0, 0))
+	for i in 80:
+		var w := r.randf() * TAU; var q := c + Vector3(cos(w), 0, sin(w)) * r.randf_range(120.0, 230.0); if absf(q.x) > 1400.0 or absf(q.z) > 1400.0 or W.HL(q.x, q.z) < 1.2 or W.steil(q.x, q.z) < 0.85 or not W.frei(q.x, q.z, 2.0) or W.ORD[W.zone(q.x, q.z)] != tal: continue
+		if orte.any(func(e): return e.has("v") and Vector2(e.v[0] - q.x, e.v[1] - q.z).length() < float(e.get("r", 40)) + 45.0): continue
+		if Navi.weg(c, q).size() == 0: continue
+		best = q; break
+	best.y = W.HL(best.x, best.z); _jo[a.id] = best; return best
+# Im Revier ist immer genug Wild für den Zettel
+static func _jagd(h: Haupt) -> void:
+	for a in S.d.aushang:
+		if a.art != "jagd" or int(a.n) >= int(a.need): continue
+		var o := _jagdort(h, a); var d := o.distance_to(h.held.position); if d > 85.0 or d < 24.0: continue
+		var da := 0; for w in h.wesen: if w.art == a.was and w.lebt() and w.position.distance_squared_to(o) < 3600.0: da += 1
+		for i in mini(int(a.need) - int(a.n) - da, 6): var p := h._platz(o + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (5.0 + i * 2.0)); if p.distance_to(h.held.position) > 18.0: h.setze(a.was, p)
 static func offen(h: Haupt) -> Array:
 	var aus := []; if h.kerker: return aus
 	for b in h.leute.values(): if is_instance_valid(b) and _zeichen(b) == "!": aus.append({"n": b.b.n, "p": b.position})
@@ -260,7 +287,7 @@ static func takt(h: Haupt, dt: float) -> void:
 		elif a.has("lauf"): _welle(h, k, a, dt)
 	_t += dt; if _t < 0.4: return
 	_t = 0.0; if h.zustand != "spiel": return
-	if h.kerker == null: _marken(h)
+	if h.kerker == null: _marken(h); _jagd(h)
 	for k in q: if aktiv(k): _pruef(h, k)
 static func _marken(h: Haupt) -> void:
 	for b in h.leute.values():

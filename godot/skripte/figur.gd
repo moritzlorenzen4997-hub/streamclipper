@@ -23,10 +23,26 @@ var _go := Vector3.INF
 var _gv := -1.0
 var _wunsch := 1.0
 
+# Hub: manche Bewegungen (Knien, Rollen, Ausfallschritt) ragen unter den Fußpunkt; die Tabelle aus tools/hub_messen.gd hebt sie an
+static var hube := {}
+var _hub := {}
+var _koerper: Node3D
+var _vier := false            # Vierbeiner neigen sich mit dem Hang
+var _neig := Quaternion.IDENTITY
+func hub(dt: float) -> void:
+	var y := 0.0
+	if _hub.has(akt) and ap.assigned_animation == akt:
+		var l: Array = _hub[akt]; var u := clampf(ap.current_animation_position / ap.get_animation(akt).length if ap.is_playing() else 1.0, 0.0, 1.0) * 8.0; var i := mini(7, int(u)); y = lerpf(l[i], l[i + 1], u - i) * 0.01 * _koerper.scale.y
+	_koerper.position.y = lerpf(_koerper.position.y, y, 1.0 - exp(-dt * 22.0))
+	if not _vier: return
+	var o := global_position; var n := Vector3.UP if W.kerker else W.nrm(o.x, o.z); n = global_basis.orthonormalized().inverse() * n; if n.y < 0.5: n = Vector3.UP
+	_neig = _neig.slerp(Quaternion(Vector3.UP, n.normalized()), 1.0 - exp(-dt * 9.0)); var g := _koerper.scale; _koerper.basis = Basis(_neig).scaled_local(g)
+
 static func neu(n: String, gr := 1.0) -> Figur:
 	var f := Figur.new()
 	if not lager.has(n): lager[n] = load("res://assets/" + n + ".gltf")
-	var s: Node3D = lager[n].instantiate(); f.add_child(s); s.scale = Vector3.ONE * gr
+	var s: Node3D = lager[n].instantiate(); f.add_child(s); s.scale = Vector3.ONE * gr; f._koerper = s; f._vier = n.begins_with("tiere/") and not n.ends_with("huhn")
+	if hube.is_empty(): hube = JSON.parse_string(FileAccess.get_file_as_string("res://assets/hub.json"))
 	f.sk = s.find_children("*", "Skeleton3D", true, false)[0]; f.ap = s.get_node_or_null("AnimationPlayer")
 	for m in s.find_children("*", "MeshInstance3D", true, false):
 		f.netze.append(m); m.extra_cull_margin = 1.5
@@ -40,6 +56,7 @@ static func neu(n: String, gr := 1.0) -> Figur:
 	else: for k in f.ap.get_animation_list(): if k in SCHLEIFE: f.ap.get_animation(k).loop_mode = Animation.LOOP_LINEAR
 	if gangarten.is_empty(): gangarten = JSON.parse_string(FileAccess.get_file_as_string("res://assets/gang.json"))
 	if n != "alt/held": f._gang = gangarten.get("mensch" if f.mensch else n, {}); f.set_meta("gross", gr)
+	f._hub = hube.get("mensch" if f.mensch else n, {})
 	f._fleck(gr); f.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; f.ap.playback_default_blend_time = 0.18
 	return f
 
@@ -118,7 +135,7 @@ func schritt(dt: float, d := 0.0) -> void:
 			if mensch and akt in ["lauf", "lauff"] and _gv > 2.4 * gr and ap.has_animation("renn"): ap.play("renn"); akt = "renn"
 			ap.speed_scale = clampf(_gv / (float(_gang[akt]) * gr), 0.45, 1.75)
 	else: _go = global_position; _gv = -1.0
-	ap.advance(_acc); if _rv != Vector2.ZERO or _ruck != Vector2.ZERO: _feder(_acc)
+	ap.advance(_acc); hub(_acc); if _rv != Vector2.ZERO or _ruck != Vector2.ZERO: _feder(_acc)
 	fleck.visible = fleck_an and not has_meta("gm") and d < 45.0
 	if fleck.visible: var o := fleck.get_parent_node_3d().global_position; fleck.global_position = Vector3(o.x, W.H(o.x, o.z) + 0.06, o.z); var n := Vector3.UP if W.kerker else W.nrm(o.x, o.z); fleck.global_basis = Basis(Quaternion(Vector3.UP, n))
 	if kopf and d < 14.0:

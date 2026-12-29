@@ -20,5 +20,5 @@ void fragment() {
 	float fz = frost(wo.z) * smoothstep(0.35, 0.75, wo.w) * smoothstep(0.30, 0.65, ao); if (fz > 0.01) { c = mix(c, vec3(0.78, 0.83, 0.90) * (0.85 + 0.3 * t.g), fz * 0.94); rau = mix(rau, 0.75, fz); }
 	c *= 1.0 - 0.72 * russ; if (bild == 6.0) sp = 0.6;
 	ALBEDO = c * mix(0.74, 1.0, smoothstep(0.05, 0.65, ao)); AO = ao; AO_LIGHT_AFFECT = 0.25; ROUGHNESS = rau; SPECULAR = sp;
-	if (glut > 0.0 && russ < 0.5) { float an = glut > 3.5 ? 1.0 : nacht * (glut > 2.0 ? 1.0 : step(0.24, gz)); vec2 q = UV * vec2(8.0, 6.25); float blei = smoothstep(0.012, 0.05, t.g); EMISSION = vec3(1.0, 0.50, 0.17) * an * blei * (glut > 2.0 ? 5.0 : 0.55 + 0.9 * t.g * 4.0) * (0.75 + 0.25 * sin(TIME * 1.7 + gz * 40.0) * sin(TIME * 2.9 + gz * 9.0)); }
+	if (glut > 0.0 && russ < 0.5) { float an = glut > 3.5 ? 1.0 : nacht * (glut > 2.0 ? 1.0 : step(0.24, gz)); vec2 q = UV * vec2(8.0, 6.25); float blei = smoothstep(0.012, 0.05, t.g); EMISSION = vec3(1.0, 0.50, 0.17) * an * blei * (glut > 3.5 ? 1.3 : glut > 2.0 ? 5.0 : 0.55 + 0.9 * t.g * 4.0) * (0.75 + 0.25 * sin(TIME * 1.7 + gz * 40.0) * sin(TIME * 2.9 + gz * 9.0)); }
 }

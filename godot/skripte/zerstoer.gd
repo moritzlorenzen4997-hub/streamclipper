@@ -87,13 +87,14 @@ func _heil(nr: int) -> void:
 	if h.lose: h.lose.fort(nr, false)
 
 # ── Zerlegen ──
-static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int) -> Array:
+static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int, masstab := 1.0, stoff := "stein", bilder := []) -> Array:
 	# Dreiecke unterteilen, bis sie klein genug sind, und nach Zellen sammeln. Läuft im Nebenfaden.
 	var zs := {}; var ra := FastNoiseLite.new(); ra.seed = saat; ra.frequency = 0.8 / kante
 	for s in fl.size():
-		var a: Array = fl[s]; var V: PackedVector3Array = a[0]; var N: PackedVector3Array = a[1]; var T: PackedFloat32Array = a[2]; var C: PackedColorArray = a[3] if a[3] != null else PackedColorArray(); var U: PackedVector2Array = a[4]; var U2: PackedVector2Array = a[5] if a[5] != null else PackedVector2Array(); var I: PackedInt32Array = a[12]
+		var a: Array = fl[s]; var V: PackedVector3Array = a[0]; var N: PackedVector3Array = a[1]; var T: PackedFloat32Array = a[2]; var C: PackedColorArray = a[3] if a[3] != null else PackedColorArray(); var U: PackedVector2Array = a[4]; var U2: PackedVector2Array = a[5] if a[5] != null else PackedVector2Array(); var I: PackedInt32Array = a[12]; var sch := Masse.schalen(V, I); var halm: bool = bilder[s] == 2
 		for i in range(0, I.size(), 3):
-			var st := []; var d := []
+			var st := []; var d := []; var sw: int = sch.von[i / 3]; var zu: bool = not sch.offen.has(sw); var bi := roundi(U2[I[i]].x) if bilder[s] == 1 and U2.size() else -1
+			var dick: bool = not halm and (zu or (sch.box[sw] as AABB).size.length() * masstab > (0.9 if bilder[s] == 1 else 0.15))
 			for q in 3: var e := I[i + q]; d.append([V[e], N[e], Plane(T[e * 4], T[e * 4 + 1], T[e * 4 + 2], T[e * 4 + 3]) if T.size() else Plane(1, 0, 0, 1), U[e] if U.size() else Vector2.ZERO, C[e] if C.size() else Color.WHITE, U2[e] if U2.size() else Vector2.ZERO])
 			st.append(d); var n := 0
 			while st.size():
@@ -103,24 +104,30 @@ static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int) -> Array:
 				var c: Vector3 = (t[0][0] + t[1][0] + t[2][0]) / 3.0; var w := ra.get_noise_3dv(c) * 0.9; var k := Vector3i(((c + Vector3(w, w * 0.35, -w) * kante) / zelle).floor())
 				if not zs.has(k): zs[k] = {}
 				if not zs[k].has(s): zs[k][s] = []
-				zs[k][s].append(t)
-	var aus := []
+				zs[k][s].append(t); if dick: t.append([s * 100000 + sw, not zu, bi])
+	var aus := []; var gr := 0.0; for s in fl.size(): gr = maxf(gr, AABB(fl[s][0][0], Vector3.ZERO).merge(_huelle(fl[s][0])).size.length())
 	for k in zs:
 		# flacher Kasten in der Ebene des Stücks: Wände und Dachteile sind Platten, keine Klötze
 		var unten := 1e9; var oben := -1e9; var zahl := 0; var no := Vector3.ZERO
 		for s in zs[k]: for t in zs[k][s]:
 			zahl += 1; var kr: Vector3 = (t[1][0] - t[0][0]).cross(t[2][0] - t[0][0]); no += kr if kr.dot(no) >= 0.0 else -kr
-			for e in t: unten = minf(unten, e[0].y); oben = maxf(oben, e[0].y)
+			for e in t.slice(0, 3): unten = minf(unten, e[0].y); oben = maxf(oben, e[0].y)
 		no = no.normalized() if no.length() > 1e-6 else Vector3.UP; var qx := (Vector3.UP if absf(no.y) < 0.8 else Vector3.RIGHT).cross(no).normalized(); var ba := Basis(qx, no, qx.cross(no)); var inv := ba.transposed()
+		var ke := []; for s in zs[k]: for t in zs[k][s]: if t.size() > 3: ke.append([t, t[3][0], t[3][1], t[3][2]])
+		var ker := Masse.kern(ke, masstab, stoff, gr); if ker.size(): zs[k][fl.size()] = ker
+		for s in zs[k]: for t in zs[k][s]: t.resize(3)
 		var lo := Vector3.ONE * 1e9; var hi := -lo
 		for s in zs[k]: for t in zs[k][s]: for e in t: var x: Vector3 = inv * e[0]; lo = lo.min(x); hi = hi.max(x)
 		var mi := (lo + hi) * 0.5; var fe := {}
 		for s in zs[k]:
 			var v := PackedVector3Array(); var n := PackedVector3Array(); var g := PackedFloat32Array(); var u := PackedVector2Array(); var c := PackedColorArray(); var u2 := PackedVector2Array()
 			for t in zs[k][s]: for e in t: var tg: Vector3 = inv * Vector3(e[2].x, e[2].y, e[2].z); v.append(inv * e[0] - mi); n.append(inv * e[1]); g.append_array([tg.x, tg.y, tg.z, e[2].d]); u.append(e[3]); c.append(e[4]); u2.append(e[5])
-			fe[s] = [v, n, g, u, c if fl[s][3] != null else null, u2 if fl[s][5] != null else null]
+			var kn: bool = s == fl.size(); fe[s] = [v, n, g, u, c if kn or fl[s][3] != null else null, u2 if kn or fl[s][5] != null else null]
 		aus.append({"f": fe, "m": ba * mi, "b": ba, "hb": (hi - lo) * 0.5, "y": unten, "o": oben, "z": zahl})
 	aus.sort_custom(func(a, b): return a.hb.x * a.hb.y + a.hb.z * a.hb.y + a.hb.x * a.hb.z > b.hb.x * b.hb.y + b.hb.z * b.hb.y + b.hb.x * b.hb.z); return aus
+static func _huelle(v: PackedVector3Array) -> AABB:
+	var b := AABB(v[0], Vector3.ZERO); for p in v: b = b.expand(p)
+	return b
 func _beid(m: Material, russ: bool) -> Material:
 	if not m is BaseMaterial3D: return Bauwerk.bruch(m)
 	if not _mat2.has(m):
@@ -135,8 +142,11 @@ func zerlege(name: String, haus: bool, dann: Callable) -> void:
 		var a := m.surface_get_arrays(s); if a[2] == null: a[2] = PackedFloat32Array()
 		if a[4] == null: a[4] = PackedVector2Array()
 		fl.append(a)
-	var g := m.get_aabb().size; var ze := Vector3(maxf(1.9, g.x / 4.0), 1.55, maxf(1.9, g.z / 4.0)) if haus else (g / 2.0).max(Vector3.ONE * 0.28); var ka := 1.1 if haus else maxf(0.22, g.length() * 0.22); var erg := []
-	_auftrag.append([WorkerThreadPool.add_task(func(): erg.append(_teile(fl, ze, ka, hash(name)))), erg, name, m, dann, haus])
+	var g := m.get_aabb().size; var ze := Vector3(maxf(1.9, g.x / 4.0), 1.55, maxf(1.9, g.z / 4.0)) if haus else (g / 2.0).max(Vector3.ONE * 0.28); var ka := 1.1 if haus else maxf(0.22, g.length() * 0.22); var erg := []; var bi := []; var ma := 1.0
+	for s in m.get_surface_count(): var mt := m.surface_get_material(s); bi.append(1 if mt == Bauwerk.fest and mt else 2 if mt == Bauwerk.halme and mt else 0)
+	for o in W.info.obj: if o[0] == name: ma = float(o[5]); break
+	var stoff: String = KLEIN.get(name.get_file(), ["holz" if name.contains("holz") or name.contains("wood") or name.contains("boot") else "sack" if name.contains("tent") else "stein"])[0]
+	_auftrag.append([WorkerThreadPool.add_task(func(): erg.append(_teile(fl, ze, ka, hash(name), ma, stoff, bi))), erg, name, m, dann, haus])
 func _fertig() -> void:
 	# Netze der Stücke über mehrere Bilder verteilt anlegen
 	var ende := Time.get_ticks_usec() + 3000
@@ -149,7 +159,7 @@ func _fertig() -> void:
 				if t.has("mesh"): continue
 				if Time.get_ticks_usec() > ende: return
 				var am := ArrayMesh.new()
-				for s in t.f: var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = t.f[s][0]; f[1] = t.f[s][1]; f[2] = t.f[s][2]; f[4] = t.f[s][3]; f[3] = t.f[s][4]; f[5] = t.f[s][5]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); am.surface_set_material(am.get_surface_count() - 1, _beid(a[3].surface_get_material(s), a[5]))
+				for s in t.f: var f := []; f.resize(Mesh.ARRAY_MAX); f[0] = t.f[s][0]; f[1] = t.f[s][1]; f[2] = t.f[s][2]; f[4] = t.f[s][3]; f[3] = t.f[s][4]; f[5] = t.f[s][5]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f); am.surface_set_material(am.get_surface_count() - 1, Bauwerk.kern() if s >= a[3].get_surface_count() else _beid(a[3].surface_get_material(s), a[5]))
 				t["mesh"] = am; t.erase("f")
 			_bruch[a[2]] = a[1][0]
 		_auftrag.erase(a); a[4].call(_bruch[a[2]]); return
@@ -261,7 +271,8 @@ func _brich(nr: int, q: Vector3, wucht: float, vom_held: bool) -> void:
 	staerke.erase(nr); stand().o[str(nr)] = int(S.d.tag); h.u.weg[nr] = true; Boden.neu(wo.origin); Navi.neu(wo.origin)
 	if vom_held: S.d["zerstoert"] = int(S.d.get("zerstoert", 0)) + 1
 	_klang(a[0], wo.origin, 1.0); if a[0] == "holz": Ton.bei("ast", wo.origin, 0.8)
-	h.fx("staub", wo.origin + Vector3(0, 0.4, 0)); if vom_held: _beute(String(a[3]), wo.origin)
+	h.fx("staub", wo.origin + Vector3(0, 0.4, 0)); if a[0] in ["holz", "stein", "stroh"]: Masse.wirf(h, wo.origin + Vector3(0, 0.4, 0), a[0], wucht * 0.5)
+	if vom_held: _beute(String(a[3]), wo.origin)
 	zerlege(o[0], false, func(ts):
 		_nimm(nr); var z := 0
 		for t in ts:
@@ -286,17 +297,19 @@ func _aufbau(nr: int, ts: Array, steht) -> Dictionary:
 		if (not _bleibt(ts[i], s)) if steht == null else not steht.has(i): continue
 		var k := _knoten(ts[i], w.wo, s); n.add_child(k); w.st[i] = k; _hind_an(w, i)
 		if steht != null: _hell(k, m, true)
+	if _wohn(o[0]): var di := Masse.dielen(m.get_aabb().size.x * s * 0.36, m.get_aabb().size.z * s * 0.36); di.position = w.wo.origin + Vector3(0, 0.14, 0); di.rotation.y = o[4]; n.add_child(di)
 	if steht == null: _schutt(nr, n)
 	_bn = true; return w
+static func _wohn(n: String) -> bool: return n.contains("haus_") or n.contains("langhaus") or n.contains("taverne") or n.contains("halle")
 # solange nichts gebrannt hat, tragen die Stücke die Farben des Hauses
 func _hell(k: MeshInstance3D, m: Mesh, an: bool) -> void:
 	for i in k.mesh.get_surface_count():
-		var x = null
+		var x = null; if k.mesh.surface_get_material(i) == Bauwerk.kaputt: k.set_surface_override_material(i, Bauwerk.heil if an else null); continue
 		if an: for q in m.get_surface_count(): if _mat2.get(m.surface_get_material(q)) == k.mesh.surface_get_material(i): x = _sauber(m.surface_get_material(q)); break
 		k.set_surface_override_material(i, x)
 var _mat3 := {}
 func _sauber(m: Material) -> Material:
-	if not m is BaseMaterial3D: return Bauwerk.bruch(m)
+	if not m is BaseMaterial3D: return Bauwerk.heil if m == Bauwerk.fest else m
 	if not _mat3.has(m): var d: BaseMaterial3D = m.duplicate(); d.cull_mode = BaseMaterial3D.CULL_DISABLED; _mat3[m] = d
 	return _mat3[m]
 # Hindernis für stehende Wandstücke am Boden, damit man durch die Bresche, aber nicht durch die Wand kommt
@@ -336,7 +349,7 @@ func _reiss(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
 		var t: Dictionary = w.ts[i]; var x: Vector3 = (w.wo * Transform3D(t.b, t.m)).affine_inverse() * q; var u: Vector3 = (x - x.clamp(-t.hb, t.hb)) * float(w.s); var d := u.length(); if d > rb * 1.8: continue
 		if d > rb: _hell(w.st[i], m, false); continue
 		var c: Vector3 = w.wo * t.m; var v := c - q; v.y = maxf(0.0, v.y) + 0.5; z += 1; plan.append([nr, i, _t + d * 0.02, v.normalized() * (2.0 + 6.5 * kraft * (1.0 - d / rb))])
-	var mi := q; Ton.bei("stein_zerfall", mi, 0.8); h.wetter._an(h.wetter._naechst("s", h.wetter.staub), mi); w["held"] = vom_held; w["mitte"] = q; w["pruef"] = _t + 0.12
+	var mi := q; Ton.bei("stein_zerfall", mi, 0.8); h.wetter._an(h.wetter._naechst("s", h.wetter.staub), mi); Masse.wirf(h, q, "stein", 2.0 + 2.0 * kraft); Masse.wirf(h, q, "holz", 2.0 + 2.0 * kraft); w["held"] = vom_held; w["mitte"] = q; w["pruef"] = _t + 0.12
 # Leichter Schaden: das getroffene Stück sitzt schief in der Wand, bekommt Ruß ab und fällt nach mehreren Treffern heraus.
 # Unter der nötigen Stufe bleiben alle tragenden Teile an ihrem Platz, das Haus stürzt also nie ein.
 var _anz := 0.0
@@ -409,9 +422,11 @@ func _nachgeben() -> void:
 # untere Mauerreste bleiben stehen: bei jedem Haus dieselben
 func _bleibt(t: Dictionary, s: float) -> bool: return t.o * s < 2.3 and (t.o - t.y) * s > 0.5 and t.y * s < 0.8 and absi(hash(Vector3i(t.m * 10.0))) % 10 < 7
 func _schutt(nr: int, n: Node3D) -> void:
+	var na: String = W.info.obj[nr][0]; var gg := maass(nr); Masse.schutt(n, _wo(nr), gg, ["stein", "stein", "ziegel"] if na.contains("mauer") or na.contains("burg") or na.contains("turm") else ["stein", "lehm", "holz", "stroh"], clampi(int(gg.x * gg.z * 1.6), 60, 220), nr, W.H)
 	var s := float(W.info.obj[nr][5]); var r := RandomNumberGenerator.new(); r.seed = nr; var wo := _wo(nr)
-	for i in 3:
-		var g := maass(nr); var p := wo * (Vector3(r.randf_range(-0.28, 0.28) * g.x, 0, r.randf_range(-0.28, 0.28) * g.z) / s); p.y = W.H(p.x, p.z) - 0.1; var m := MeshInstance3D.new(); m.mesh = h.u.modell(["dinge/stone_pile", "dinge/plank_pile_big_01", "dinge/stone_pile"][i]); m.position = p; m.rotation = Vector3(r.randf_range(-0.12, 0.12), r.randf() * TAU, 0); m.scale = Vector3.ONE * r.randf_range(0.8, 1.2); m.visibility_range_end = 130.0; n.add_child(m)
+	for i in 14:
+		# große Brocken zwischen den kleinen
+		var p := wo * (Vector3(r.randf_range(-0.42, 0.42) * gg.x, 0, r.randf_range(-0.42, 0.42) * gg.z) / s); var ar: String = ["stein", "stein", "holz", "lehm"][i % 4]; var k := r.randf_range(2.0, 3.4) * (0.55 if ar == "lehm" else 1.0); p.y = W.H(p.x, p.z) + 0.06 * k; var m := MeshInstance3D.new(); m.mesh = Masse.brocken(ar, i % 5); m.position = p; m.rotation = Vector3(r.randf_range(-0.35, 0.35), r.randf() * TAU, r.randf_range(-0.35, 0.35)); m.scale = Vector3.ONE * k * (Vector3(1.6, 1.4, 1.0) if ar == "holz" else Vector3.ONE); m.visibility_range_end = 90.0; n.add_child(m)
 	# Qualm und Glut, solange es frisch ist
 	if int(stand().o.get(str(nr), -9)) >= int(S.d.tag) - 1:
 		var c: CPUParticles3D = h.wetter._wolke(14, 5.0, Color(0.13, 0.12, 0.12, 0.42), 3.6, 0.6, 1.6, 0.5, 20.0, 0.0); h.wetter.remove_child(c); n.add_child(c); c.one_shot = false; c.position = wo.origin + Vector3(0, 0.6, 0); c.emission_sphere_radius = 1.8; c.emitting = true; c.visibility_range_end = 120.0
