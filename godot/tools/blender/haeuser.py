@@ -6,25 +6,30 @@ import sys, json, math, random, numpy as np
 import bpy  # macht mathutils verfügbar
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-HOLZ, PUTZ, REET, STEIN, BRETT, SCHINDEL, GLAS, LEINEN = range(8); KACHEL = [1.25, 2.6, 1.4, 1.8, 1.6, 1.7, 1.0, .8]
+HOLZ, PUTZ, REET, STEIN, BRETT, SCHINDEL, GLAS, LEINEN = range(8); QUADER, MODER = 10, 11; KACHEL = [1.25, 2.6, 1.4, 1.8, 1.6, 1.7, 1.0, .8, 1.8, 1.8, 2.4, 1.25]
+# Lage der einzelnen Steine im Bild 10 (u0, v0, u1, v1), ausgegeben von stoffe_d.py
+STEINE = [[0.022, 0.829, 0.195, 0.988], [0.219, 0.829, 0.52, 0.988], [0.543, 0.829, 0.736, 0.988], [0.76, 0.829, 0.999, 0.988], [0.141, 0.677, 0.474, 0.806], [0.497, 0.677, 0.772, 0.806], [0.795, 0.677, 1.117, 0.806], [0.056, 0.503, 0.297, 0.654], [0.321, 0.503, 0.558, 0.654], [0.582, 0.503, 0.773, 0.654], [0.796, 0.503, 1.032, 0.654], [0.156, 0.337, 0.508, 0.48], [0.532, 0.337, 0.753, 0.48], [0.776, 0.337, 1.133, 0.48], [0.145, 0.163, 0.33, 0.313], [0.353, 0.163, 0.654, 0.313], [0.678, 0.163, 0.91, 0.313], [0.934, 0.163, 1.122, 0.313], [0.126, 0.012, 0.355, 0.139], [0.378, 0.012, 0.587, 0.139], [0.61, 0.012, 0.818, 0.139], [0.842, 0.012, 1.103, 0.139]]
 v3 = lambda *a: np.array(a, float)
 def einheit(v): v = np.asarray(v, float); return v / max(1e-9, np.linalg.norm(v))
 class Bau:
-    rw = .35
+    rw = .35; fasemin = .036      # darunter (zweitkleinstes halbes Maß) keine gebrochenen Kanten
     grob = False      # leichte Fassung: Ferne, Schatten, Zerstörung
     def __init__(s, saat, putz=(1, 1, 1), holz=(1, 1, 1), reet=(1, 1, 1), stein=(1, 1, 1)):
         s.saat = saat; s.r = random.Random(saat); s.g = np.random.default_rng(saat); s.T = {0: [], 1: []}; s.ton = {HOLZ: holz, PUTZ: putz, REET: reet, STEIN: stein, BRETT: holz, SCHINDEL: (1, 1, 1), GLAS: (1, 1, 1), LEINEN: (1, 1, 1)}; s.ph = s.g.uniform(0, 6.3, 12)
     def dazu(s, P, N, U, F, bild, ton=None, leucht=0.0, fl=0):
-        P = np.asarray(P, float); n = len(P); c = np.asarray(ton if ton is not None else (1, 1, 1), float) * s.ton[bild]; s.T[fl].append([P, np.asarray(N, float), np.asarray(U, float), np.asarray(F, int), np.broadcast_to(c, (n, 3)).copy(), np.full(n, float(bild)), np.full(n, float(leucht))])
+        P = np.asarray(P, float); n = len(P); c = np.asarray(ton if ton is not None else (1, 1, 1), float) * np.asarray(s.ton.get(bild, (1, 1, 1)), float); s.T[fl].append([P, np.asarray(N, float), np.asarray(U, float), np.asarray(F, int), np.broadcast_to(c, (n, 3)).copy(), np.full(n, float(bild)), np.full(n, float(leucht))])
     def zufall(s, d=.14): a = 1 + s.r.uniform(-d, d); return np.array([a * (1 + s.r.uniform(-.03, .03)), a, a * (1 + s.r.uniform(-.04, .02))])
     def wind(s, p, k=1.0): """sanfte Unregelmäßigkeit über das ganze Haus"""; p = np.asarray(p); return np.sin(p[..., 0] * .9 * k + s.ph[0]) * np.cos(p[..., 2] * .8 * k + s.ph[1]) * .6 + np.sin(p[..., 0] * 2.3 * k + p[..., 2] * 1.7 * k + s.ph[2]) * .4
+    def steinbild(s, p, a, hm):
+        """einzelner Mauerstein: jede Seite zeigt genau einen Stein des Bildes, ohne fremde Fugen; p im Kasten, a = Achse der Seite"""
+        u0, v0, u1, v1 = s.r_stein; b, c = (a + 1) % 3, (a + 2) % 3; b, c = (b, c) if hm[b] >= hm[c] else (c, b); l = min(1, hm[b] / max(hm[c], .01) / 1.6); return [u0 + (u1 - u0) * (.5 + p[b] / hm[b] * .5 * l), v0 + (v1 - v0) * (.5 + p[c] / hm[c] * .5)]
     # Quader mit gebrochenen Kanten: x-Achse, y-Achse, halbe Maße
     def quader(s, m, ax, ay, hm, bild=HOLZ, ton=None, fase=.018, wack=0.0, ohne='', kachel=None):
         if s.grob:
             l = sorted(hm)
             if bild != GLAS and (l[1] < .056 or l[2] < .13): return
             return s.leiste(m, ax, ay, hm, bild, ton, ohne)
-        if sorted(hm)[1] < .036: return s.leiste(m, ax, ay, hm, bild, ton, ohne)
+        if sorted(hm)[1] < s.fasemin: return s.leiste(m, ax, ay, hm, bild, ton, ohne)
         ax = einheit(ax); az = einheit(np.cross(ax, ay)); ay = np.cross(az, ax); R = np.stack([ax, ay, az]); hm = np.asarray(hm, float); f = min(fase, hm.min() * .45); K = kachel or KACHEL[bild]; o = s.g.random(2) * 7; P = []; N = []; U = []; F = []; ix = {}
         W = s.g.uniform(-wack, wack, (2, 2, 2, 3))
         for a in range(3):
@@ -33,6 +38,7 @@ class Bau:
                 for sb in (-1, 1):
                     for sc in (-1, 1):
                         p = np.zeros(3); p[a] = sg * hm[a]; p[b] = sb * (hm[b] - f); p[c] = sc * (hm[c] - f); n = np.zeros(3); n[a] = sg; q = [0, 0, 0]; q[a] = sg; q[b] = sb; q[c] = sc; ix[(a, *q)] = len(P); p = p + W[(q[0] + 1) // 2, (q[1] + 1) // 2, (q[2] + 1) // 2]; P.append(p); N.append(n); k = p + np.array([0, hm[0] * .37, 0]); U.append([(p[0] if a != 0 else p[2]) / K + o[0], (p[1] + (hm[1] + hm[2]) * 1.3 if a == 2 else p[2] if a == 1 else p[1]) / K + o[1]])
+        if bild == QUADER and hm.max() < .95: s.r_stein = s.r.choice(STEINE); U = [s.steinbild(P[i], a, hm) for (a, *_), i in sorted(ix.items(), key=lambda k: k[1])]
         def fl(l):
             p = [P[i] for i in l]; n = np.cross(p[1] - p[0], p[2] - p[0]); m_ = sum(N[i] for i in l)
             if n @ m_ < 0: l = l[::-1]
@@ -56,14 +62,14 @@ class Bau:
                     fl(l)
         N2 = np.array(N) + np.sign(np.array(P)) * .16; N2 /= np.linalg.norm(N2, axis=1, keepdims=True); s.dazu(np.array(P) @ R + m, N2 @ R, U, F, bild, ton if ton is not None else s.zufall())
     def leiste(s, m, ax, ay, hm, bild, ton, ohne=''):
-        ax = einheit(ax); az = einheit(np.cross(ax, ay)); ay = np.cross(az, ax); R = np.stack([ax, ay, az]); P = []; N = []; U = []; F = []; o = s.g.random(2) * 7; K = KACHEL[bild]
+        ax = einheit(ax); az = einheit(np.cross(ax, ay)); ay = np.cross(az, ax); R = np.stack([ax, ay, az]); P = []; N = []; U = []; F = []; o = s.g.random(2) * 7; K = KACHEL[bild]; stein = bild == QUADER and max(hm) < .95; s.r_stein = s.r.choice(STEINE) if stein else None
         for a in range(3):
             b, c = (a + 1) % 3, (a + 2) % 3
             if a == 0 and hm[0] > hm[1] * 6: continue            # Stirnseiten langer Leisten sieht man nicht
             for sg in (-1, 1):
                 if s.grob and (a == 1 and sg < 0 and 'hinten' in ohne): continue
                 k = len(P)
-                for sb, sc in ((-1, -1), (1, -1), (1, 1), (-1, 1)): p = np.zeros(3); p[a] = sg * hm[a]; p[b] = sb * hm[b]; p[c] = sc * hm[c]; n = np.zeros(3); n[a] = sg; n[b] = sb * s.rw; n[c] = sc * s.rw; P.append(p); N.append(n / np.linalg.norm(n)); U.append([p[0] / K + o[0], (p[1] + p[2]) / K + o[1]])
+                for sb, sc in ((-1, -1), (1, -1), (1, 1), (-1, 1)): p = np.zeros(3); p[a] = sg * hm[a]; p[b] = sb * hm[b]; p[c] = sc * hm[c]; n = np.zeros(3); n[a] = sg; n[b] = sb * s.rw; n[c] = sc * s.rw; P.append(p); N.append(n / np.linalg.norm(n)); U.append(s.steinbild(p, a, hm) if stein else [(p[0] if a else p[1]) / K + o[0], (p[2] if a < 2 else p[1]) / K + o[1]])
                 F += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
         P = np.array(P) @ R + m; N = np.array(N) @ R; s.dazu(P, N, U, s.richt(P, N, np.array(F)), bild, ton if ton is not None else s.zufall())
     def balken(s, a, b, br=.16, ti=.14, oben=(0, 1, 0), bild=HOLZ, ton=None, wack=.008, fase=.02, ohne=''):
@@ -228,7 +234,7 @@ class Bau:
         for i in range(round(2 * L / .5)): x = -L + (i + .5) * 2 * L / round(2 * L / .5); p = lin(np.array([x]), np.array([0.]), 1, np.array([dick]))[0]; [s.quader(p + Q * sg * .10 + o * (.02 - .10 * st * .5), A, einheit(Q * sg - o * st), (.27, .15, .02), SCHINDEL, s.zufall(.15), .006) for sg in (-1, 1)]
     def schlot(s, x, z, y0, y1, w=.42):
         for a, b, n in (((x - w, z + w), (x + w, z + w), (0, 0, 1)), ((x + w, z - w), (x - w, z - w), (0, 0, -1)), ((x + w, z + w), (x + w, z - w), (1, 0, 0)), ((x - w, z - w), (x - w, z + w), (-1, 0, 0))): a = v3(a[0], y0, a[1]); b = v3(b[0], y0, b[1]); q = einheit(b - a); s.feld([a, b, b + v3(0, y1 - y0, 0), a + v3(0, y1 - y0, 0)], STEIN, .4, aussen=n, uv=lambda u, v, P, q=q: np.c_[P @ q / KACHEL[STEIN] + .3, -P[:, 1] / KACHEL[STEIN]])
-        y = y0 + .1; i = 0
+        y = y0 + .1 if not s.grob else y1; i = 0
         while y < y1:
             for a in (-1, 1):
                 for b in (-1, 1): l = (.21, .13) if (i + (a * b > 0)) % 2 else (.13, .21); s.quader(v3(x + a * (w - l[0] + .025), y, z + b * (w - l[1] + .025)), (1, 0, 0), (0, 1, 0), (l[0], .105, l[1]), STEIN, s.zufall(.18), .025, .01)
@@ -338,8 +344,12 @@ class Bau:
         for fl in E:
             P, N = E[fl][:2]; q, ix, inv = np.unique(np.c_[(P * 200).round(), (N * 8).round()], axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); a = np.empty(len(ix))
             for j, e in enumerate(ix):
-                n = N[e]; t = einheit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0))); b = np.cross(n, t); p = Vector(P[e] + n * .025); c = 0.
-                for d in D: h = bv.ray_cast(p, Vector(t * d[0] + b * d[1] + n * d[2]), weit)[3]; c += 1 if h is None else (h / weit) ** .8 * .9
+                n = N[e]; t = einheit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0))); b = np.cross(n, t); c = 0.
+                for weg in (.025, .5):          # verdeckte Wandpunkte (unter Bändern, Pfeilern) messen weiter vorn, sonst strahlt ihr Schwarz über die ganze Fläche
+                    p = Vector(P[e] + n * weg); c = 0.
+                    for d in D: h = bv.ray_cast(p, Vector(t * d[0] + b * d[1] + n * d[2]), weit)[3]; c += 1 if h is None else (h / weit) ** .8 * .9
+                    if weg > .1: c *= .8
+                    if c > strahlen * .22: break
                 a[j] = c / strahlen
             E[fl].append(np.clip(a[inv], .06, 1))
         g = dict(asset=dict(version='2.0', generator='schattenklinge haeuser.py'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name=name, mesh=0)], meshes=[dict(name=name, primitives=[])], accessors=[], bufferViews=[], buffers=[], materials=[]); bu = bytearray()
@@ -353,6 +363,7 @@ class Bau:
             c = np.c_[np.clip(C * .62, 0, 1), A]; f4 = lambda x: np.ascontiguousarray(x, '<f4'); g['meshes'][0]['primitives'].append(dict(attributes=dict(POSITION=acc(f4(P), 'VEC3', 5126, 34962, True), NORMAL=acc(f4(N), 'VEC3', 5126, 34962), TEXCOORD_0=acc(f4(U), 'VEC2', 5126, 34962), TEXCOORD_1=acc(f4(np.c_[L, G]), 'VEC2', 5126, 34962), COLOR_0=acc((c * 255).round().astype('u1'), 'VEC4', 5121, 34962, norm=True)), indices=acc(F.astype('<u4').ravel()[:, None], 'SCALAR', 5125, 34963), material=len(g['materials']))); g['materials'].append(dict(name=['BAU', 'BAU_HALME'][fl]))
         g['buffers'] = [dict(uri=name + '.bin', byteLength=len(bu))]; open(f'{ordner}/{name}.bin', 'wb').write(bu); json.dump(g, open(f'{ordner}/{name}.gltf', 'w')); P = np.concatenate([e[0] for e in E.values()]); info = dict(hi=[round(float(x), 2) for x in P.max(0)], lo=[round(float(x), 2) for x in P.min(0)], tri=int(sum(len(e[3]) for e in E.values()))); print(name, info); return info
 from bauplaene import PLAENE
+import plaene_d, plaene_m, plaene_f   # Dunkeltal, Mauern und Burgen, Frostkrone
 class Grob(Bau): grob = True; rw = 0.0
 if __name__ == '__main__':          # name = leichte Fassung, name_nah = alle Einzelheiten
     o = sys.argv[1]; nur = [a for a in sys.argv[2:] if a in ('grob', 'nah')]

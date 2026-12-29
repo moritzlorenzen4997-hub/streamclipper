@@ -56,7 +56,7 @@ static func art_fuer(n: String, z: String, k: int) -> String:
 	if n.begins_with("destruct") or n.begins_with("ruine") or n.begins_with("chaus") and z == "D" or n == "langhaus" and z == "D": return "ruine"
 	if n.begins_with("bhaus"): return ["rund", "rund", "kammer", "buerger"][k % 4]
 	if n.begins_with("ihaus"): return ["stein", "winkel", "kammer", "stein"][k % 4]
-	if n.begins_with("chaus") or n == "langhaus": return ["diele", "kammer", "wohnstall"][k % 3]
+	if n.begins_with("chaus") or n in ["langhaus", "fhaus_0", "fhaus_1"]: return ["diele", "kammer", "wohnstall"][k % 3]
 	if n.begins_with("ghaus") or "haus" in n: return ["kate", "kammer", "diele", "winkel", "buerger"][k % 5]
 	return ""
 static func tal(x: float, z: float) -> String:

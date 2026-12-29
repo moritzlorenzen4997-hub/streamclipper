@@ -39,7 +39,7 @@ def dorf(v, r, haus):
         l = [e]
         while l[-1] in V: l.append(V[l[-1]])
         for p in l: netz[p] = True
-        ps = np.array([(x[p[1]], z[p[0]]) for p in l], float); ps = nd.gaussian_filter1d(ps, 1.2, axis=0, mode='nearest') if len(ps) > 3 else ps; gross = h['n'].split('_')[0] not in ('ghaus', 'bhaus', 'chaus', 'ihaus', 'langhaus'); strecke([tuple(p) for p in ps] + [(h['tx'], h['tz'])], 1.25 if gross else .85); W = np.minimum(W, np.hypot(fx - h['tx'], fz - h['tz']) - (2.6 if gross else 1.5))
+        ps = np.array([(x[p[1]], z[p[0]]) for p in l], float); ps = nd.gaussian_filter1d(ps, 1.2, axis=0, mode='nearest') if len(ps) > 3 else ps; gross = h['n'].split('_')[0] not in ('ghaus', 'bhaus', 'chaus', 'ihaus', 'fhaus', 'langhaus'); strecke([tuple(p) for p in ps] + [(h['tx'], h['tz'])], 1.25 if gross else .85); W = np.minimum(W, np.hypot(fx - h['tx'], fz - h['tz']) - (2.6 if gross else 1.5))
     W = np.minimum(W, np.hypot(fx - v[0], fz - v[1]) - (7.5 if r > 40 else 4.5)); W = W + rausch(n * T, 6) * .28 + rausch(n * T, 2) * .10; f = ss(.55, -.45, W).reshape(n, T, n, T).mean((1, 3)) * .97; q = np.hypot(X - v[0], Y - v[1]); pf = ss(6.5, 4., q + wob * .8) * (r > 40) * .9; i = ss(r + 6, r - 4, q)
     s = M[iz:iz + n, ix:ix + n].astype(float); s[..., 0] = s[..., 0] * (1 - i) + 255 * f * i; s[..., 1] = s[..., 1] * (1 - i) + 255 * pf * i; M[iz:iz + n, ix:ix + n] = s.round().astype('u1')
 for z in w['zonen']: dorf(z['v'], z['r'], z['haus'])
