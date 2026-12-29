@@ -400,6 +400,7 @@ func _da(d: Dictionary) -> bool:
 		"sturm": return int(S.d.q.S) >= 1
 		"puppe": return int(S.d.puppe) == 0
 		"fund": return Fundorte.da(d)
+		"tuer": return Innen.steht(self, d)
 		"funke": return S.neben("funke") == 1
 		"strauss": return S.neben("strauss") == 1
 		"truhe", "grab": return not d.id in S.d.truhen

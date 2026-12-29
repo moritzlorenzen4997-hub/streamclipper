@@ -69,6 +69,7 @@ static func tueren(h: Haupt) -> Array:
 		if b is Dictionary: l.append(b)
 		elif b is Array: l.append_array(b.filter(func(q): return q is Dictionary))
 		for q in l: if q.has("n") and q.has("x"): orte.append([q, z])
+	var nummer := {}; for i in W.info.obj.size(): nummer.get_or_add((W.info.obj[i][0] as String).get_slice("/", 1), []).append(i)
 	for q in W.info.obj:
 		# Häuser außerhalb der Orte
 		var n: String = (q[0] as String).get_slice("/", 1); if not (q[0] as String).begins_with("orte/") or art_fuer(n, "E", 0) == "" or n in ["mauerturm"] or float(q[5]) < 0.55: continue
@@ -82,10 +83,15 @@ static func tueren(h: Haupt) -> Array:
 		var tuer := _vorn(q); var mitte := Vector3(x, 0, z); var v := tuer - mitte; v.y = 0; v = v.normalized()
 		var vor := h._platz(tuer + v * 0.5, 0.45); if vor.distance_to(Vector3(tuer.x, vor.y, tuer.z)) > 7.0: continue
 		var f: String = ort.get("feind", ""); var t := art == "ruine" or art == "gruft" or f in ["skelett"] and (q.has("burg") or not ort.has("haus")) or (q.n as String).begins_with("destruct")
-		var d := {"p": Vector3(tuer.x, W.HL(tuer.x, tuer.z), tuer.z), "art": "tuer", "id": kenn, "r": 2.0, "haus": art, "n": q.n, "z": zid, "tot": t, "feind": f if q.has("burg") or art == "burg" else "", "vor": vor, "yaw": atan2(v.x, v.z), "rot": float(q.get("rot", 0.0)), "mitte": mitte, "t": Vector2(tuer.x, tuer.z)}
+		var d := {"p": Vector3(tuer.x, W.HL(tuer.x, tuer.z), tuer.z), "art": "tuer", "id": kenn, "r": 3.8, "haus": art, "n": q.n, "tal": zid, "tot": t, "feind": f if q.has("burg") or art == "burg" else "", "vor": vor, "yaw": atan2(v.x, v.z), "rot": float(q.get("rot", 0.0)), "mitte": mitte, "t": Vector2(tuer.x, tuer.z)}
 		d["txt"] = InnenTexte.RAUM[art][0] + " betreten"; if d.p.distance_to(vor) > 1.2: d.p = vor
+		var bd := 2.0; d["nr"] = -1
+		for i in nummer.get(q.n, []): var ob: Array = W.info.obj[i]; var e_ := Vector2(float(ob[1]) - x, float(ob[3]) - z).length(); if e_ < bd: bd = e_; d["nr"] = i
 		alle.append(d)
 	return alle
+# Gibt es das Haus noch? d.nr ist die Nummer in W.info.obj; zerstörte Häuser stehen in h.u.weg
+static func steht(h: Haupt, d: Dictionary) -> bool:
+	var weg = h.u.get("weg"); return not (weg is Dictionary and int(d.get("nr", -1)) >= 0 and weg.has(int(d.nr)))
 static func _vorn(q: Dictionary) -> Vector3:
 	if q.has("tx"): return Vector3(float(q.tx), 0, float(q.tz))
 	# Vorderseite aus den Hindernissen am Haus ableiten
@@ -98,8 +104,9 @@ static func _vorn(q: Dictionary) -> Vector3:
 
 # ── Anklopfen ──
 static func klopf(h: Haupt, d: Dictionary) -> void:
+	if not steht(h, d): return
 	if not h.ruhig: S.sag("Erst die Verfolger, dann die Tür."); return
-	if S.sterne(d.z) >= 3 and not d.tot and d.haus in PRIVAT + ["schenke", "laden", "halle"]: S.sag("Drinnen wird ein Riegel vorgeschoben. Dein Ruf war schneller.", "boese"); return
+	if S.sterne(d.tal) >= 3 and not d.tot and d.haus in PRIVAT + ["schenke", "laden", "halle"]: S.sag("Drinnen wird ein Riegel vorgeschoben. Dein Ruf war schneller.", "boese"); return
 	var g: Dictionary = S.d.get_or_add("innen", {}); var spaet: bool = h.u.stunde > 21.8 or h.u.stunde < 6.0
 	if spaet and not d.tot and d.haus in PRIVAT + ["laden", "schmiede", "halle", "lager"] and int(g.get_or_add("offen", {}).get(d.id, -1)) != int(S.d.tag):
 		var kunst := 0.35 + 0.05 * int(S.att.geschick)
@@ -111,12 +118,12 @@ static func klopf(h: Haupt, d: Dictionary) -> void:
 			if randf() < kunst: Ton.spiel("klirr", 0.4); g.offen[d.id] = int(S.d.tag); S.sag("Klick. Leiser, als du verdient hast."); h._rein("", d)
 			else:
 				Ton.spiel("klirr", 0.9); S.sag("Der Dietrich bricht ab. Sehr laut.", "boese")
-				if h.leute.values().any(func(b): return b.lebt() and b.position.distance_to(h.held.position) < 24.0): S.verbrechen(d.z, 15, "Einbruch")],
+				if h.leute.values().any(func(b): return b.lebt() and b.position.distance_to(h.held.position) < 24.0): S.verbrechen(d.tal, 15, "Einbruch")],
 			["Weitergehen", func(): pass]]]); return
 	h._rein("", d)
 
 func _init(haupt: Haupt, d: Dictionary, art := "") -> void:
-	super(haupt, "hoehle"); tr = d; typ = art if art != "" else d.haus; hid = d.id if art == "" else d.id + "_" + art; zone = d.z; tot = d.tot; id = "innen"; fackeln = []; gem = S.d.get_or_add("innen", {})
+	super(haupt, "hoehle"); tr = d; typ = art if art != "" else d.haus; hid = d.id if art == "" else d.id + "_" + art; zone = d.tal; tot = d.tot; id = "innen"; fackeln = []; gem = S.d.get_or_add("innen", {})
 	var k := absi(hash(hid)); _r.seed = k; var ta := Leute.tal(zone); rb = Raumbau.new(typ, k, ta, tot)
 	o = Vector3(d.mitte.x, Y, d.mitte.z); start = o + rb.start; process_priority = 5
 	var t: Array = InnenTexte.RAUM[typ]; th = {"n": t[0] if not tot or typ in ["ruine", "gruft"] else "Verlassene " + t[0] if typ != "turm" else "Verlassener Turm", "text": t[1][k % t[1].size()], "g": [], "st": 1}
@@ -423,7 +430,7 @@ func _process(dt: float) -> void:
 	var e: Environment = h.u.umg; var ff := _fensterfarbe(); var hell := ff.get_luminance(); var kalt := Color(0.40, 0.47, 0.60); var ta := Leute.tal(zone)
 	h.u.kuppel.render_target_update_mode = SubViewport.UPDATE_DISABLED; if h.u.traglicht: h.u.traglicht.visible = true; h.u.traglicht.light_energy = 0.55; h.u.traglicht.light_color = Color(1.0, 0.86, 0.72) if not tot else Color(0.7, 0.82, 1.0); h.u.traglicht.position = h.held.kam.global_position.lerp(h.held.position + Vector3(0, 2.0, 0), 0.6)
 	for l in h.u.lichter: l.visible = false
-	var gross := rb.h > 4.0; e.background_color = Color(0.006, 0.006, 0.008); e.fog_sky_affect = 0.0; e.ambient_light_color = Color(0.62, 0.52, 0.44).lerp(Color(0.80, 0.84, 0.92), minf(1.0, hell * 0.85)) if not tot else kalt.lerp(Color(0.70, 0.78, 0.88), hell); e.ambient_light_energy = (0.30 if warm else 0.17) + 0.42 * hell + (0.10 if gross else 0.0) + (0.10 if tot else 0.0)
+	var gross := rb.h > 4.0; e.background_color = Color(0.006, 0.006, 0.008); e.fog_sky_affect = 0.0; e.ambient_light_color = Color(0.62, 0.52, 0.44).lerp(Color(0.80, 0.84, 0.92), minf(1.0, hell * 0.85)) if not tot else kalt.lerp(Color(0.70, 0.78, 0.88), hell); e.ambient_light_energy = (0.30 if warm else 0.17) + 0.42 * hell + (0.10 if gross else 0.0) + (0.36 - 0.22 * minf(1.0, hell) if tot else 0.0)
 	e.fog_density = 0.004 if not tot else 0.03; e.fog_light_color = (Color(0.10, 0.075, 0.05) if not tot else Color(0.09, 0.11, 0.14)) * (0.4 + hell); e.tonemap_exposure = 1.05; e.adjustment_contrast = 1.06; e.adjustment_saturation = 1.04 if ta != "D" else 0.86
 	_mat_r.set_shader_parameter("fenster", ff * 1.5); _mat_l.set_shader_parameter("fenster", ff * smoothstep(0.12, 0.6, hell)); _mat_l.set_shader_parameter("feuer", 0.95 + 0.08 * sin(_z * 8.0))
 	_licht(dt, ff, hell); _kamera_nah()
@@ -516,7 +523,7 @@ func _aufgaben() -> void:
 		var q: Dictionary = InnenTexte.AUFGABE[k]; if q.tal != ta: continue
 		var z: Dictionary = a.get(k, {"s": 0})
 		if int(z.s) == 0 and typ in q.a and frei:
-			var l := alle.filter(func(d): return Leute.tal(d.z) == ta and d.haus in q.b and d.id != hid); if l.is_empty(): continue
+			var l := alle.filter(func(d): return Leute.tal(d.tal) == ta and d.haus in q.b and d.id != hid); if l.is_empty(): continue
 			l.sort_custom(func(x, y): return x.mitte.distance_to(o) < y.mitte.distance_to(o)); frei = false
 			var p := rb.fundplatz(hash(hid + k)); _tischchen(p); _leg_lose("offenbuch" if k == "kapitel" else "brief", p, {"was": "aufg", "txt": q.zeichen, "r": 0.5, "auf": k, "ziel": l[absi(hash(k)) % mini(3, l.size())].id}, 0.47)
 		elif int(z.s) == 1 and z.get("ziel", "") == hid:
