@@ -17,6 +17,7 @@ var blickf := -1
 var blick := Vector2.ZERO
 var gedrueckt := {}
 var halten := {}             # Finger -> Knopf
+var _roll_t := -1.0          # wie lange der Rollen-Knopf schon gedrückt ist, -1 = nicht
 var hud
 var menue: Control
 var dlg: Control
@@ -88,10 +89,18 @@ func eingabe() -> Dictionary:
 		if Rpg.KOENNEN.has(str(S.d.zauber[i])): o.zauber = i
 		else: S.sag("Auf diesem Platz liegt kein Zauber. Belegen kannst du ihn unter Fähigkeiten."); o.magie = o.magie and i != 0
 	o["halten"] = "schlag" in halten.values() or Input.is_key_pressed(KEY_J) or (not touch and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	# kurz tippen = Rolle beim Loslassen, halten = Klinge heben. Gefesselt zählt jeder Druck sofort
+	var unten: bool = "rolle" in halten.values() or Input.is_key_pressed(KEY_SPACE); o["wehr"] = 0; o.rolle = false
+	if gedrueckt.get("rolle", false):
+		_roll_t = 0.0; if h.held.fessel > 0.0 or not unten: o.rolle = true; _roll_t = -1.0
+	elif _roll_t >= 0.0:
+		_roll_t += get_process_delta_time()
+		if not unten: o.rolle = _roll_t < 0.2; _roll_t = -1.0
+	if _roll_t >= 0.0: o.wehr = 2 if _roll_t > 0.16 else 1
 	if gedrueckt.get("element", false): S.naechstes_element()
 	if gedrueckt.get("held", false): tasche.call_deferred()
 	blick = Vector2.ZERO; gedrueckt.clear(); return o
-func los() -> void: stick = -1; blickf = -1; halten.clear(); gedrueckt.clear(); blick = Vector2.ZERO
+func los() -> void: _roll_t = -1.0; stick = -1; blickf = -1; halten.clear(); gedrueckt.clear(); blick = Vector2.ZERO
 
 func _process(dt: float) -> void:
 	for z in zahlen: z[3] -= dt

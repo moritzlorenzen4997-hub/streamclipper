@@ -135,7 +135,7 @@ func _mich(n: float, f: float, von: Vector3, art: String) -> void:
 	var v := float(S.d.hp); var soll := f * FAIR * S.max_hp() if fair() else n * (1.0 - S.abwehr()); if kampf.netz: soll = minf(soll, S.max_hp() * 0.45)       # niemand fällt vom ersten Treffer
 	if h.zustand == "spiel":
 		# Held.schaden prüft Rolle und Schonzeit und zeigt den Treffer; das Leben rechnet die Arena selbst, damit hier niemand stirbt
-		S.d.hp = 1000000.0; h.held.schaden(soll / maxf(0.05, 1.0 - S.abwehr()), von, art); if S.d.hp > 999999.9: S.d.hp = v; return
+		S.d.hp = 1000000.0; h.held.schaden(soll / maxf(0.05, 1.0 - S.abwehr()), von, art, 1); var ab := 1000000.0 - float(S.d.hp); S.d.hp = v if ab < 0.1 else maxf(1.0, v - ab); return
 	S.d.hp = maxf(1.0, v - soll)
 # Treffer aus dem Netz: nur glauben, was möglich ist
 func treffer_an(von: int, d: Dictionary) -> void:

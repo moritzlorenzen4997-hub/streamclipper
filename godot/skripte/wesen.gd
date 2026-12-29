@@ -170,6 +170,10 @@ func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if hp <= 0.0: sterben(vom_held)
 	else: for q in h.wesen: if q != self and q.art == art and not q.a.has("tier") and q.st == "ruhe" and q.position.distance_to(position) < 16: q.st = "jagd"; q.zorn = 10
 
+# Der Held hat den Hieb pariert: der Angriff bricht ab, der Gegner taumelt
+func pariert(p: Vector3) -> void:
+	if tot or not lebt(): return
+	tak._ende(0.6, 1.0); luft = 0.0; st = "getroffen"; t = 0.0; taumel = 0.75 if boss() else 1.25; stoss = (position - p).normalized() * (1.5 if boss() or art == "golem" else 4.0); stoss.y = 0; fig.in_zeit(fig.treffclip(stoss.normalized()), taumel); fig.ruck(stoss.normalized(), 1.2)
 # Nach drei schnellen Treffern befreit sich der Gegner mit einem Satz, statt im Taumeln festzuhängen
 func _reicht(vom_held: bool, wucht: float) -> bool:
 	if not vom_held or a.has("tier") or fessel > 0.0 or schock > 0.0: return false

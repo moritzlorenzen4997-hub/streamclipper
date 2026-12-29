@@ -18,7 +18,11 @@ const FECHTER := {"jaeger": 0.45, "gauner": 0.18, "einauge": 0.15, "graf": 0.5, 
 const FLINK := {"gauner": 0.42, "brand": 0.45, "skelett": 0.32, "wolf": 0.46, "ranke": 0.28, "jaeger": 0.52, "einauge": 0.18, "hagen": 0.18, "graf": 0.25, "mundschenk": 0.3, "gaertnerin": 0.3, "leerseite": 0.35, "ertrunkene": 0.2, "grossmutter": 0.2, "aufgeschoben": 0.15, "graumaul": 0.18, "alter": 0.15, "frostkoenig": 0.08, "gloeckner": 0.06}
 const CLIP := {"hieb": ["hieb", "hieb2", "hieb3", "angriff"], "sprung": ["axthieb", "slam", "angriff2", "hieb3", "hieb"], "stoss": ["stoss", "hieb", "angriff"], "wirbel": ["zwei", "hieb3", "hieb"], "welle": ["axthieb", "slam", "angriff2", "hieb3", "hieb"], "fels": ["schleuder", "magie", "hieb3"], "wurzel": ["magie", "hieb3"], "faecher": ["magie", "schleuder", "hieb2"], "ruf": ["magie", "bet", "jubel", "steh2", "steh"], "wucht": ["slam", "axthieb", "magie", "angriff2", "hieb3", "hieb"]}
 # Mehr und vielfältigere Angriffe, dafür je Treffer weniger Schaden. Anfänger werden zusätzlich geschont
-static func hart() -> float: return lerpf(0.46, 0.68, clampf((int(S.d.stufe) - 3) / 17.0, 0.0, 1.0))
+# Ab dem zweiten Gebiet (Stufe 9 bis 14) schlagen Gegner spürbar härter zu
+static func hart() -> float: var s := int(S.d.stufe); return lerpf(0.46, 0.68, clampf((s - 3) / 17.0, 0.0, 1.0)) * (1.0 + 0.22 * clampf((s - 8) / 6.0, 0.0, 1.0))
+# Angriffe, gegen die keine Deckung hilft
+const WUCHT := ["sprung", "welle", "ansturm", "sog", "fang"]
+func wuchtig() -> bool: return zug in WUCHT
 var w                        # Wesen
 var h
 var zug := ""
@@ -69,6 +73,7 @@ func versuche(dt: float, dz: float, zp: Vector3) -> bool:
 	beginne(k, zp); return true
 func beginne(k: String, zp: Vector3) -> void:
 	zug = k; i = 0; w.st = "angriff"; w.t = 0.0; w.phase = 0; fern = randf() < 0.5; var v := _hin(zp); w.yaw = atan2(v.x, v.z); von = w.position; ziel = zp; ri = v.normalized(); var au: float = w.a.au; var schwer: bool = w.boss() or w.art in ["golem", "baer"]
+	if zug in WUCHT or zug == "fels": h.ui.zahl(w.position + Vector3(0, w.hoch + 0.25, 0), "!", Color(1, 0.30, 0.18))
 	if Zuege.SEQ.has(k): seq = Zuege.SEQ[k]; n = seq.size(); _folge_an(); return
 	match k:
 		"fang": w.fig.in_zeit(_clip(CLIP.fels), 1.1); _ruf(0.6); h.fx("staub", w.position)
@@ -124,7 +129,7 @@ func _ende(a: float, b: float) -> void:
 func _hau(o, p: Vector3, r: float, f: float, enge := 0.35, wurf := 0.0) -> bool:
 	var zp: Vector3 = o.position if o else h.held.position; var v := zp - p; v.y = 0; var l := v.length(); if l > r or (l > 0.9 and v.normalized().dot(_vor()) < enge): return false
 	if o: o.treffer(w.kraft() * 1.4 * f, w.position, false); return true
-	var hp: float = S.d.hp; h.held.schaden(w.kraft() * f * hart(), w.position, "fluch" if randf() < w.a.get("fluch", 0.0) else ""); if S.d.hp < hp and wurf > 0.0: h.held.stoss = (v / l if l > 0.3 else _vor()) * wurf
+	var hp: float = S.d.hp; h.held.schaden(w.kraft() * f * hart(), w.position, "fluch" if randf() < w.a.get("fluch", 0.0) else "", 2 if wuchtig() else 1, w); if S.d.hp < hp and wurf > 0.0: h.held.stoss = (v / l if l > 0.3 else _vor()) * wurf
 	return S.d.hp < hp
 func _bebt(p: Vector3, k: float) -> void: h.fx("staub", p); h.held.wackel = maxf(h.held.wackel, clampf(k * (1.0 - p.distance_to(h.held.position) / 16.0), 0.0, 0.9))
 

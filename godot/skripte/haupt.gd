@@ -196,7 +196,8 @@ func hieb(hd: Held, rund := false) -> void:
 		if not q.lebt(): continue
 		var d: Vector3 = q.position - hd.position; d.y = 0
 		if q.st == "jagd" and d.length() < 8: feind = true
-		if d.length() < (clampf(float(w.r) * 1.2, 2.9, 4.2) if rund else float(w.r)) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.5 if rund else 0.0, true)
+		if d.length() < (clampf(float(w.r) * 1.2, 2.9, 4.2) if rund else float(w.r)) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.7 if hd.gegen > 0.0 else 1.0) * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.5 if rund else 0.0, true)
+	if traf: hd.gegen = 0.0
 	if not feind:
 		for q in leute.values():
 			var d: Vector3 = q.position - hd.position; d.y = 0
@@ -981,7 +982,7 @@ func _trifft(g: Dictionary, p: Vector3) -> bool:
 				if g.art == "feuerpfeil": w.zauber("feuer")
 				schlag(w, g.d, p, 0.0, g.art == "pfeil" or g.art == "feuerpfeil"); return true
 		for b in leute.values(): if b.lebt() and b.position.distance_to(p - Vector3(0, 1, 0)) < 0.9: b.treffer(g.d, p); return true
-	elif Vector2(held.position.x - p.x, held.position.z - p.z).length() < 0.7 and absf(p.y - held.position.y - 1.0) < 1.3: held.schaden(g.d, p, "brand" if g.art == "feuer" and randf() < 0.4 else ""); return true
+	elif Vector2(held.position.x - p.x, held.position.z - p.z).length() < 0.7 and absf(p.y - held.position.y - 1.0) < 1.3: held.schaden(g.d, p - g.v.normalized(), "brand" if g.art == "feuer" and randf() < 0.4 and held.wehr == 0 else "", 2 if g.art == "fels" else 1); return true
 	return false
 func _flieg(dt: float) -> void:
 	for g in geschosse.duplicate():

@@ -17,6 +17,7 @@ var fps: Label
 var kombo: Control; var _kombo := 0; var _kombo_t := 0.0
 var akt_l: Label; var akt_p: PanelContainer
 var wutring: Control
+var pustering: Control
 # Minikarte: Bild mit Suchkreis im Shader, Zeichen darüber
 var mini: ColorRect; var mini_z: Control; var _mt := 0.0
 const MR := 66.0             # Halbmesser in Bildpunkten
@@ -72,7 +73,7 @@ func _ready() -> void:
 	knuepp = _teil(kopf, _m_knuepp); knuepp.visible = false
 	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
 	kn.rolle.bild = "i_rolle"; kn.trank.bild = "st_trank"; kn.pause.bild = "i_menue"; kn.karte.bild = "i_karte"; kn.held.bild = "i_beutel"
-	wutring = _teil(kn.schlag, _m_wutring); kombo = _teil(kn.schlag, _m_kombo); kombo.visible = false
+	pustering = _teil(kn.rolle, _m_pustering); wutring = _teil(kn.schlag, _m_wutring); kombo = _teil(kn.schlag, _m_kombo); kombo.visible = false
 	akt_p = PanelContainer.new(); akt_p.add_theme_stylebox_override("panel", St.Rahmen.new("karte9", 20, Vector4(14, 4, 14, 5))); akt_p.mouse_filter = MOUSE_FILTER_IGNORE; kopf.add_child(akt_p); akt_l = St.text(akt_p, "", 19, St.PAPIER, "", false); akt_p.visible = false
 	fps = _schild(kopf, 16, St.PAPIER)
 	gross = _teil(self, func(_c): pass); gr_n = _schild(gross, 44, Color(1, 0.88, 0.62), "grenze-700", true); gr_n.add_theme_constant_override("outline_size", 10); St.linie(gross); gr_u = _schild(gross, 20, St.PAPIER, "", true); gross.visible = false
@@ -138,6 +139,11 @@ func _m_knuepp(c: Control) -> void:
 	St.mal(c, "ring", Vector2.ZERO, 172, Color(1, 1, 1, 0.55)); var v := ((ui.stickp - ui.stick0).limit_length(72.0)) * 0.72; St.mal(c, "knopf_klein", v, 72, Color(1, 1, 1, 0.92)); St.mal(c, "punkt", v, 26, Color(1.0, 0.82, 0.5, 0.5))
 func _m_kombo(c: Control) -> void:
 	for i in 3: var a := -PI / 2 + (i - 1) * 0.42; var p := Vector2.from_angle(a) * 61.0; c.draw_circle(p, 8, Color(0.05, 0.03, 0.05, 0.95)); c.draw_circle(p, 5.8, [Color(0.95, 0.62, 0.20), Color(1.0, 0.42, 0.16), Color(0.80, 0.36, 1.0)][_kombo - 1] if i < _kombo else Color(0.22, 0.19, 0.20)); c.draw_arc(p, 7.4, 0, TAU, 18, Color(0.82, 0.62, 0.32), 1.5, true)
+# Ausdauer der Deckung rund um den Rollen-Knopf, nur sichtbar, wenn sie fehlt oder die Klinge oben ist
+func _m_pustering(c: Control) -> void:
+	if h.held == null: return
+	var a := clampf(h.held.puste, 0.0, 1.0); if a >= 1.0 and h.held.wehr < 2: return
+	c.draw_arc(Vector2.ZERO, 37, 0, TAU, 40, Color(0.05, 0.03, 0.05, 0.8), 6.0, true); c.draw_arc(Vector2.ZERO, 37, -PI * 0.5, -PI * 0.5 + maxf(0.01, a) * TAU, 40, Color(0.98, 0.32, 0.18).lerp(Color(0.95, 0.88, 0.62), smoothstep(0.15, 0.6, a)), 4.0, true)
 func _m_wutring(c: Control) -> void:
 	var a := clampf(float(S.d.wut), 0.0, 1.0); if a <= 0.0: return
 	var f: Array = Zauber.farben(); if a >= 1.0: St.mal(c, "schein", Vector2.ZERO, 172, Color(f[1].lerp(f[0], 0.3), 0.75))
@@ -303,6 +309,7 @@ func _knoepfe_takt(dt: float) -> void:
 	var d := S.d; if _wert("waffe", S.waffending().get("typ", "schatten")): kn.schlag.bild = _alt.waffe; kn.schlag.queue_redraw()
 	if _wert("trank", S.hab("trank")): kn.trank.zahl = str(_alt.trank); kn.trank.grau = _alt.trank < 1; kn.trank.queue_redraw()
 	if _wert("ball", [d.ball, int(d.figur.get("flamme", 0))]): kn.element.bild = d.ball; kn.element.queue_redraw()
+	if h.held and _wert("puste", [snappedf(h.held.puste, 0.02), h.held.wehr]): pustering.queue_redraw()
 	if _wert("wut", snappedf(float(d.wut), 0.01)): links.queue_redraw(); wutring.queue_redraw()
 	var hell := 0.8 if float(d.hp) < S.max_hp() * 0.35 and S.hab("trank") > 0 else 0.0; if hell != kn.trank.hell: kn.trank.hell = hell; kn.trank.queue_redraw()
 	var cds = h.held.get("cd"); if not cds is Dictionary: cds = {}

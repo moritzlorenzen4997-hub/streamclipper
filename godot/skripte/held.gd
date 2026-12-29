@@ -66,16 +66,59 @@ func ruest() -> void:
 
 func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO; fessel = 0.0
 
-func schaden(n: float, von: Vector3, art := "") -> void:
+# ── Abwehr: halten = blocken, im letzten Augenblick heben = Parade ──
+var puste := 1.0              # Ausdauer für die Deckung
+var puste_t := 0.0            # Pause, bevor sie sich erholt
+var wehr := 0                 # 0 unten, 1 hebt sich gerade, 2 oben
+var wehr_t := 9.0             # Sekunden seit dem Heben
+var wehr_ab := 9.0            # Sekunden seit dem letzten Heben, gegen Dauertippen
+var parade_an := false        # dieses Heben darf noch parieren
+var gegen := 0.0              # Zeitfenster für den Gegenhieb nach einer Parade
+var _ww := 0.0
+const PARADE := 0.27
+func _wehrt(dt: float, e: Dictionary) -> void:
+	var neu: int = e.get("wehr", 0); gegen = maxf(0.0, gegen - dt); wehr_t += dt; wehr_ab += dt; puste_t = maxf(0.0, puste_t - dt)
+	if puste_t <= 0.0 and wehr == 0: puste = minf(1.0, puste + dt * 0.30)
+	if neu > 0 and (schwimmt or fessel > 0.0 or puste <= 0.0 or st in ["tod", "wank", "magie", "trink"]): neu = 0
+	if neu > 0 and wehr == 0: parade_an = wehr_ab > 0.65; wehr_t = 0.0; wehr_ab = 0.0
+	wehr = neu
+	if wehr == 2 and (st == "frei" or st == "treffer" or st == "schlag" and t / dauer > 0.5):
+		st = "wehr"; t = 0.0; dreh = 0.0; tempo = 0.0; Ton.spiel("swing", 0.25); _zuwenden(100.0)
+	elif st == "wehr" and wehr != 2: st = "frei"; t = 0.0
+func _zuwenden(k: float) -> void:
+	var z = h.naechster(position, 6.0, yaw, -1.01)
+	if z: yaw = lerp_angle(yaw, atan2(z.position.x - position.x, z.position.z - position.z), minf(1.0, k))
+# true = Treffer erledigt. stufe 1: abwehrbar, 2: zu wuchtig für jede Deckung
+func _abgewehrt(n: float, von: Vector3, stufe: int, wer) -> bool:
+	if stufe < 1 or wehr == 0 or not (st == "wehr" or st == "frei"): return false
+	var v := von - position; v.y = 0; if v.length() > 0.4 and v.normalized().dot(Vector3(sin(yaw), 0, cos(yaw))) < (0.0 if st == "wehr" else -0.4): return false
+	if h.ui._roll_t >= 0.0: h.ui._roll_t = maxf(h.ui._roll_t, 0.2)   # nach einem Klingenkontakt rollt das Loslassen nicht mehr
+	var o := position + Vector3(sin(yaw) * 0.6, 1.3, cos(yaw) * 0.6)
+	if stufe > 1: h.ui.zahl(position + Vector3(0, 2.1, 0), "Zu wuchtig!", Color(1, 0.55, 0.25)); _bricht(); return false
+	if parade_an and wehr_t < PARADE:
+		parade_an = false; wehr_ab = 9.0; schutz = 0.3; gegen = 1.8; puste = minf(1.0, puste + 0.25); wackel = maxf(wackel, 0.3); fig.ruck(-v.normalized(), 0.5)
+		h.ui.zahl(position + Vector3(0, 2.1, 0), "Parade!", Color(1, 0.88, 0.45)); h.fx("funken", o); h.fx("funken", o); h.glanz.glueh(o, Color(1.0, 0.85, 0.5), 4.5, 0.35, 7.0); Ton.spiel("klirr", 1.2)
+		if wer and is_instance_valid(wer) and wer.has_method("pariert"): wer.pariert(position)
+		return true
+	puste -= 0.16 + 1.1 * n / S.max_hp(); puste_t = 0.9; schutz = 0.2
+	var rest := maxf(1.0, n * 0.25); S.d.hp = maxf(1.0, S.d.hp - rest); wackel = maxf(wackel, 0.2); fig.ruck(-v.normalized(), 1.0); stoss = -v.normalized() * 2.2
+	h.ui.zahl(position + Vector3(0, 1.9, 0), str(roundi(rest)), Color(0.80, 0.86, 0.95)); h.fx("funken", o); h.glanz.glueh(o, Color(1.0, 0.75, 0.4), 2.0, 0.2, 4.0); Ton.spiel("klirr", 0.9)
+	if puste <= 0.0: h.ui.zahl(position + Vector3(0, 2.2, 0), "Deckung durchbrochen!", Color(1, 0.55, 0.25)); _bricht()
+	return true
+func _bricht() -> void: puste = 0.0; puste_t = 1.3; wehr = 0; st = "wank"; t = 0.0; fig.in_zeit("treffer", 0.9)
+
+func schaden(n: float, von: Vector3, art := "", stufe := 0, wer = null) -> void:
 	if schutz > 0.0 or S.d.hp <= 0.0 or h.zustand != "spiel": return
 	if st == "rolle" and t < 0.42: h.ui.zahl(position + Vector3(0, 1.9, 0), "Ausgewichen", Color(0.75, 0.9, 1)); return
-	h.held_getroffen.emit(n, von)
-	n *= (1.0 - S.abwehr()) * (0.9 if S.hat("marke") else 1.0); S.d.hp = maxf(0.0, S.d.hp - n); wackel = maxf(wackel, 0.25 + n * 0.012); h.ui.zahl(position + Vector3(0, 1.8, 0), str(roundi(n)), Color(1, 0.35, 0.3)); h.ui.rot = 1.0; Ton.spiel("hurt"); schutz = 0.35
+	h.held_getroffen.emit(n, von); n *= (1.0 - S.abwehr()) * (0.9 if S.hat("marke") else 1.0)
+	if _abgewehrt(n, von, stufe, wer): return
+	if stufe == 1 and not S.d.has("tipp_wehr") and S.d.hp < S.max_hp() * 0.7: S.d["tipp_wehr"] = 1; S.sag("Halte den Rollen-Knopf gedrückt, um zu blocken. Hebst du die Klinge im letzten Moment, wird es eine Parade.")
+	S.d.hp = maxf(0.0, S.d.hp - n); wackel = maxf(wackel, 0.25 + n * 0.012); h.ui.zahl(position + Vector3(0, 1.8, 0), str(roundi(n)), Color(1, 0.35, 0.3)); h.ui.rot = 1.0; Ton.spiel("hurt"); schutz = 0.35
 	if art == "fluch": fluch = 8.0 * (0.5 if S.hat("ring") else 1.0)
 	if art == "brand": brand = 3.0
 	h.fx("blut", position + Vector3(0, 1.2, 0))
 	if S.d.hp <= 0.0: st = "tod"; t = 0.0; leiche = Tod.neu(h, self, fig, {"art": "held", "yaw": yaw, "von": von, "wucht": clampf(n / 60.0, 0.0, 1.0)}); h.held_tot()
-	elif n > S.max_hp() * 0.04 and st not in ["schlag", "zauber"] and randf() > 0.2 * S.rang("standfest"): st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
+	elif n > S.max_hp() * 0.04 and st not in ["schlag", "zauber", "wank"] and randf() > 0.2 * S.rang("standfest"): st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
 
 func schritt(dt: float, e: Dictionary) -> void:
 	if leiche and st == "tod": leiche.schritt(dt); _kamera(dt, e); return
@@ -91,12 +134,12 @@ func schritt(dt: float, e: Dictionary) -> void:
 		fessel -= dt; if e.schlag or e.rolle: fessel -= 0.32; fig.ruck(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(), 0.7); Ton.spiel("swing", 0.3)
 		if st == "rolle" or st == "schlag": st = "frei"; dreh = 0.0
 		e = e.duplicate(); e.lauf = Vector2.ZERO; e.schlag = false; e.rolle = false; e.magie = false; e["zauber"] = -1; tempo = 0.0
-	var v: Vector2 = e.lauf; var l := minf(1.0, v.length()); var w := kyaw + PI
+	_wehrt(dt, e); var v: Vector2 = e.lauf; var l := minf(1.0, v.length()); var w := kyaw + PI
 	var b := Vector3(sin(w), 0, cos(w)) * v.y + Vector3(-cos(w), 0, sin(w)) * v.x
 	var frei := st == "frei"; var tief := W.wasser(position.x, position.z) - position.y; schwimmt = tief > 0.9
 	if h.zustand != "spiel": l = 0.0; frei = false
 	elif st != "tod":
-		if e.rolle and (frei or (st == "schlag" and t / dauer > 0.45)) and not schwimmt:
+		if e.rolle and (frei or st == "wehr" or (st == "schlag" and t / dauer > 0.45)) and not schwimmt:
 			st = "rolle"; t = 0.0; Ton.spiel("roll"); fig.in_zeit("rolle", 0.6)
 			if l > 0.15: yaw = atan2(b.x, b.z)
 		elif e.schlag and (frei or (st == "schlag" and kombo < 2 and t / dauer > 0.6)) and sperre <= 0.0:
@@ -142,6 +185,10 @@ func schritt(dt: float, e: Dictionary) -> void:
 			if wirkt == "wirbel": dreh = TAU * 3.0 * smoothstep(0.05, 0.8, t)
 			if t > (0.8 if wirkt in ["wirbel", "erdschlag"] else 0.35 if wirkt == "schritt" else 0.75): st = "frei"; dreh = 0.0
 		"treffer": if t > 0.4: st = "frei"
+		"wank": if t > 0.9: st = "frei"
+		"wehr":
+			_zuwenden(dt * 9.0); if l > 0.1: position = W.geh(position, b.normalized() * 1.9 * l * dt, 0.38)
+			fig.spiel("geh" if l > 0.1 else "steh", (0.9 if b.dot(Vector3(sin(yaw), 0, cos(yaw))) >= 0.0 else -0.9) if l > 0.1 else 1.0)
 		"trink":
 			if t > 0.9: st = "frei"
 		"tod": pass
@@ -189,7 +236,10 @@ func _angriff(ar: String) -> void:
 var _aw := 0.0
 var _bone := {}
 func _arme(dt: float) -> void:
-	var ar: String = S.waffe().art; var q := t / maxf(0.05, dauer); var an := st == "schlag" and (ar == "bogen" or ar == "stich" and kombo < 2); _aw = move_toward(_aw, 1.0 if an else 0.0, dt * 9.0)
+	var ar: String = S.waffe().art; var q := t / maxf(0.05, dauer); var an := st == "schlag" and (ar == "bogen" or ar == "stich" and kombo < 2); _aw = move_toward(_aw, 1.0 if an else 0.0, dt * 9.0); _ww = move_toward(_ww, 1.0 if st == "wehr" or wehr == 1 and st == "frei" else 0.0, dt * 11.0)
+	if _ww > 0.01:
+		# Klinge quer vor der Brust, die zweite Hand stützt sie
+		var quer := Basis(Quaternion(Vector3.BACK, Vector3(-0.86, 0.46, 0.20).normalized())); _arm(["b5", "b6", "b7"], Vector3(0.24, 1.22, 0.40), Vector3(1, -0.7, 0), quer, _ww); _arm(["b8", "b9", "b10"], Vector3(-0.20, 1.40, 0.40), Vector3(-1, -0.6, 0), Basis(), _ww)
 	if _aw <= 0.01: return
 	if ar == "bogen":
 		var zieh := smoothstep(0.02, 0.34, q) * (1.0 - smoothstep(0.36, 0.42, q)); _arm(["b5", "b6", "b7"], Vector3(0.10, 1.42, 0.60), Vector3(1, -0.4, 0), Basis(), _aw); _arm(["b8", "b9", "b10"], Vector3(-0.02, 1.42, 0.45 - 0.42 * zieh), Vector3(-1, 0.1, -0.2), Basis(), _aw)

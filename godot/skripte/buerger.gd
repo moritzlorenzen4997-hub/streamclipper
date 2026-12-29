@@ -172,6 +172,7 @@ var _seq: Array = []
 var _si := 0
 var _seite := 1.0
 func _kunst(k: String, _dz: float) -> void: _seq = Zuege.SEQ[k]; _si = -1; _naechster()
+func pariert(p: Vector3) -> void: phase = 0; t = 0.0; cd = 1.5; var r := (position - p).normalized(); fig.in_zeit(fig.treffclip(r), 0.8); fig.ruck(r, 1.2)
 func _naechster() -> void:
 	_si += 1; if _si >= _seq.size(): phase = 0; cd = randf_range(0.8, 1.7); _seite = -_seite; return
 	phase = 1; t = 0.0; var e: Dictionary = _seq[_si]; for c in e.c: if fig.hat(c): fig.in_zeit(c, e.t); break
@@ -184,7 +185,7 @@ func _schwertkunst(dt: float, zp: Vector3, o) -> void:
 		phase = 2; Ton.bei("swing", position, 0.6); if e.has("b"): h.fx("staub", position + r * 1.5)
 		if v.length() < 2.3 + e.get("r", 0.0) and r.dot(v.normalized()) > e.get("e", 0.35):
 			if o: o.treffer(15.0 * e.f * (1.0 + 0.2 * (o.stufe - 1) if o is Wesen else 1.0), position, false)
-			else: h.held.schaden(12.0 * e.f * (1.0 + 0.13 * (int(S.d.stufe) - 1)), position); if e.get("w", 0.0) > 0.0 and h.held.stoss.length() < 1.0 and h.held.st != "rolle": h.held.stoss = v.normalized() * float(e.w) * 0.7
+			else: h.held.schaden(12.0 * e.f * (1.0 + 0.13 * (int(S.d.stufe) - 1)), position, "", 1, self); if e.get("w", 0.0) > 0.0 and h.held.stoss.length() < 1.0 and h.held.st != "rolle": h.held.stoss = v.normalized() * float(e.w) * 0.7
 	if q >= 1.0: _naechster()
 
 func _jagdweg(zp: Vector3) -> PackedVector2Array:
