@@ -54,6 +54,8 @@ class Bau:
                     l = []
                     for t, w in ((-1, b), (1, b), (1, c), (-1, c)): q = [0] * 3; q[a] = t; q[b] = sb; q[c] = sc; l.append(ix[(w, *q)])
                     fl(l)
+        if f > .03 and not ohne.strip():          # stark gebrochene Kanten: auch die acht Ecken schließen
+            for q in [(i, j, k) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]: fl([ix[(a, *q)] for a in range(3)])
         N2 = np.array(N) + np.sign(np.array(P)) * .16; N2 /= np.linalg.norm(N2, axis=1, keepdims=True); s.dazu(np.array(P) @ R + m, N2 @ R, U, F, bild, ton if ton is not None else s.zufall())
     def leiste(s, m, ax, ay, hm, bild, ton, ohne=''):
         ax = einheit(ax); az = einheit(np.cross(ax, ay)); ay = np.cross(az, ax); R = np.stack([ax, ay, az]); P = []; N = []; U = []; F = []; o = s.g.random(2) * 7; K = KACHEL[bild]
