@@ -2,6 +2,7 @@ class_name Haupt extends Node3D
 # Spielablauf: Welt, Bewohner, Gegner, Aufträge, Ereignisse
 var lose: Lose
 var zerst: Zerstoer
+var vorbei: Vorbei
 var u                        # Umwelt
 var ui: Ui
 var held: Held
@@ -50,7 +51,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -774,6 +775,7 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
+	vorbei.schritt(dt)
 	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
