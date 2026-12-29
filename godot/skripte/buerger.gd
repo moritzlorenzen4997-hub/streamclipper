@@ -33,6 +33,11 @@ var leiche: Tod = null
 var starr := 0.0
 var _suche := 0.0
 var getr := 0.0
+var liegt := false           # drinnen: schläft im Bett
+var decke: Node3D
+var _heim := ""              # "", heim oder schenke: hinter dieser Tür ist er gerade
+var _kn := []                # Sitzhaltung: [Knochen, Drehung]
+var _steht := false          # drinnen: aufgestanden, bleibt auf den Beinen
 
 func _init(haupt: Haupt, e: Dictionary) -> void:
 	h = haupt; b = e; id = e.id; fig = Figur.neu("menschen/" + e.m, e.get("gr", 1.0)); add_child(fig); wache = e.get("beruf", "") == "wache"; geist = e.has("geist"); mhp = 130.0 if wache else 45.0; hp = mhp
@@ -50,23 +55,25 @@ func _was() -> String:
 	return "schlaf" if u > 22.0 or u < 6.0 else "arbeit" if u < 12.0 else "mittag" if u < 13.2 else "arbeit" if u < 18.2 else "abend"
 
 func plan(sofort := false) -> void:
-	tun = _was(); var o: Array = h.platz_fuer(b, tun); ziel = o[0]; clip = o[1]; schau = o[2]; _zeug(o[3] if o.size() > 3 else "")
+	if b.has("innen"): _platz_innen(); return
+	tun = _was(); var war := _heim; _heim = Innen.wo(b, tun); var o: Array = h.platz_fuer(b, tun) if _heim == "" else [Innen.tuerort(h, b, _heim), "steh", null]; ziel = o[0]; clip = o[1]; schau = o[2]; _zeug(o[3] if o.size() > 3 else "")
 	if sofort or h.held == null or h.held.position.distance_to(position) > 75.0:
 		position = ziel; pfad = PackedVector2Array(); _da()
 	else:
-		if drin: drin = false; visible = true; position = h.tuer(b)
+		if drin: drin = false; visible = true; position = Innen.tuerort(h, b, war)
 		pfad = W.weg(position, ziel); pi_ = 0
 func _zeug(n: String) -> void:
 	if n == zeugn: return
 	if zeug: zeug.get_meta("halter").queue_free(); zeug = null
 	zeugn = n; if n != "": zeug = fig.gib(n)
 func _da() -> void:
-	if tun == "schlaf": drin = true; visible = false
+	if tun == "schlaf" or _heim != "": drin = true; visible = false
 	else: drin = false; visible = true
 	position.y = W.H(position.x, position.z)
 
 func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if tot or drin: return
+	if liegt or not _kn.is_empty(): wecke()
 	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
 	if geist: S.sag("Die Klinge fährt durch kalten Nebel."); return
 	hp -= n; blitzt = 0.1; fig.blitz(true); Ton.bei("hit", position); h.fx("blut", position + Vector3(0, 1.1, 0)); h.ui.zahl(position + Vector3(0, 1.9, 0), str(roundi(n)), Color(1, 0.92, 0.6)); var r := position - von; r.y = 0; stoss = r.normalized() * 4.0 * (1.0 + wucht); if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r.normalized(), 1.0 + 1.3 * wucht); fig.in_zeit(fig.treffclip(r.normalized()), 0.45); getr = 0.4
@@ -82,6 +89,7 @@ func angst() -> void:
 	if tot or drin or geist: return
 	if wache: st = "kampf"; t = 0.0; return
 	if st == "flucht": return
+	if b.has("innen"): wecke()
 	st = "flucht"; t = 0.0; if randf() < 0.4: h.ui.ruf(self, ["Hilfe!", "Mörder!", "Lauft!", "Wachen! WACHEN!"][randi() % 4])
 
 func _lauf(dt: float, n: Vector3, v: float) -> float:
@@ -97,9 +105,10 @@ func schritt(dt: float) -> void:
 	if starr > 0.0: starr -= dt; return
 	if getr > 0.0: getr -= dt; position = W.geh(position, stoss * dt, 0.3); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9)); fig.schritt(dt, d); return
 	if drin:
-		if fmod(t, 2.0) < dt and _was() != "schlaf": plan()
+		if fmod(t, 2.0) < dt and _was() != tun: plan()
 		return
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, 0.3); stoss = stoss.lerp(Vector3.ZERO, minf(1, dt * 9))
+	if b.has("innen") and st in ["frei", "rede", "flucht"]: _drinnen(dt, p, d); return
 	match st:
 		"flucht":
 			_lauf(dt, position + (position - p).normalized() * 8.0 + Vector3(sin(t * 1.7), 0, cos(t * 1.3)) * 3.0, 4.6); fig.spiel("renn"); if t > 9.0 and d > 16.0: st = "frei"; plan()
@@ -149,8 +158,56 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 	else:
 		# weite Wege um die Häuser herum, das letzte Stück geradeaus
 		var nz := zp; _suche -= dt
-		if dz > 6.0:
-			if _suche < 0.0: _suche = 1.5; pfad = W.weg(position, zp); pi_ = 0
+		if dz > 6.0 or h.kerker is Innen and dz > 2.4:
+			if _suche < 0.0: _suche = 1.5; pfad = W.weg(position, zp) if not h.kerker is Innen else h.kerker.weg(position, zp); pi_ = 0
 			while pi_ < pfad.size() and Vector2(position.x, position.z).distance_to(pfad[pi_]) < 1.2: pi_ += 1
 			if pi_ < pfad.size(): nz = Vector3(pfad[pi_].x, position.y, pfad[pi_].y)
 		_lauf(dt, nz, 4.5 if dz < 14.0 else 5.4); fig.spiel("kampflauf")
+
+# ── Drinnen: schlafen, sitzen, am Feuer stehen ──
+func _platz_innen() -> void:
+	if st != "frei" or _steht: return
+	var i: Dictionary = b.innen; position = Vector3(i.p.x, Innen.Y, i.p.z); yaw = i.yaw; clip = "stehf" if b.has("frau") else ["steh", "steh2", "steh3"][absi(hash(id)) % 3]; schau = null
+	match i.art:
+		"schlaf": liegt = true; var v := Vector3(sin(yaw), 0, cos(yaw)); var g: float = b.get("gr", 1.0); fig.rotation = Vector3(-PI / 2, yaw, 0); fig.position = v * 1.70 * g + Vector3(0, i.p.y + 0.13, 0); clip = "steh"
+		"sitz", "herr": _sitzhaltung(i.p.y if i.p.y > 0.0 else 0.46)
+		"schmied": clip = "bau"; _zeug("zeug_hammer"); schau = position + Vector3(0, 0, -1)
+		"priester": clip = "bet"
+		"wache": clip = "wache"
+func wecke() -> void:
+	if _steht: return
+	_steht = true; liegt = false; _kn = []; fig.position = Vector3.ZERO; fig.rotation = Vector3(0, yaw, 0)
+	if decke and is_instance_valid(decke): decke.queue_free(); decke = null
+	if b.innen.p.y > 0.05: position = W.geh(position + Vector3(sin(yaw), 0, cos(yaw)) * 0.1, Vector3.ZERO, 0.3)
+	clip = "stehf" if b.has("frau") else "steh"
+func _sitzhaltung(hoehe: float) -> void:
+	# Beine anwinkeln, Hände in den Schoß; einmal gerechnet, danach nur noch gesetzt
+	if not is_inside_tree():
+		tree_entered.connect(func(): _sitzhaltung(hoehe), CONNECT_ONE_SHOT | CONNECT_DEFERRED); return
+	var sk := fig.sk; fig.spiel(clip); fig.ap.advance(0.3); var quer := sk.global_basis.orthonormalized().inverse() * (global_basis.orthonormalized() * Basis(Vector3.UP, 0.0)).x
+	var hueft := (global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(sk.find_bone("thigh_L")).origin).y
+	for q in [["thigh_L", -1.45], ["thigh_R", -1.38], ["leg_L", 1.42], ["leg_R", 1.30], ["foot_L", 0.05], ["foot_R", 0.05], ["arm_L", -0.55], ["arm_R", -0.62], ["forearm_L", -0.75], ["forearm_R", -0.85]]:
+		var k := sk.find_bone(q[0]); if k < 0: continue
+		var ax := (sk.get_bone_global_pose(k).basis.orthonormalized().inverse() * quer).normalized(); var d := sk.get_bone_pose_rotation(k) * Quaternion(ax, q[1]); sk.set_bone_pose_rotation(k, d); _kn.append([k, d])
+	fig.position = Vector3(0, hoehe + 0.10 - hueft, 0)
+func _drinnen(dt: float, p: Vector3, d: float) -> void:
+	if st == "flucht":
+		# zur Tür, hinaus, Hilfe holen
+		var z: Vector3 = h.kerker.o + h.kerker.rb.start if h.kerker is Innen else position; _suche -= dt
+		if _suche < 0.0: _suche = 0.8; pfad = h.kerker.weg(position, z)
+		_lauf(dt, Vector3(pfad[0].x, 0, pfad[0].y), 4.4); fig.spiel("renn"); position.y = W.H(position.x, position.z); fig.rotation.y = yaw; fig.schritt(dt, d)
+		if position.distance_to(z) < 0.7 or t > 12.0: drin = true; visible = false; st = "frei"; h._alarm = h.zeit + 75.0; Ton.bei("tuer", position)
+		return
+	if st == "rede": if h.zustand != "rede" and t > 1.0: st = "frei"; t = 0.0
+	fig.redet = redet > 0.0 or (h.zustand == "rede" and h.partner == self); redet -= dt
+	if liegt:
+		fig.schritt(dt, d); if fig.kopf: fig.kopf.set_blend_shape_value(1, 1.0)
+		return
+	var sitzt := not _kn.is_empty()
+	if not sitzt:
+		if st == "rede" or (d < 3.0 and clip != "bau" and clip != "bet"): yaw = lerp_angle(yaw, atan2(p.x - position.x, p.z - position.z), minf(1, dt * 4))
+		elif not _steht: yaw = lerp_angle(yaw, b.innen.yaw, minf(1, dt * 2))
+	fig.spiel(clip); fig.rotation.y = yaw; fig.schritt(dt, d)
+	if sitzt and fig._acc == 0.0: for q in _kn: fig.sk.set_bone_pose_rotation(q[0], q[1])
+	if d < 5.0 and ruf_t < 0.0 and h.zustand == "spiel":
+		ruf_t = randf_range(16, 34); var l: Array = InnenTexte.FREMD if h.kerker is Innen and h.kerker.typ in Innen.PRIVAT and not b.has("gast") and randf() < 0.6 else b.rede if b.get("rede", []).size() else S.g.rufe[b.get("rufe", "folk")]; h.ui.ruf(self, l[randi() % l.size()]); redet = 2.2

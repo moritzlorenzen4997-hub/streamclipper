@@ -9,9 +9,12 @@ const KLEIN := {"barrel_a": ["holz", 2, false, "fass", 6], "barrel_a_empty_01": 
 	"fence_stone_long": ["stein", 5, false, "", 8], "fence_stone_short": ["stein", 4, false, "", 6], "fence_stone_stub": ["stein", 3, false, "", 4], "fence_rock_long": ["stein", 5, false, "", 8], "stone_pile": ["stein", 4, false, "eisen", 0], "column_doric": ["stein", 7, false, "", 0], "column_doric_fallen": ["stein", 5, false, "", 0], "column_doric_fallen_b": ["stein", 5, false, "", 0], "gravestone": ["stein", 4, false, "grab", 10], "statue_aphrodite_small": ["stein", 5, false, "", 40], "statue_aphrodite_huge": ["stein", 9, false, "", 120], "statues_roman": ["stein", 7, false, "", 80]}
 const HAUS := ["haus_", "taverne", "langhaus", "schmiede", "stall", "tent_", "lager", "holzturm", "werkstatt", "gehege", "markt", "hof"]
 const NACH := {"o": 3, "h": 6, "b": 7}     # nach so vielen Tagen steht es wieder
-const PLATZ := 40                           # höchstens so viele fallende Stücke
+const PLATZ := 56                           # höchstens so viele fallende Stücke
 var h
 var stuecke := []            # {n, k: Koerper, t, leg}
+var bau := {}                # angeschlagenes oder zerstörtes Haus: Objektnummer -> Bauwerk (siehe _aufbau)
+var plan := []               # Teile, die gleich nachgeben: [Objektnummer, Stück, Zeit, Geschwindigkeit]
+var _bn := false             # Hindernisse geändert: Jolt-Kacheln neu bauen
 var ruinen := {}             # Objektnummer -> Knoten der stehen gebliebenen Reste
 var staerke := {}            # Objektnummer oder Stamm -> [erlittene Schläge, Zeit]
 var fallend := []            # stürzende Bäume
@@ -47,13 +50,15 @@ func maass(nr: int) -> Vector3: var o: Array = W.info.obj[nr]; return h.u.modell
 func stand() -> Dictionary: return S.d.get_or_add("zerst", {"n": W.info.obj.size(), "o": {}, "b": {}})
 func laden() -> void:
 	leeren(); var s := stand(); if int(s.n) != W.info.obj.size(): S.d.zerst = {"n": W.info.obj.size(), "o": {}, "b": {}}; s = S.d.zerst
-	var tag := int(S.d.tag)
-	for k in s.o.keys(): if tag - int(s.o[k]) >= NACH.get(art(int(k)), 0): s.o.erase(k)
+	var tag := int(S.d.tag); var te: Dictionary = s.get_or_add("t", {})
+	for k in s.o.keys(): if tag - int(s.o[k]) >= _dauer(k): s.o.erase(k); te.erase(k)
 	for k in s.b.keys(): if tag - int(s.b[k][2]) >= NACH.b: s.b.erase(k)
 	for k in s.o: var nr := int(k); var da: bool = h.u.knoten.has(nr); _nimm(nr); if da: _ruine(nr)
 	for k in s.b: _baum_weg(int(k), String(s.b[k][0]), int(s.b[k][1]), int(s.b[k][2]))
 # Alles wieder aufbauen (neues Spiel, anderer Spielstand)
+func _dauer(k: String) -> int: return 2 if stand().get_or_add("t", {}).has(k) else NACH.get(art(int(k)), 0)
 func leeren() -> void:
+	plan.clear()
 	for e in stuecke: _los(e)
 	stuecke.clear(); for f in fallend: f.n.queue_free()
 	fallend.clear(); staerke.clear()
@@ -63,7 +68,7 @@ func _neuer_tag() -> void:
 	# weit weg vom Helden wird aufgeräumt, neu gebaut und nachgepflanzt
 	var s := stand(); var tag := int(S.d.tag); var p: Vector3 = h.held.position
 	for k in s.o.keys():
-		var nr := int(k); var o: Array = W.info.obj[nr]; if tag - int(s.o[k]) >= NACH[art(nr)] and Vector2(o[1] - p.x, o[3] - p.z).length() > 60.0: s.o.erase(k); _heil(nr)
+		var nr := int(k); var o: Array = W.info.obj[nr]; if tag - int(s.o[k]) >= _dauer(k) and Vector2(o[1] - p.x, o[3] - p.z).length() > 60.0: s.o.erase(k); s.get_or_add("t", {}).erase(k); _heil(nr)
 	for k in s.b.keys():
 		var i := int(k); if tag - int(s.b[k][2]) >= NACH.b and Vector2(W.stamm[i * 3] - p.x, W.stamm[i * 3 + 1] - p.z).length() > 160.0: s.b.erase(k); _baum_heil(i)
 func _nimm(nr: int) -> void:
@@ -75,6 +80,7 @@ func _heil(nr: int) -> void:
 	W.stufen_aus(nr, false); var n = h.u.knoten.get(nr); if n: n.visible = true
 	else: h.u.nachstellen(nr)
 	if ruinen.has(nr): ruinen[nr].queue_free(); ruinen.erase(nr)
+	if bau.has(nr): _hind_weg(bau[nr].ko.values()); bau.erase(nr)
 	if h.lose: h.lose.fort(nr, false)
 
 # ── Zerlegen ──
@@ -186,7 +192,6 @@ func _brich(nr: int, q: Vector3, wucht: float, vom_held: bool) -> void:
 	var o: Array = W.info.obj[nr]; var hs := art(nr) == "h"; var a: Array = KLEIN.get(String(o[0]).get_file(), ["holz", 4, false, "", 0]); var wo := Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3])); var la = h.lose.lage(nr); if la != null: wo = la
 	staerke.erase(nr); stand().o[str(nr)] = int(S.d.tag); h.u.weg[nr] = true; Boden.neu(wo.origin)
 	if vom_held: S.d["zerstoert"] = int(S.d.get("zerstoert", 0)) + 1
-	if hs: _haus_faellt(nr, wo, q, vom_held); return
 	_klang(a[0], wo.origin, 1.0); if a[0] == "holz": Ton.bei("ast", wo.origin, 0.8)
 	h.fx("staub", wo.origin + Vector3(0, 0.4, 0)); if vom_held: _beute(String(a[3]), wo.origin)
 	zerlege(o[0], false, func(ts):
@@ -194,29 +199,119 @@ func _brich(nr: int, q: Vector3, wucht: float, vom_held: bool) -> void:
 		for t in ts:
 			z += 1; if z > (12 if a[0] == "stein" else 9): break
 			var m: Vector3 = wo * t.m; var d := m - q; d.y = maxf(0.1, d.y); _flieg(t, wo, float(o[5]), a[0], d.normalized() * wucht * randf_range(0.7, 1.3) + Vector3(0, wucht * 0.45, 0), 14.0))
-func _haus_faellt(nr: int, wo: Transform3D, q: Vector3, vom_held: bool) -> void:
-	var o: Array = W.info.obj[nr]; var g := maass(nr); var mi := wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter
-	Ton.bei("explosion1", mi, 1.0); Ton.bei("stein_zerfall", mi, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(1.5 - h.held.position.distance_to(mi) / 30.0, 0.0, 1.2)); for i in 3: we._an(we._naechst("s", we.staub), wo * Vector3([-g.x, g.x, 0.0][i] * 0.3 / float(o[5]), 0.6, 0.0))
-	we._an(we._naechst("r", we.rauch), mi); we._an(we._naechst("g", we.glut), mi); we._leuchte(mi, Color(1.0, 0.55, 0.22), 14.0, 0.7)
-	# wer drinnen oder dicht dran steht, bekommt es ab
-	var r := maxf(g.x, g.z) * 0.6 + 1.0
-	for w in h.wesen.duplicate(): if w.lebt() and w.position.distance_to(wo.origin) < r: w.treffer(90.0, wo.origin, vom_held, 1.0)
-	for b in h.leute.values(): if b.lebt() and b.position.distance_to(wo.origin) < r: b.treffer(60.0, wo.origin, vom_held, 1.0)
-	if h.held.position.distance_to(wo.origin) < r and h.kerker == null: h.held.schaden(18.0 * S.max_hp() / 130.0, wo.origin, "")
-	if vom_held: _zeuge(o, 2, 220 if g.length() > 14.0 else 140)
+# ── Häuser: jedes Stück hängt an seinen Nachbarn ──
+# Bauwerk: {ts Stücke, wo Lage, s Größe, st {Stück: Knoten}, na [Nachbarn], c0 [Traglast im heilen Haus], ko {Stück: Hindernis}, warte [Treffer], aus eingestürzt}
+func _wo(nr: int) -> Transform3D: var o: Array = W.info.obj[nr]; return Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3]))
+func _aufbau(nr: int, ts: Array, steht) -> Dictionary:
+	# steht: Liste der noch stehenden Stücke oder null für die Reste eines eingestürzten Hauses
+	if bau.has(nr): return bau[nr]
+	var o: Array = W.info.obj[nr]; var s := float(o[5]); var w := {"ts": ts, "wo": _wo(nr), "s": s, "st": {}, "na": [], "c0": [], "ko": {}, "warte": [], "aus": steht == null}; bau[nr] = w
+	var n := Node3D.new(); add_child(n); ruinen[nr] = n; var m: Mesh = h.u.modell(o[0]); var ab := []
+	for t in ts:
+		var e: Vector3 = Vector3(absf(t.b.x.x), absf(t.b.x.y), absf(t.b.x.z)) * t.hb.x + Vector3(absf(t.b.y.x), absf(t.b.y.y), absf(t.b.y.z)) * t.hb.y + Vector3(absf(t.b.z.x), absf(t.b.z.y), absf(t.b.z.z)) * t.hb.z; ab.append(AABB(t.m - e, e * 2.0).grow(0.13 / s)); w.na.append([])
+	for i in ts.size(): for j in range(i + 1, ts.size()): if ab[i].intersects(ab[j]): w.na[i].append(j); w.na[j].append(i)
+	for i in ts.size(): w.st[i] = null
+	w.c0 = _last(w); w.st.clear(); w["max"] = ts.size(); var gr := 0
+	for i in ts.size(): if ts[i].y * s < 0.7: gr += 1
+	w["fuss"] = gr
+	for i in ts.size():
+		if (not _bleibt(ts[i], s)) if steht == null else not steht.has(i): continue
+		var k := _knoten(ts[i], w.wo, s); n.add_child(k); w.st[i] = k; _hind_an(w, i)
+		if steht != null: _hell(k, m, true)
+	if steht == null: _schutt(nr, n)
+	_bn = true; return w
+# solange nichts gebrannt hat, tragen die Stücke die Farben des Hauses
+func _hell(k: MeshInstance3D, m: Mesh, an: bool) -> void:
+	for i in k.mesh.get_surface_count():
+		var x = null
+		if an: for q in m.get_surface_count(): if _mat2.get(m.surface_get_material(q)) == k.mesh.surface_get_material(i): x = _sauber(m.surface_get_material(q)); break
+		k.set_surface_override_material(i, x)
+var _mat3 := {}
+func _sauber(m: Material) -> Material:
+	if not m is BaseMaterial3D: return m
+	if not _mat3.has(m): var d: BaseMaterial3D = m.duplicate(); d.cull_mode = BaseMaterial3D.CULL_DISABLED; _mat3[m] = d
+	return _mat3[m]
+# Hindernis für stehende Wandstücke am Boden, damit man durch die Bresche, aber nicht durch die Wand kommt
+func _hind_an(w: Dictionary, i: int) -> void:
+	var t: Dictionary = w.ts[i]; var s: float = w.s; if t.y * s > 1.3 or (t.o - t.y) * s < 0.55 or absf(t.b.y.y) > 0.6: return
+	var m: Vector3 = w.wo * t.m; var x: Vector3 = (w.wo.basis * t.b.x).normalized(); var k := [m.x, m.z, maxf(0.15, t.hb.x * s * 0.94), clampf(t.hb.y * s, 0.16, 0.6), atan2(-x.z, x.x), maxf(0.6, t.o * s)]; w.ko[i] = k; W.hindernis(k); _bn = true
+func _hind_weg(l: Array) -> void:
+	for k in l: for z in W.gitter.values(): z.erase(k)
+	if l.size(): _bn = true
+# Wie weit muss die Last jedes Stücks wandern, bis sie den Boden erreicht? Senkrecht nach unten zählt wenig, seitwärts viel.
+func _last(w: Dictionary) -> Array:
+	var c := []; c.resize(w.ts.size()); c.fill(1e6); var l := []; var s: float = w.s
+	for i in w.st: if w.ts[i].y * s < 0.7: c[i] = 0.0; l.append(i)
+	while l.size():
+		var i: int = l.pop_front(); var a: Dictionary = w.ts[i]
+		for j in w.na[i]:
+			if not w.st.has(j): continue
+			var b: Dictionary = w.ts[j]; var d: Vector3 = (b.m - a.m) * s; var k: float = c[i] + Vector2(d.x, d.z).length() + (absf(d.y) * 0.25 if d.y >= 0.0 else -d.y * 1.6)
+			if k < c[j] - 0.01: c[j] = k; if not l.has(j): l.append(j)
+	return c
+# Ein Treffer reißt heraus, was im Umkreis liegt; danach gibt nach, was keine Stütze mehr hat
+func _haus_treffer(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
+	var o: Array = W.info.obj[nr]; if bau.has(nr) and bau[nr].aus: return
+	if vom_held: _zeuge(o, 1, 40 if not bau.has(nr) else 15)
+	if bau.has(nr): _reiss(nr, q, kraft, vom_held); return
+	var da: bool = _bruch.has(o[0]); staerke[nr] = (staerke.get(nr, []) if staerke.get(nr) is Array else []) + [[q, kraft, vom_held]]; if staerke[nr].size() > 1 and not da: return
 	zerlege(o[0], true, func(ts):
-		_nimm(nr); var z := 0; _reste(nr, ts, wo)
-		for t in ts:
-			if _bleibt(t, float(o[5])): continue
-			z += 1; if z > 30: break
-			var m: Vector3 = wo * t.m; var d := m - q; d.y = 0; var ab := clampf(1.0 - d.length() / 14.0, 0.25, 1.0); _flieg(t, wo, float(o[5]), "stein" if z % 3 == 0 else "holz", (d.normalized() * 5.5 + Vector3(0, 3.0 + randf() * 3.0, 0)) * ab, 1e9))
-	if h.has_method("haus_zerstoert"): h.haus_zerstoert(nr)
+		if h.u.weg.has(nr): return
+		var l := []; for i in ts.size(): l.append(i)
+		_nimm(nr); _aufbau(nr, ts, l); stand().o[str(nr)] = int(S.d.tag); if h.has_method("haus_zerstoert"): h.haus_zerstoert(nr)
+		var tr: Array = staerke.get(nr, []); staerke.erase(nr); for x in tr: _reiss(nr, x[0], x[1], x[2]))
+func _reiss(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
+	var w: Dictionary = bau[nr]; if w.aus: return
+	var rb := 1.1 + 2.1 * kraft; var z := 0; var m: Mesh = h.u.modell(W.info.obj[nr][0]); q.y = maxf(q.y, w.wo.origin.y + 0.8)
+	for i in w.st.keys():
+		var t: Dictionary = w.ts[i]; var x: Vector3 = (w.wo * Transform3D(t.b, t.m)).affine_inverse() * q; var u: Vector3 = (x - x.clamp(-t.hb, t.hb)) * float(w.s); var d := u.length(); if d > rb * 1.8: continue
+		if d > rb: _hell(w.st[i], m, false); continue
+		var c: Vector3 = w.wo * t.m; var v := c - q; v.y = maxf(0.0, v.y) + 0.5; z += 1; plan.append([nr, i, _t + d * 0.02, v.normalized() * (2.0 + 6.5 * kraft * (1.0 - d / rb))])
+	var mi := q; Ton.bei("stein_zerfall", mi, 0.8); h.wetter._an(h.wetter._naechst("s", h.wetter.staub), mi); w["held"] = vom_held; w["mitte"] = q; w["pruef"] = _t + 0.12
+# Statik: wer keine oder eine viel zu lange Stütze hat, fällt, von unten nach oben und mit kleiner Verzögerung
+func _statik(nr: int, w: Dictionary) -> void:
+	var c := _last(w); var raus := 0; var fuss := 0; var los := {}; for x in plan: if x[0] == nr: los[x[1]] = true
+	for i in w.st.keys():
+		if w.ts[i].y * w.s < 0.7: fuss += 1
+		var c0: float = w.c0[i]; if los.has(i) or c0 >= 1e6 and w.na[i].any(func(j): return w.st.has(j)): continue
+		if c[i] > c0 * 1.45 + 1.3 or c0 >= 1e6: raus += 1; plan.append([nr, i, _t + 0.05 + randf() * 0.30 + w.ts[i].y * w.s * 0.05, Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))])
+	if raus > 0: h.fx("staub", w.mitte + Vector3(0, 1.5, 0)); Ton.bei("knarren", w.mitte, 1.0); w["pruef"] = _t + 0.45
+	if w.st.size() < w.max * 0.5 or fuss < w.fuss * 0.5: _einsturz(nr, w)
+	else: stand().get_or_add("t", {})[str(nr)] = w.st.keys()
+func _einsturz(nr: int, w: Dictionary) -> void:
+	w.aus = true; w.erase("pruef"); stand().get_or_add("t", {}).erase(str(nr)); stand().o[str(nr)] = int(S.d.tag); var o: Array = W.info.obj[nr]; var g := maass(nr); var mi: Vector3 = w.wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter; var vom_held: bool = w.get("held", false)
+	Ton.bei("explosion1", mi, 0.8); Ton.bei("stein_zerfall", mi, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(1.5 - h.held.position.distance_to(mi) / 30.0, 0.0, 1.2)); for i in 3: we._an(we._naechst("s", we.staub), w.wo * (Vector3([-g.x, g.x, 0.0][i] * 0.3, 0.6, 0.0) / float(w.s)))
+	we._an(we._naechst("r", we.rauch), mi); we._an(we._naechst("g", we.glut), mi)
+	# wer dicht dran steht, bekommt es ab
+	var r := maxf(g.x, g.z) * 0.55 + 0.6
+	for x in h.wesen.duplicate(): if x.lebt() and x.position.distance_to(w.wo.origin) < r: x.treffer(90.0, w.wo.origin, vom_held, 1.0)
+	for b in h.leute.values(): if b.lebt() and b.position.distance_to(w.wo.origin) < r: b.treffer(60.0, w.wo.origin, vom_held, 1.0)
+	if vom_held: S.d["zerstoert"] = int(S.d.get("zerstoert", 0)) + 1; _zeuge(o, 2, 220 if g.length() > 14.0 else 140)
+	var los := {}; for x in plan: if x[0] == nr: los[x[1]] = true
+	for i in w.st.keys():
+		if los.has(i): continue
+		var t: Dictionary = w.ts[i]
+		if _bleibt(t, w.s): _hell(w.st[i], null, false); continue
+		var a: Vector3 = w.wo.basis * Vector3(t.m.x, 0, t.m.z); plan.append([nr, i, _t + 0.05 + randf() * 0.22 + maxf(0.0, g.y - t.o * w.s) * 0.03, -a.normalized() * randf_range(0.2, 1.4)])
+	_schutt.call_deferred(nr, ruinen[nr])
+# fällige Teile loslassen, höchstens ein paar je Bild
+func _nachgeben() -> void:
+	var z := 0
+	for x in plan.duplicate():
+		if x[2] > _t: continue
+		plan.erase(x); if not bau.has(x[0]): continue
+		var w: Dictionary = bau[x[0]]; var i: int = x[1]; if not w.st.has(i): continue
+		var t: Dictionary = w.ts[i]; w.st[i].queue_free(); w.st.erase(i); if w.ko.has(i): _hind_weg([w.ko[i]]); w.ko.erase(i)
+		if t.hb.length() * w.s > 0.35: _flieg(t, w.wo, w.s, "stein" if i % 3 == 0 else "holz", x[3], 1e9)
+		z += 1; if z > 7: break
+	for nr in bau: var w: Dictionary = bau[nr]; if w.has("pruef") and _t > w.pruef: w.erase("pruef"); _statik(nr, w)
+	if _bn:
+		_bn = false; h.u._kort = Vector3(1e9, 0, 0); for nr in bau: if bau[nr].wo.origin.distance_squared_to(h.held.position) < 14400.0: Boden.neu(bau[nr].wo.origin)
+		for k in Koerper.wach: Boden.um(k.lage().origin)
 # untere Mauerreste bleiben stehen: bei jedem Haus dieselben
 func _bleibt(t: Dictionary, s: float) -> bool: return t.o * s < 2.3 and (t.o - t.y) * s > 0.5 and t.y * s < 0.8 and absi(hash(Vector3i(t.m * 10.0))) % 10 < 7
-func _reste(nr: int, ts: Array, wo: Transform3D) -> void:
-	if ruinen.has(nr): return
-	var n := Node3D.new(); add_child(n); ruinen[nr] = n; var s := float(W.info.obj[nr][5]); var r := RandomNumberGenerator.new(); r.seed = nr
-	for t in ts: if _bleibt(t, s): var k := _knoten(t, wo, s); n.add_child(k)
+func _schutt(nr: int, n: Node3D) -> void:
+	var s := float(W.info.obj[nr][5]); var r := RandomNumberGenerator.new(); r.seed = nr; var wo := _wo(nr)
 	for i in 3:
 		var g := maass(nr); var p := wo * (Vector3(r.randf_range(-0.28, 0.28) * g.x, 0, r.randf_range(-0.28, 0.28) * g.z) / s); p.y = W.H(p.x, p.z) - 0.1; var m := MeshInstance3D.new(); m.mesh = h.u.modell(["dinge/stone_pile", "dinge/plank_pile_big_01", "dinge/stone_pile"][i]); m.position = p; m.rotation = Vector3(r.randf_range(-0.12, 0.12), r.randf() * TAU, 0); m.scale = Vector3.ONE * r.randf_range(0.8, 1.2); m.visibility_range_end = 130.0; n.add_child(m)
 	# Qualm und Glut, solange es frisch ist
@@ -224,17 +319,20 @@ func _reste(nr: int, ts: Array, wo: Transform3D) -> void:
 		var c: CPUParticles3D = h.wetter._wolke(14, 5.0, Color(0.13, 0.12, 0.12, 0.42), 3.6, 0.6, 1.6, 0.5, 20.0, 0.0); h.wetter.remove_child(c); n.add_child(c); c.one_shot = false; c.position = wo.origin + Vector3(0, 0.6, 0); c.emission_sphere_radius = 1.8; c.emitting = true; c.visibility_range_end = 120.0
 func _ruine(nr: int) -> void:
 	if art(nr) != "h" or ruinen.has(nr): return
-	var o: Array = W.info.obj[nr]; zerlege(o[0], true, func(ts): if h.u.weg.has(nr): _reste(nr, ts, Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3]))))
+	zerlege(W.info.obj[nr][0], true, func(ts):
+		if not h.u.weg.has(nr): return
+		var l = stand().get_or_add("t", {}).get(str(nr)); if l != null: l = l.map(func(i): return int(i))
+		_aufbau(nr, ts, l))
 
 # Explosion: zerbricht Kleines, fällt Bäume und beschädigt Häuser. kraft 1 = ein Meteor
 func knall(q: Vector3, r: float, kraft: float, vom_held: bool, haeuser := true) -> void:
 	if W.kerker: return
 	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var n := ceili(r / 8.0) + 1; var klein := 0
 	for j in range(-n, n + 1): for i in range(-n, n + 1): for nr in raster.get(f + Vector2i(i, j), []):
-		if h.u.weg.has(nr): continue
-		var hs := art(nr) == "h"; if (hs and not haeuser) or (not hs and klein > 5) or _abstand(nr, q) > r: continue
-		if hs: schlage(nr, kraft, q, 6.0, vom_held)
-		else: klein += 1; schlage(nr, kraft * 6.0, q, 5.0, vom_held)
+		var hs := art(nr) == "h"; if h.u.weg.has(nr) and not (hs and bau.has(nr)): continue
+		if (hs and not haeuser) or (not hs and klein > 5) or _abstand(nr, q) > r: continue
+		if hs: if kraft >= 0.3: _haus_treffer(nr, q, kraft, vom_held)
+		if not hs: klein += 1; schlage(nr, kraft * 6.0, q, 5.0, vom_held)
 	for i in 3:
 		var b := _baum_bei(q, r); if b < 0: break
 		_hacke(b, kraft * 9.0, q)
@@ -354,14 +452,23 @@ func _unter(p: Vector3, o: Vector3, f: Dictionary) -> bool: var d := p - o; d.y 
 func knall_klein(q: Vector3, r: float) -> void:
 	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []): if not h.u.weg.has(nr) and art(nr) == "o" and _abstand(nr, q) < r: schlage(nr, 3.0, q, 2.5, false)
 
+# Ein schweres Stück schlägt auf: Staub, und wer darunter steht, wird getroffen
+func _erschlage(e: Dictionary) -> void:
+	var p: Vector3 = e.n.position; var m: float = e.k.masse; h.fx("staub", p); if m < 60.0: return
+	knall_klein(p, 0.9); if h.lose: h.lose.stoss(p, 1.2, 160.0)
+	for w in h.wesen.duplicate(): if w.lebt() and w.position.distance_to(p) < 1.5: w.treffer(clampf(m * 0.15, 15.0, 70.0), p, true, 0.8)
+	for b in h.leute.values(): if b.lebt() and b.position.distance_to(p) < 1.5: b.treffer(clampf(m * 0.1, 10.0, 45.0), p, true, 0.8)
+	if h.held.position.distance_to(p) < 1.4: h.held.schaden(10.0 * S.max_hp() / 130.0, p, "")
+
 # ── Takt ──
 func schritt(dt: float) -> void:
-	_t += dt; _fertig()
+	_t += dt; _fertig(); _nachgeben()
 	for f in fallend.duplicate(): if _sturz(f, dt): fallend.erase(f)
 	for e in stuecke.duplicate():
 		e.t += dt
 		if e.k:
 			e.k.schau(dt); if e.k.stoss > 2.5 and e.t > 0.15 and randf() < 0.35: _klang(e.laut, e.n.position, clampf(e.k.stoss * 0.08, 0.1, 0.5))
+			if e.k.stoss > 3.0 and e.leg > 1e8 and not e.has("schlug") and e.t > 0.1: e["schlug"] = true; _erschlage(e)
 			var la: Transform3D = e.k.lage(); e.n.transform = la * Transform3D(Basis.from_scale(Vector3.ONE * e.s), Vector3.ZERO)
 			if e.k.ruht and e.t > 0.6 or e.t > 10.0: e.k.frei(); e.k = null
 		elif e.t > e.leg: e.n.position.y -= dt * 0.25; if e.t > e.leg + 4.0: stuecke.erase(e); _los(e)

@@ -109,6 +109,7 @@ func titel() -> void:
 # gemacht: Die Charaktererstellung hat den neuen Spielstand schon angelegt
 func beginne(neu: bool, gemacht := false) -> void:
 	if ui.menue: ui.menue.queue_free(); ui.menue = null
+	if kerker: _raus()
 	if neu: u.stunde = 9.0
 	if neu and not gemacht: S.neu()
 	for k in leute.keys(): leute[k].queue_free()
@@ -296,7 +297,7 @@ func _beruhige() -> void:
 
 # ── Gespräche ──
 func sprich(b: Buerger) -> void:
-	if beg.sprich(b): return
+	if beg.sprich(b) or kerker is Innen and kerker.sprich(b): return
 	partner = b; b.st = "rede"; b.t = 0.0; var id := b.id; var d := S.d; var wer := {"seed": absi(hash(id)), "hoehe": 1.6 if b.b.beruf == "kind" else 1.25 if b.b.has("frau") else 0.85}; var n: String = b.b.n
 	if int(d.ruf) < -45 and not b.wache and not b.geist and not b.b.has("suehne") and randf() < 0.5: ui.rede(n, ["Bitte. Nimm, was du willst, aber geh."], Callable(), wer); return
 	for z in S.ZID: if S.g.auftrag[z].giver == id: _haupt_rede(z, n, wer); return
@@ -427,6 +428,7 @@ func _bereite() -> void:
 			for z in W.ORD + ["H"]: if Vector2(_dorfdaten(z).v[0] - p.x, _dorfdaten(z).v[1] - p.z).length() < 90: gut = false
 			for x in fest: if x.art == "ereignis" and x.p.distance_to(p) < 110: gut = false
 			if gut: f.call(_platz(p + Vector3(3, 0, 2)), {"art": "ereignis", "id": "e%d" % i, "was": ["ueberfall", "verletzt", "haendler"][i % 3], "txt": ""}); break
+	fest.append_array(Innen.tueren(self))
 func _da(d: Dictionary) -> bool:
 	# ist die Stelle gerade zu haben?
 	match d.art:
@@ -436,6 +438,7 @@ func _da(d: Dictionary) -> bool:
 		"feuer": return int(S.d.q.F) >= 1
 		"puppe": return int(S.d.puppe) == 0
 		"fund": return Fundorte.da(d)
+		"tuer": return Innen.steht(self, d)
 		"funke": return S.neben("funke") == 1
 		"strauss": return S.neben("strauss") == 1
 		"truhe", "grab": return not d.id in S.d.truhen
@@ -535,7 +538,7 @@ func _leere() -> void:
 func _suche_aktion() -> void:
 	aktion = null; if zustand != "spiel" or held.st == "tod": return
 	var p := held.position; var bd := 1e9
-	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine and not d.get("id", "") in S.d.feuer: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
+	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine and not d.get("id", "") in S.d.feuer: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else -0.6 if d.art == "tuer" else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
 	for b in leute.values(): if (b.lebt() or b.geist) and b.st in ["frei", "rede"]: var l: float = b.position.distance_to(p) - 0.4; if l < 2.6 and l < bd: bd = l; aktion = {"art": "mensch", "b": b, "txt": b.b.n}
 	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == S.ZID.size() and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
 	if aktion == null: aktion = Netz.aktion(p)
@@ -551,6 +554,8 @@ func handle(d: Dictionary) -> void:
 		"fund": Fundorte.nutze(self, d)
 		"eingang": _rein(d.id)
 		"ausgang": _raus()
+		"tuer": Innen.klopf(self, d)
+		"innen": kerker.nutze(d)
 		"mond": s.bluete.append(d.id); _weg(d); fx("heil", d.p); S.haupt_plus("B"); if randf() < 0.6: var w := setze("ranke", _platz(d.p + Vector3(4, 0, 2))); w.st = "jagd"; w.zorn = 9
 		"laterne": if not d.id in s.lampen: s.lampen.append(d.id); d.l.queue_free(); d.n3.queue_free(); d.erase("n3"); fx("seele", d.p + Vector3(0, 2, 0)); Ton.spiel("bell", 0.5); S.haupt_plus("D"); for i in 2: var w := setze("skelett", _platz(d.p + Vector3(6 - i * 11, 0, 5))); w.st = "jagd"; w.zorn = 14
 		"sturm": if not d.id in s.steine: s.steine.append(d.id); d.n3.queue_free(); d.erase("n3"); u.blitz = 1.0; Ton.spiel("thunder"); held.wackel = 1.0; S.haupt_plus("S")
@@ -618,13 +623,15 @@ func reise(o: Dictionary) -> void:
 	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return
 	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.sofort(oben); u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
 	if hund: hund.position = held.position
-func _rein(k: String) -> void:
+func _rein(k: String, tuer := {}) -> void:
 	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
-	dinge.clear(); kerker = Kerker.new(self, k); add_child(kerker); W.kerker = kerker; held.setz(kerker.start, 0.0); if hund: hund.position = kerker.start + Vector3(1, 0, 1)
+	dinge.clear(); kerker = Kerker.new(self, k) if tuer.is_empty() else Innen.new(self, tuer); add_child(kerker); W.kerker = kerker; held.setz(kerker.start, 0.0); if hund: hund.position = kerker.start + Vector3(1, 0, 1)
 	Ton.spiel("tuer"); S.sag(kerker.th.n, "gross"); S.sag(kerker.th.text)
 func _raus() -> void:
+	var drin = kerker if kerker is Innen else null
 	ui.blende(); _leere(); for d in dinge.duplicate(): _weg(d)
-	W.kerker = null; kerker.queue_free(); kerker = null; held.setz(oben); u.sofort(oben); Ton.spiel("tuer")
+	W.kerker = null; if drin: drin.ende()
+	kerker.queue_free(); kerker = null; held.setz(oben, drin.tr.yaw if drin else 0.0); u.sofort(oben); Ton.spiel("tuer")
 	if hund: hund.position = _platz(oben + Vector3(1, 0, 1))
 func finale() -> void:
 	partner = null; ui.rede("Die Schattenklinge", ["Endlich. Fünf Splitter, ein Herz. MEIN Herz.", "Du hast mich weit getragen, Wanderer. Leg es zusammen, und ich zahle dir jede Meile zurück.", ["Der Altar bebt. Fünf Lichter kreisen um dich.", ["Das Herz zerschlagen und die Täler befreien", 1], ["Das Herz in die Klinge legen und ihre Macht nehmen", 2]]], func(a):
@@ -731,6 +738,7 @@ func _tornado() -> Node3D:
 func _auftrag() -> void:
 	var d := S.d; var best := {}; var bd := 1e9
 	if kerker is Arena: auftrag = {"n": kerker.th.n, "t": kerker.auftragstext()}; return
+	if kerker is Innen: auftrag = kerker.auftrag(); return
 	if kerker: auftrag = {"n": kerker.th.n, "t": "Finde den Schlüssel zum Tor" if kerker.boss_da and is_instance_valid(kerker.boss_da) and not kerker.schluessel else "Besiege den Herrn dieses Ortes" if not kerker.id in d.kerker else "Geschafft. Zurück ans Tageslicht"}; return
 	if splitter() == S.ZID.size() and int(d.ende) == 0: auftrag = {"n": "Kreuzweg", "p": Vector3.ZERO, "t": "Bring die fünf Herzsplitter zum Kreuzweg in der Mitte"}; return
 	for z in S.ZID:
@@ -843,6 +851,7 @@ func _flieg(dt: float) -> void:
 		r.t += dt; r.m.set_shader_parameter("anteil", r.t / r.d)
 		if r.t >= r.d: r.n.queue_free(); ringe.erase(r); if r.e.is_valid(): r.e.call()
 func _klang(dt: float) -> void:
+	if kerker is Innen: kerker.klang(dt); return
 	var nah := 0.0; for l in u._nah: nah = maxf(nah, 1.0 - l[0] / 90.0)
 	_ufer_t -= dt
 	var p := held.position

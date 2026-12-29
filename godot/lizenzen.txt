@@ -4,7 +4,7 @@ SCHATTENKLINGE 2: QUELLEN UND LIZENZEN
 Urheber: Wildfire Games, http://www.wildfiregames.com/  Projekt: https://play0ad.com/
 Lizenz: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0), https://creativecommons.org/licenses/by-sa/3.0/
 Geändert: nach glTF umgewandelt, Texturen verkleinert, Rauheitskarten abgeleitet, Farben angepasst.
-Die abgeleiteten Dateien in assets/baeume, assets/boden, assets/dinge, assets/menschen, assets/orte und assets/tiere stehen unter derselben Lizenz.
+Die abgeleiteten Dateien in assets/baeume, assets/boden, assets/dinge, assets/innen, assets/menschen, assets/orte und assets/tiere stehen unter derselben Lizenz.
 
 ===== Spiel-Engine: Godot Engine =====
 MIT License. Copyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur. https://godotengine.org/license
