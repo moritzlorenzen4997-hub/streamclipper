@@ -342,6 +342,7 @@ func sprich(b: Buerger) -> void:
 		var q: Dictionary = S.g.neben[k]
 		if q.giver != id or S.neben(k) == 3: continue
 		var s := S.neben(k); ui.rede(n, [q.ask, q.wait, q.end][s], func(a): _neben_rede(k, s, a), wer); return
+	if Neben.sprich(self, b, wer): return
 	var z: Array = []; if S.g.rede.has(id): z = S.g.rede[id]["0"]
 	elif Leute.REDE.has(id): z = Leute.REDE[id]
 	else: z = Leute.REDE.wache if b.wache else [S.g.rufe[b.b.get("rufe", "folk")][randi() % 3]]
@@ -380,9 +381,10 @@ func haupt_schritt(z: String, gierig := false) -> void:
 	elif int(d.q[z]) == 3: d.q[z] = 4; S.gold(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von %d" % [splitter(), S.ZID.size()], "gross"); if S.g.auftrag[z].has("weiter"): S.sag(S.g.auftrag[z].weiter, "auftrag")
 	sichern()
 func _neben_rede(k: String, s: int, a) -> void:
-	if s == 0 and a != null and int(a) == 1: S.d.s[k] = 1; Ton.spiel("quest"); S.sag(S.g.neben[k].n, "gross")
+	if s == 0 and a != null and int(a) == 1: S.d.s[k] = 1; S.d["folge"] = k; Ton.spiel("quest"); S.sag(S.g.neben[k].n, "gross")
 	elif s == 2:
-		S.d.s[k] = 3; S.gold(45); S.ruf(6); S.erfahrung(50); Ton.spiel("level"); var t = S.g.neben[k].get("tal")
+		S.d.s[k] = 3; if S.d.get("folge", "") == k: S.d["folge"] = ""
+		S.gold(45); S.ruf(6); S.erfahrung(50); Ton.spiel("level"); var t = S.g.neben[k].get("tal")
 		if t: S.d.tal.append(t); S.sag("Talisman: %s" % S.g.talisman[t][0], "gross")
 		if k == "funke": S.d.hund = true; _hund(held.position); S.sag("Funke folgt dir jetzt", "gross")
 	sichern()
@@ -404,6 +406,7 @@ func _boss_tat(art: String) -> void:
 func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
+	Neben.tot(self, w)
 	if not vom_held: return
 	if not w.a.has("tier"): S.wut_plus(1.0 if w.boss() else 0.5 if w.elite else 0.2)
 	_beute(w); S.erlegt(w.art); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
@@ -476,7 +479,7 @@ func _bereite() -> void:
 			for z in W.ORD + ["H"]: if Vector2(_dorfdaten(z).v[0] - p.x, _dorfdaten(z).v[1] - p.z).length() < 90: gut = false
 			for x in fest: if x.art == "ereignis" and x.p.distance_to(p) < 110: gut = false
 			if gut: f.call(_platz(p + Vector3(3, 0, 2)), {"art": "ereignis", "id": "e%d" % i, "was": ["ueberfall", "verletzt", "haendler"][i % 3], "txt": ""}); break
-	fest.append_array(Innen.tueren(self))
+	fest.append_array(Innen.tueren(self)); Neben.bereite(self)
 func _da(d: Dictionary) -> bool:
 	# ist die Stelle gerade zu haben?
 	match d.art:
@@ -486,6 +489,7 @@ func _da(d: Dictionary) -> bool:
 		"feuer": return int(S.d.q.F) >= 1
 		"puppe": return int(S.d.puppe) == 0
 		"fund": return Fundorte.da(d)
+		"neben": return Neben.da(self, d)
 		"mini": return Mini.da(d)
 		"tuer": return Innen.steht(self, d)
 		"funke": return S.neben("funke") == 1
@@ -577,6 +581,7 @@ func _weg(d: Dictionary) -> void:
 	dinge.erase(d)
 func _leere() -> void:
 	if beg: beg.leeren()
+	Neben.leeren(self)
 	for w in wesen: w.queue_free()
 	wesen.clear(); _plan.clear(); for d in dinge.duplicate(): if not d in fest: _weg(d)
 	for g in geschosse: g.n.queue_free()
@@ -601,6 +606,7 @@ func handle(d: Dictionary) -> void:
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
 		"fund": Fundorte.nutze(self, d)
+		"neben": Neben.nutze(self, d)
 		"mini": Mini.nutze(self, d)
 		"eingang": _rein(d.id)
 		"ausgang": _raus()
@@ -839,7 +845,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); zauber.schritt(dt); ball.schritt(dt); glanz.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); _spawn_takt(); _takt += dt; _sich += dt
+	_flieg(dt); zauber.schritt(dt); ball.schritt(dt); glanz.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); Neben.takt(self, dt); _spawn_takt(); _takt += dt; _sich += dt
 	# Die Rundgänge verteilen sich reihum auf einzelne Bilder, statt alle in dasselbe zu fallen
 	if _takt > 0.04:
 		_takt = 0.0; _reihe_ = (_reihe_ + 1) % 8; _runde(_reihe_)
