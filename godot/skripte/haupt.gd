@@ -131,7 +131,7 @@ func beginne(neu: bool, gemacht := false) -> void:
 	if p.size() == 3: held.setz(Vector3(p[0], 0, p[1]), p[2])
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
 	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben)
-	if S.d.hund: _hund(held.position)
+	if S.d.hund or S.neben("funke") == 2: _hund(held.position)
 	Netz.los()
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -539,6 +539,7 @@ func _baue(d: Dictionary) -> void:
 	var n := Node3D.new(); add_child(n); n.position = d.p; d["n3"] = n; var b: Array = BAU.get(d.art, ["", 1])
 	if d.art == "fund": Fundorte.baue(self, n, d); return
 	if d.art == "arena": Arena.baue_tor(self, n, d.id); return
+	if d.art == "funke": n.add_child(Hund.Wartet.new(self)); return
 	if d.art == "eingang": Fundorte.eingang(self, n, d.id); return
 	if d.art == "truhe": _truhe(n, d.has("gross"))
 	elif d.art == "brett": _brett(n)
@@ -673,7 +674,7 @@ func handle(d: Dictionary) -> void:
 		"sturm": if not d.id in s.steine: s.steine.append(d.id); d.n3.queue_free(); d.erase("n3"); u.blitz = 1.0; Ton.spiel("thunder"); held.wackel = 1.0; S.haupt_plus("S")
 		"feuer": if not d.id in s.feuer: s.feuer.append(d.id); d.n3.queue_free(); d.erase("n3"); _baue(d); fx("feuer", d.p + Vector3(0, 0.8, 0)); Ton.spiel("cast"); S.haupt_plus("F"); for i in 3: var w := setze("wolf" if i else "skelett", _platz(d.p + Vector3(8 - i * 8, 0, 7))); w.st = "jagd"; w.zorn = 14
 		"puppe": s.puppe = 1; _weg(d); Ton.spiel("quest"); S.sag("Eine Puppe mit rotem Kleid. Auf dem Fuß steht »Mina«.", "auftrag")
-		"funke": _weg(d); Ton.spiel("bark"); S.neben_plus("funke"); fx("staub", d.p); S.sag("Funke bellt und rennt nach Hause.")
+		"funke": _weg(d); Ton.spiel("bark"); S.neben_plus("funke"); _hund(d.p); S.sag("Funke wedelt mit dem ganzen Hund und läuft dir nach.")
 		"strauss": _weg(d); S.neben_plus("strauss"); S.sag("Im Gras daneben liegt ein alter Mantel.")
 		"pflanze": weg[d.id] = int(s.tag) + 1; _weg(d); S.nimm("blume", randi_range(1, 2) + S.rang("sammler")); Ton.spiel("dig", 0.5)
 		"holz":

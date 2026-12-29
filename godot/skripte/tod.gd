@@ -182,7 +182,7 @@ func _rutsch(dt: float, zus := Vector3.ZERO) -> void:
 	v = v.move_toward(Vector3.ZERO, dt * (7.0 if unten else 3.0))
 func _mensch(dt: float) -> void:
 	if weg > 0.0 or (unten and _folge == "" and dreh == 0.0 and v == Vector3.ZERO and not fig.ap.is_playing()): return
-	fig.ap.advance(dt); if _folge != "" and fig.ap.current_animation_position > 1.12: fig.spiel(_folge, 0.85); _folge = ""; _lang += 1.6; pe = _becken(); dt = 0.0
+	fig.ap.advance(dt); fig.hub(dt); if _folge != "" and fig.ap.current_animation_position > 1.12: fig.spiel(_folge, 0.85); _folge = ""; _lang += 1.6; pe = _becken(); dt = 0.0
 	if dreh != 0.0: var q := dreh * minf(1.0, dt * 7.0); yaw += q; dreh -= q; if absf(dreh) < 0.01: dreh = 0.0
 	var p := _becken(); var d := Basis(Vector3.UP, yaw) * (p - pe); var fall := (p.y - pe.y) / maxf(dt, 0.001) if dt > 0.0 else 0.0; pe = p; _rutsch(dt, d)
 	_boden(dt, smoothstep(0.72, 0.28, p.y / pe0) if p.y < pe0 else 0.0)
@@ -191,7 +191,7 @@ func _mensch(dt: float) -> void:
 	if not unten and t > 2.4: unten = true; _lache(wer.position, 0.6 * gr)
 func _tier(dt: float) -> void:
 	if weg > 0.0 or (unten and v == Vector3.ZERO and t > flugt + 0.6 and not fig.ap.is_playing()): return
-	fig.ap.advance(dt); var f := clampf(fig.ap.current_animation_position / _lang, 0.0, 1.0) if fig.ap.is_playing() else 1.0; var y := 0.0; var k := Basis(); var s := maxf(0.4, hoehe)
+	fig.ap.advance(dt); fig.hub(dt); var f := clampf(fig.ap.current_animation_position / _lang, 0.0, 1.0) if fig.ap.is_playing() else 1.0; var y := 0.0; var k := Basis(); var s := maxf(0.4, hoehe)
 	if flugt > 0.0:
 		y = maxf(0.0, steig * t - 5.5 * t * t); var u := clampf(t / flugt, 0.0, 1.0); var ax := Vector3.UP.cross(r).normalized(); k = Basis(ax, TAU * u) if s < 1.3 else Basis(ax, sin(u * PI) * 0.7)
 		if t > flugt: y = maxf(0.0, 1.4 * (t - flugt) - 5.5 * (t - flugt) * (t - flugt)); if v.length() > 3.0: v *= 0.55

@@ -735,7 +735,7 @@ static func teil(u: float) -> String: return "schlaf" if u > 22.0 or u < 6.0 els
 # Wohin geht ein Dorfbewohner, statt draußen zu stehen? "" = draußen
 static func wo(b: Dictionary, tun: String) -> String:
 	if b.has("geist") or b.has("fest") or b.has("laden") or b.has("schmiede") or b.get("beruf", "") in ["wache", "wirt", "priester", "amt"]: return ""
-	for k in S.g.neben: if S.g.neben[k].giver == b.id: return ""
+	if Neben.gebraucht(b.id): return ""
 	var q := absi(hash(b.id + "x")) % 6
 	if tun == "abend": return "schenke" if q < 2 and b.z in ["E", "H"] and b.get("beruf", "") != "kind" else "heim" if q < 4 else ""
 	return "heim" if tun == "mittag" and q in [1, 4] else ""

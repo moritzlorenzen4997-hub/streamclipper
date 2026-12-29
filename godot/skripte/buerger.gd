@@ -51,6 +51,7 @@ func boss() -> bool: return false
 func _was() -> String:
 	if geist: return "arbeit"
 	var u: float = h.u.stunde + (absi(hash(id)) % 10) * 0.07
+	if wache and u > 6.0 and u < 22.0 and Neben.gebraucht(id): return "arbeit"      # wer einen Auftrag hat, ist tagsüber zu finden
 	if wache: return "arbeit" if (absi(hash(id)) % 2 == 0) == (u > 6.0 and u < 20.0) or b.has("fest") else ("schlaf" if u > 8.0 and u < 14.0 or u > 22.0 or u < 4.0 else "abend")
 	return "schlaf" if u > 22.0 or u < 6.0 else "arbeit" if u < 12.0 else "mittag" if u < 13.2 else "arbeit" if u < 18.2 else "abend"
 
