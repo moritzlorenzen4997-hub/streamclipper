@@ -64,7 +64,7 @@ def ihaus_9(B):       # steinernes Erdgeschoss, geteertes Wehrgeschoss aus Bohle
     for k, (p, q, n) in seiten(a, b, c, d).items(): s.fachwerk(p, q, n, y, h, 5, oeff=[(.3, 'f', dict(w=.5, h=.45, laden=0, y=.55)), (.7, 'f', dict(w=.5, h=.45, laden=0, y=.55))] if k in 'vh' else [(.5, 'f', dict(w=.5, h=.45, laden=0, y=.55))], riegel=(), streben=False, bild=BRETT, D=.18)
     s.feld([(a, y, c), (b, y, c), (b, y, d), (a, y, d)], BRETT, 2, (.5, .5, .5), -O); [s.balken((x, y - .10, d + .10), (x, y - .10, d - .6), .18, .18) for x in np.arange(-3.2, 3.3, .8)]; dach(s, a, b, c, d, y + h, 1.35, art='w', ue=.42, steine=6); wehrschlot(s, -1.6, -1.7, 3.8, 5.6, .46); s.fass(-1.8, 3.8, .85, .3); s.sack(1.9, 3.7); s.kiste(2.6, 3.8, .3, .2); s.holzstoss((3.85, 0, -2.6), Z, X, 1.8, 1.0); return s
 # ── große Bauten ──
-FARBEN = ((.50, .19, .14), (.30, .28, .30))
+FARBEN = ((.58, .33, .26), (.30, .28, .30))
 def pfeilerbau(s, x, z, h, b=.34, boe=.16):
     """gemauerter Freipfeiler"""
     zug(s, rechteck(s, x - b, x + b, z - b, z + b, .05, .5, 2), 0, h, STEIN, None, boe); zug(s, rechteck(s, x - b, x + b, z - b, z + b, .05, .9, 2), -1.5, 0, STEIN, None, aus=boe); s.quader((x, h + .07, z), X, O, (b + .10, .09, b + .10), STEIN, s.zufall(.06), .03, .01)

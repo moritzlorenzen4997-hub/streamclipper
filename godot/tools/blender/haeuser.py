@@ -2,7 +2,7 @@
 Aufruf: python haeuser.py <assets/orte> [name ...]   (braucht nur mathutils aus bpy)
 y zeigt nach oben, die Tür nach +z. Je Haus zwei Flächen: BAU (alles Feste) und BAU_HALME (Halmkanten mit Löchern).
 TEXCOORD_1.x = Bildnummer aus stoffe.py, .y = Leuchten bei Nacht; COLOR_0 = Tönung, Alpha = Umgebungsschatten"""
-import sys, json, math, random, numpy as np
+import sys, json, math, random, zlib, numpy as np
 import bpy  # macht mathutils verfügbar
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -351,7 +351,8 @@ class Bau:
             g['accessors'].append(d); return len(g['accessors']) - 1
         for fl, (P, N, U, F, C, L, G, A) in E.items():
             c = np.c_[np.clip(C * .62, 0, 1), A]; f4 = lambda x: np.ascontiguousarray(x, '<f4'); g['meshes'][0]['primitives'].append(dict(attributes=dict(POSITION=acc(f4(P), 'VEC3', 5126, 34962, True), NORMAL=acc(f4(N), 'VEC3', 5126, 34962), TEXCOORD_0=acc(f4(U), 'VEC2', 5126, 34962), TEXCOORD_1=acc(f4(np.c_[L, G]), 'VEC2', 5126, 34962), COLOR_0=acc((c * 255).round().astype('u1'), 'VEC4', 5121, 34962, norm=True)), indices=acc(F.astype('<u4').ravel()[:, None], 'SCALAR', 5125, 34963), material=len(g['materials']))); g['materials'].append(dict(name=['BAU', 'BAU_HALME'][fl]))
-        g['buffers'] = [dict(uri=name + '.bin', byteLength=len(bu))]; open(f'{ordner}/{name}.bin', 'wb').write(bu); json.dump(g, open(f'{ordner}/{name}.gltf', 'w')); P = np.concatenate([e[0] for e in E.values()]); info = dict(hi=[round(float(x), 2) for x in P.max(0)], lo=[round(float(x), 2) for x in P.min(0)], tri=int(sum(len(e[3]) for e in E.values()))); print(name, info); return info
+        # Prüfsumme im Kopf: Godot liest ein Modell nur neu ein, wenn sich die .gltf selbst ändert
+        g['buffers'] = [dict(uri=name + '.bin', byteLength=len(bu))]; g['asset']['extras'] = dict(pruef=zlib.crc32(bu)); open(f'{ordner}/{name}.bin', 'wb').write(bu); json.dump(g, open(f'{ordner}/{name}.gltf', 'w')); P = np.concatenate([e[0] for e in E.values()]); info = dict(hi=[round(float(x), 2) for x in P.max(0)], lo=[round(float(x), 2) for x in P.min(0)], tri=int(sum(len(e[3]) for e in E.values()))); print(name, info); return info
 from bauplaene import PLAENE
 class Grob(Bau): grob = True; rw = 0.0
 if __name__ == '__main__':          # name = leichte Fassung, name_nah = alle Einzelheiten
