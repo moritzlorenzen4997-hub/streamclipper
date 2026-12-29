@@ -53,7 +53,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -91,14 +91,14 @@ func _rundgang() -> void:
 		var fn := 0; for d in Fundorte.orte():
 			if d.id.left(2) in ["ww", "wt", "wm"] and not d.id in ["ww0", "wt0", "wm0"]: continue
 			var e: Dictionary = d.duplicate(); e.p = p + Vector3((fn % 9 - 4) * 1.4, 0, 6.0 + fn / 9 * 1.6); _baue(e); l.append(e.n3); fn += 1; if fn % 5 == 0: await get_tree().process_frame
-		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); glanz.vorfuehren(p + Vector3(0, 1.0, 6)); stimmung.alles(p + Vector3(0, 1, 5)); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
+		var to := _tornado(); schau.add_child(to); to.position = p + Vector3(0, 0, 40); held.kyaw = PI; held.kpitch = -0.1; wetter.vorfuehren(p + Vector3(2, 0, 7)); Efk.vorfuehren(p + Vector3(0, 0.5, 6)); zauber.vorfuehren(p + Vector3(-1, 0.5, 6)); ball.vorfuehren(p + Vector3(1, 0.3, 6)); glanz.vorfuehren(p + Vector3(0, 1.0, 6)); stimmung.alles(p + Vector3(0, 1, 5)); var orte := [[Vector3(14, 0, 26), 12.0], [Vector3(14, 0, 26), 23.0]]
 		for z in W.ORD: var c = W.dorf(z); orte.append([Vector3(c.v[0] + 8, 0, c.v[1] + 20), 12.0 if z != "D" else 22.0])
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
 			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
 			bal.value += 7.0
 		unsch.visible = false; for f in l: f.queue_free()
-		wetter.raeumen(); zauber.raeumen(); ball.raeumen(); glanz.raeumen(); for c in stimmung.luft.values(): c.emitting = false
+		wetter.raeumen(); Efk.raeumen(); zauber.raeumen(); ball.raeumen(); glanz.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
 	schau.queue_free(); await get_tree().process_frame; bal.value = 100.0; setz_takt(9 if int(S.d.opt.get("rate", 0)) == 30 else 0)
 var _TREFF := [func(l: Array): l[0].blitz(true), func(l: Array): l[1].geist(), func(l: Array): for f in l: if f.mensch: f.gib("w_schwert"); f.gib("schild_0", "shield"); return]
@@ -114,6 +114,7 @@ func beginne(neu: bool, gemacht := false) -> void:
 	if kerker: _raus()
 	if neu: u.stunde = 9.0
 	if neu and not gemacht: S.neu()
+	Sprengfels.raeumen(); Sprengfels.da.clear()
 	for k in leute.keys(): leute[k].queue_free()
 	leute.clear(); _leere(); zustand = "spiel"; ui.los(); held.st = "frei"; held.ruest()
 	var p: Array = S.d.pos; var z = W.dorf("E")
@@ -456,6 +457,7 @@ func _bereite() -> void:
 	for i in 3: f.call([o.call("mf_kreis", 4, 14), o.call("mf_mann2", 6, 11), o.call("mf_blick", 7, 7)][i], {"art": "feuer", "id": "ff%d" % i, "txt": "Wachfeuer entzünden", "bau": 1})
 	f.call(o.call("gburg", 9, 14), {"art": "puppe", "id": "puppe", "txt": "Puppe aufheben"}); f.call(_platz(Vector3(-225, 0, 372)), {"art": "funke", "id": "funke", "txt": "Funke rufen"}); f.call(_platz(Vector3(250, 0, 250)), {"art": "strauss", "id": "strauss", "txt": "Weißen Strauß aufheben"})
 	for e in [["kreis", "Das Schwert im Stein", "Klinge aus dem Stein ziehen"], ["schnee", "Der einsame Schneemann", "Schneemann ansprechen"], ["wunder", "Der Rat der Steine", "Den Steinen zuhören"], ["blitz", "Blitzaltar", "Hand auf den Altar legen"], ["muehle", "kuchen", "Krümeln folgen"], ["theater", "Freilichtbühne", "Auf die Bühne treten"], ["bucht", "Flaschenpost", "Flasche öffnen"], ["imker", "Bienenkorb", "Am Korb lauschen"], ["hof", "Alter Brunnen", "Münze in den Brunnen werfen"], ["gal", "Letzte Worte", "Inschrift lesen"]]: f.call(o.call(e[0], 2, 2), {"art": "ei", "id": e[0], "n": e[1], "txt": e[2], "bau": 1 if e[0] == "kreis" else 0})
+	if Sprengfels.moeglich(): for i in Sprengfels.ORTE.size(): f.call(Vector3(Sprengfels.ORTE[i][0], W.HL(Sprengfels.ORTE[i][0], Sprengfels.ORTE[i][1]) + 0.1, Sprengfels.ORTE[i][1]), {"art": "truhe", "id": "fels%d" % i, "txt": "Kristalltruhe öffnen"})
 	for s in ["see", "teich", "moor"]:
 		var q = W.ort(s); var l := Vector3(q.x, 0, q.z); var zd = W.dorf(W.ORD[W.zone(q.x, q.z)])
 		for i in 60:
@@ -825,7 +827,7 @@ func _process(dt: float) -> void:
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
 	vorbei.schritt(dt)
-	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
+	held.schritt(dt, e); Navi.schritt(held.position); Sprengfels.takt(self, dt); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
 	else: zerst.truemmer(dt)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)

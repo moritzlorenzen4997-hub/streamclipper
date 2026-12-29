@@ -57,8 +57,26 @@ S="*res://skripte/spiel.gd"
 Ton="*res://skripte/ton.gd"
 Netz="*res://skripte/netz.gd"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
+
+[effekseer]
+
+instance_max_count=2000
+square_max_count=8000
+draw_max_count=128
+
 [shader_globals]
-windf={
+
+fels0={
+"type": "vec4",
+"value": Vector4(1e+06, 1e+06, 1e+06, 1e+06)
+}
+fels1={
+"type": "vec4",
+"value": Vector4(1e+06, 1e+06, 1, 0)
+}windf={
 "type": "vec4",
 "value": Vector4(1, 0.4, 1, 1)
 }

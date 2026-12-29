@@ -109,10 +109,11 @@ func loese(k: String) -> void:
 	match k:
 		"bolzen": h.geschoss(p + v * 0.7 + Vector3(0, 1.35, 0), he.yaw, h.naechster(p, 26.0, he.yaw, 0.4), n * 1.35, true, "schatten", null, S.d.ball, S.rang("bolzen"))
 		"nova":
+			Efk.spiel("saeule", p, 1.25, Color(0.55, 0.5, 0.5, 0.8), 1.8); _lauf(0.62, func(_q, _dt): pass, func(): Efk.halt("saeule"))
 			_kranz(p, 6.5, 0.8, GLUT, 1.7); _kranz(p, 4.6, 0.65, GLUT, 1.1); _hell(p + Vector3(0, 1.5, 0), GLUT[1], 7.0, 0.7); Ton.bei("woosh_feuer", p, 1.0); h.fx("feuer", p + Vector3(0, 0.6, 0)); he.wackel = 0.45; treff(p, 6.0, n * 1.25, 0.6, "feuer")
 		"frost":
 			var mi := zapfen[_nr % 2]; var ls := []; for i in 26: var a: float = he.yaw + randf_range(-1.05, 1.05); var d := 1.3 + 5.4 * sqrt(randf()); var q := Vector3(sin(a) * d, 0, cos(a) * d); q.y = W.H(p.x + q.x, p.z + q.z) - p.y; ls.append([q, randf_range(0.6, 1.5) * (0.6 + d * 0.13), Vector3(cos(a), 0, -sin(a)), d])
-			_stosse(mi, p, ls, 1.7, 0.3); _kranz(p, 6.6, 0.6, EIS, 0.8); _hell(p + v * 2 + Vector3(0, 1.2, 0), EIS[1], 5.0, 0.8); Ton.bei("eis", p, 1.0); treff(p, 6.8, n * 1.1, 0.2, "frost", v)
+			Efk.spiel("eisdorn", p + v * 3.6, 0.8, Color.WHITE, 1.4); _stosse(mi, p, ls, 1.7, 0.3); _kranz(p, 6.6, 0.6, EIS, 0.8); _hell(p + v * 2 + Vector3(0, 1.2, 0), EIS[1], 5.0, 0.8); Ton.bei("eis", p, 1.0); treff(p, 6.8, n * 1.1, 0.2, "frost", v)
 		"blitz":
 			var o := p + Vector3(0, 1.4, 0) + v * 0.5; var weg := []; var hier := p
 			for i in 3 + 2 * S.rang(k):
@@ -120,7 +121,7 @@ func loese(k: String) -> void:
 				for w in h.wesen: if w.lebt() and not w.a.has("zahm") and not w in weg: var d: float = w.position.distance_to(hier); if d < bd and (i > 0 or (w.position - p).normalized().dot(v) > 0.2): bd = d; b = w
 				if b == null: break
 				var zp: Vector3 = b.position + Vector3(0, b.hoch * 0.6, 0); if i < 6: _bogen(i, o, zp)
-				b.zauber("blitz"); h.schlag(b, n * 1.2 * pow(0.86, i), o, 0.3); weg.append(b); hier = b.position; o = zp
+				b.zauber("blitz"); Efk.spiel("blitz", b.position, 0.8); h.schlag(b, n * 1.2 * pow(0.86, i), o, 0.3); weg.append(b); hier = b.position; o = zp
 			if weg.is_empty(): _bogen(0, o, p + v * 9.0 + Vector3(0, 0.4, 0))
 			_hell(p + v * 3 + Vector3(0, 2, 0), Color(0.6, 0.7, 1.0), 8.0, 0.35); Ton.bei("einschlag", p, 0.9)
 		"seelensog":
@@ -130,7 +131,7 @@ func loese(k: String) -> void:
 			var w = h.naechster(p, 26.0, he.yaw, 0.2); var zp: Vector3 = w.position if w else p + v * 9.0
 			for i in 3 + S.rang(k):
 				var q := zp + (Vector3.ZERO if i == 0 else Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))); q.y = W.H(q.x, q.z); var l: Node3D = h.u.leuchtpunkt(GLUT[1], 2.6); add_child(l); var vs := i * 0.22; var von := q + Vector3(-7, 20, -5)
-				_lauf(0.55 + vs, func(x, _dt): var y: float = clampf((x * (0.55 + vs) - vs) / 0.55, 0.0, 1.0); l.visible = y > 0.0; l.position = von.lerp(q, y * y), func(): l.queue_free(); h.wetter.explosion(q, 0.5, 0.0) if h.kerker == null else h.fx("feuer", q); treff(q, 3.6, n * 1.6, 1.0, "feuer"))
+				_lauf(0.55 + vs, func(x, _dt): var y: float = clampf((x * (0.55 + vs) - vs) / 0.55, 0.0, 1.0); l.visible = y > 0.0; l.position = von.lerp(q, y * y), func(): l.queue_free(); h.wetter.explosion(q, 0.5, 0.0) if h.kerker == null else h.fx("feuer", q); Efk.spiel("feuer", q + Vector3(0, 0.3, 0), 2.6, Color(0.75, 0.7, 0.7)); treff(q, 3.6, n * 1.6, 1.0, "feuer"))
 		"wirbel":
 			for i in 3: _lauf(0.02 + i * 0.26, func(_q, _dt): pass, func(): _kranz(h.held.position + Vector3(0, 0.75, 0), 3.0, 0.32, f, 0.5, 0.6); Ton.spiel("swing", 1.0); treff(h.held.position, 3.0, S.schaden() * (0.8 + 0.1 * S.rang(k)), 0.4 if i == 2 else 0.1))
 		"erdschlag":
@@ -140,7 +141,7 @@ func loese(k: String) -> void:
 				for i in 3: h.zerst.knall(p + v * (2.0 + i * 3.0), 1.5, 0.45, true)
 			for w in h.wesen.duplicate(): if w.lebt() and not w.a.has("zahm"): var d: Vector3 = w.position - p; d.y = 0; var l := d.dot(v); if l > -0.5 and l < 9.0 and (d - v * l).length() < 1.7 + w.rad: h.schlag(w, S.schaden() * (1.6 + 0.3 * S.rang(k)), p, 1.0)
 		"heilung":
-			S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * (0.22 + 0.08 * S.rang(k)) * (1.0 + 0.005 * int(S.att.geist))); he.fluch = 0.0; he.brand = 0.0; _kranz(p, 2.6, 1.0, HEIL, 1.5); h.fx("heil", p + Vector3(0, 1, 0)); _hell(p + Vector3(0, 1.6, 0), HEIL[1], 3.0, 0.9); Ton.spiel("potion")
+			S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * (0.22 + 0.08 * S.rang(k)) * (1.0 + 0.005 * int(S.att.geist))); he.fluch = 0.0; he.brand = 0.0; Efk.spiel("licht", p, 1.0, Color(0.6, 1.0, 0.65)); _kranz(p, 2.6, 1.0, HEIL, 1.5); h.fx("heil", p + Vector3(0, 1, 0)); _hell(p + Vector3(0, 1.6, 0), HEIL[1], 3.0, 0.9); Ton.spiel("potion")
 		"hagel":
 			var w = h.naechster(p, 26.0, he.yaw, 0.2); var zp: Vector3 = w.position if w else p + v * 9.0; zp.y = W.H(zp.x, zp.z); var pf := []; for i in 26: var a := randf() * TAU; var d := 4.2 * sqrt(randf()); pf.append([Vector3(cos(a) * d, 0, sin(a) * d), randf() * 0.55])
 			var mm := hagel.multimesh; hagel.position = zp; hagel.visible = true; var st := [0]; var b := Basis(Vector3.RIGHT, PI)
@@ -148,7 +149,7 @@ func loese(k: String) -> void:
 			_lauf(1.7, func(q, _dt):
 				var t: float = q * 1.7
 				for i in 26: var y := clampf((t - pf[i][1]) / 0.35, 0.0, 1.0); mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * (1.3 if t > pf[i][1] else 0.001)), pf[i][0] + Vector3(-0.4, 1, 0.3) * 15.0 * (1.0 - y)))
-				if st[0] < 3 and t > [0.4, 0.62, 0.85][st[0]]: st[0] += 1; treff(zp, 4.6, S.schaden() * (0.6 + 0.1 * S.rang(k)), 0.15), func(): hagel.visible = false)
+				if st[0] < 3 and t > [0.4, 0.62, 0.85][st[0]]: st[0] += 1; Efk.spiel("eis", zp + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)), 2.4); treff(zp, 4.6, S.schaden() * (0.6 + 0.1 * S.rang(k)), 0.15), func(): hagel.visible = false)
 			Ton.bei("swing", p, 1.0)
 # Spitzen stoßen der Reihe nach aus dem Boden und versinken wieder
 func _stosse(mi: MultiMeshInstance3D, p: Vector3, ls: Array, d: float, neig: float) -> void:

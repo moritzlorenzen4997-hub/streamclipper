@@ -147,6 +147,20 @@ func sterben(vom_held: bool, wucht := -1.0) -> void:
 # haupt.gd: darf das Wesen jetzt gelöscht werden?
 func fertig() -> bool: return tot and (leiche == null or leiche.fertig() or position.distance_squared_to(h.held.position) > 7225.0)
 
+# Steht etwas im Weg, führt das Laufnetz außen herum
+var _weg := PackedVector3Array()
+var _wt := 0.0
+var _steckt := 0.0
+var _wo := Vector3.ZERO
+func _um(dt: float, nach: Vector3) -> Vector3:
+	_wt -= dt; _steckt -= dt
+	if _weg.size() and _steckt < -1.5:
+		# kommt trotz Weg nicht voran: eine Weile ohne Netz weiter
+		if position.distance_to(_wo) < 1.2: _weg = PackedVector3Array(); _wt = 4.0
+		_steckt = 0.0; _wo = position
+	if _wt <= 0.0: _wt = randf_range(0.5, 0.9); _weg = PackedVector3Array() if Navi.frei(position, nach, rad) else Navi.weg(position, nach)
+	while _weg.size() and Vector2(_weg[0].x - position.x, _weg[0].z - position.z).length() < 0.6: _weg.remove_at(0)
+	return _weg[0] if _weg.size() else nach
 func _geh(dt: float, nach: Vector3, v: float) -> float:
 	var r := nach - position; r.y = 0; var l := r.length(); if l < 0.05: return l
 	var w := atan2(r.x, r.z); var alt := position; yaw = lerp_angle(yaw, w, minf(1, dt * 7.0)); position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * minf(v * dt * (0.45 if langsam > 0.0 else 1.0), l), rad)
@@ -208,7 +222,7 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 			tak.schau(dt); if st != "jagd": return
 			if tak.versuche(dt, dz, zp): return
 			tak.lauern(dt)
-			if a.v > 0.0 and dz > r + (3.0 if not tak.frei_c or cd > 0.8 else 0.0) and not (a.has("wurf") and dz < 9.0): _geh(dt, zp, a.v * (1.0 if dz > 4 else 0.7)); fig.spiel("kampflauf" if a.has("mensch") else "lauf", 1.0)
+			if a.v > 0.0 and dz > r + (3.0 if not tak.frei_c or cd > 0.8 else 0.0) and not (a.has("wurf") and dz < 9.0): _geh(dt, _um(dt, zp), a.v * (1.0 if dz > 4 or _weg.size() else 0.7)); fig.spiel("kampflauf" if a.has("mensch") else "lauf", 1.0)
 			elif a.v > 0.0 and (dz > r * 0.75 or cd > 0.0 or not tak.frei_c): tak.tanz(dt, dz, zp)
 			else: yaw = lerp_angle(yaw, schau, minf(1, dt * 6)); fig.spiel(_steh())
 			if a.has("glocke") and cd <= -3.0 and randf() < dt * 0.5: Ton.bei("bell", position, 1.2); h.beschwoer(self); cd = 3.0
@@ -223,7 +237,7 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 		"getroffen":
 			if t > taumel + 0.01: st = "jagd"; t = 0.0; tak.pruef = 0.0
 		"heim":
-			fig.spiel("geh", 1.6); hp = minf(mhp, hp + dt * mhp * 0.1); if _geh(dt, heim, 2.4) < 1.5 or t > 25.0: st = "ruhe"; t = 0.0
+			fig.spiel("geh", 1.6); hp = minf(mhp, hp + dt * mhp * 0.1); _geh(dt, _um(dt, heim), 2.4); if position.distance_to(heim) < 1.5 or t > 25.0: st = "ruhe"; t = 0.0
 			if zorn > 0.0 or dz < 6.0: st = "jagd"
 
 func _wach(dz: float, sicht: float) -> void:

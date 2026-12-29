@@ -216,6 +216,7 @@ func hieb(q: Vector3, r: float, waffe: String, v := Vector3.ZERO, rund := false,
 	return traf
 # Klinge gegen etwas Festes: Häuser werden beschädigt, Fels und Burgmauern geben nur Splitter her
 func _wand(q: Vector3, v: Vector3, n: float) -> bool:
+	if Sprengfels.hieb(h.held.position, v, n): h.held.wackel = maxf(h.held.wackel, 0.2); return true
 	var p: Vector3 = h.held.position + Vector3(0, 1.15, 0); var x = null
 	for i in range(1, 9): if W.fest(p + v * i * 0.25): x = p + v * i * 0.25; break
 	if x == null: x = _stueck_bei(p + v * 1.3)
@@ -257,7 +258,7 @@ func _klang(stoff: String, q: Vector3, l: float) -> void: Ton.bei({"holz": "holz
 func _brich(nr: int, q: Vector3, wucht: float, vom_held: bool) -> void:
 	if h.u.weg.has(nr): return
 	var o: Array = W.info.obj[nr]; var hs := art(nr) == "h"; var a: Array = KLEIN.get(String(o[0]).get_file(), ["holz", 4, false, "", 0]); var wo := Transform3D(Basis(Vector3.UP, o[4]).scaled(Vector3.ONE * float(o[5])), Vector3(o[1], o[2], o[3])); var la = h.lose.lage(nr); if la != null: wo = la
-	staerke.erase(nr); stand().o[str(nr)] = int(S.d.tag); h.u.weg[nr] = true; Boden.neu(wo.origin)
+	staerke.erase(nr); stand().o[str(nr)] = int(S.d.tag); h.u.weg[nr] = true; Boden.neu(wo.origin); Navi.neu(wo.origin)
 	if vom_held: S.d["zerstoert"] = int(S.d.get("zerstoert", 0)) + 1
 	_klang(a[0], wo.origin, 1.0); if a[0] == "holz": Ton.bei("ast", wo.origin, 0.8)
 	h.fx("staub", wo.origin + Vector3(0, 0.4, 0)); if vom_held: _beute(String(a[3]), wo.origin)
@@ -403,7 +404,7 @@ func _nachgeben() -> void:
 		z += 1; if z > 7: break
 	for nr in bau: var w: Dictionary = bau[nr]; if w.has("pruef") and _t > w.pruef: w.erase("pruef"); _statik(nr, w)
 	if _bn:
-		_bn = false; h.u._kort = Vector3(1e9, 0, 0); for nr in bau: if bau[nr].wo.origin.distance_squared_to(h.held.position) < 14400.0: Boden.neu(bau[nr].wo.origin)
+		_bn = false; h.u._kort = Vector3(1e9, 0, 0); for nr in bau: if bau[nr].wo.origin.distance_squared_to(h.held.position) < 14400.0: Boden.neu(bau[nr].wo.origin); Navi.neu(bau[nr].wo.origin)
 		for k in Koerper.wach: Boden.um(k.lage().origin)
 # untere Mauerreste bleiben stehen: bei jedem Haus dieselben
 func _bleibt(t: Dictionary, s: float) -> bool: return t.o * s < 2.3 and (t.o - t.y) * s > 0.5 and t.y * s < 0.8 and absi(hash(Vector3i(t.m * 10.0))) % 10 < 7
@@ -424,6 +425,7 @@ func _ruine(nr: int) -> void:
 # Explosion: zerbricht Kleines, fällt Bäume und beschädigt Häuser. kraft 1 = ein Meteor
 func knall(q: Vector3, r: float, kraft: float, vom_held: bool, haeuser := true) -> void:
 	if W.kerker: W.kerker.schlag_an(q, r, kraft * 6.0, r > 1.5, vom_held); return
+	Sprengfels.spreng(q, 0.9 if kraft < 0.28 else clampf(r * 0.8, 1.7, 3.2))
 	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var n := ceili(r / 8.0) + 1; var klein := 0
 	for j in range(-n, n + 1): for i in range(-n, n + 1): for nr in raster.get(f + Vector2i(i, j), []):
 		var hs := art(nr) == "h"; if h.u.weg.has(nr) and not (hs and bau.has(nr)): continue

@@ -159,10 +159,15 @@ func _kampf(dt: float, p: Vector3, d: float) -> void:
 		# weite Wege um die Häuser herum, das letzte Stück geradeaus
 		var nz := zp; _suche -= dt
 		if dz > 6.0 or h.kerker is Innen and dz > 2.4:
-			if _suche < 0.0: _suche = 1.5; pfad = W.weg(position, zp) if not h.kerker is Innen else h.kerker.weg(position, zp); pi_ = 0
+			if _suche < 0.0: _suche = 1.5; pfad = h.kerker.weg(position, zp) if h.kerker is Innen else _jagdweg(zp); pi_ = 0
 			while pi_ < pfad.size() and Vector2(position.x, position.z).distance_to(pfad[pi_]) < 1.2: pi_ += 1
 			if pi_ < pfad.size(): nz = Vector3(pfad[pi_].x, position.y, pfad[pi_].y)
 		_lauf(dt, nz, 4.5 if dz < 14.0 else 5.4); fig.spiel("kampflauf")
+
+func _jagdweg(zp: Vector3) -> PackedVector2Array:
+	var l := Navi.weg(position, zp); if l.is_empty(): return W.weg(position, zp)
+	var o := PackedVector2Array(); for p in l: o.append(Vector2(p.x, p.z))
+	return o
 
 # ── Drinnen: schlafen, sitzen, am Feuer stehen ──
 func _platz_innen() -> void:

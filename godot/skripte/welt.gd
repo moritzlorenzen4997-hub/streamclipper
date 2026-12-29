@@ -133,7 +133,7 @@ func schieb(p: Vector3, r: float) -> Vector3:
 			var ax := p.x - stamm[i * 3]; var az := p.z - stamm[i * 3 + 1]; var am := stamm[i * 3 + 2] + r; var ad := ax * ax + az * az
 			if ad < am * am and ad > 1e-6: var aq := am / sqrt(ad); p.x = stamm[i * 3] + ax * aq; p.z = stamm[i * 3 + 1] + az * aq
 	var l = gitter.get(fe)
-	if l == null: return p
+	if l == null: return p if Sprengfels.da.is_empty() else Sprengfels.schieb(p, r)
 	for k in l:
 		var dx: float = p.x - k[0]; var dz: float = p.z - k[1]
 		if k[3] == 0:
@@ -150,7 +150,7 @@ func schieb(p: Vector3, r: float) -> Vector3:
 			elif k[2] - absf(u) < k[3] - absf(v): u = (k[2] + r) * (1.0 if u > 0 else -1.0)
 			else: v = (k[3] + r) * (1.0 if v > 0 else -1.0)
 			p.x = k[0] + u * c + v * s; p.z = k[1] - u * s + v * c
-	return p
+	return p if Sprengfels.da.is_empty() else Sprengfels.schieb(p, r)
 
 func frei(x: float, z: float, r := 0.5) -> bool:
 	var p := Vector3(x, 0, z); return schieb(p, r).distance_squared_to(p) < 1e-5 and (kerker != null or HL(x, z) > 0.3)
@@ -190,6 +190,7 @@ func strahl(o: Vector3, d: Vector3, l: float) -> float:
 		if kerker:
 			if kerker.wand(p): return maxf(0.6, t - 0.3)
 		else:
+			if not Sprengfels.da.is_empty() and Sprengfels.innen(p): return maxf(0.6, t - 0.5)
 			var g = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
 			if g != null:
 				for k in g:
@@ -254,6 +255,7 @@ func dorf(id: String) -> Dictionary:
 # Steckt der Punkt in einem Hindernis? Für Pfeile und Zauber (auch runde Stämme)
 func fest(p: Vector3) -> bool:
 	if kerker: return kerker.wand(p)
+	if not Sprengfels.da.is_empty() and Sprengfels.innen(p): return true
 	var l = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
 	if l == null: return false
 	for k in l:

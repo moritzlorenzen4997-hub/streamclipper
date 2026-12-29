@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://74gnj7xnt00k"
+path="res://.godot/imported/ms_rock01.efkmodel-4c8f8ca5e02390f90bfac8b6d40e7ad3.res"
+
+[deps]
+
+source_file="res://assets/efk/Meshes/ms_rock01.efkmodel"
+dest_files=["res://.godot/imported/ms_rock01.efkmodel-4c8f8ca5e02390f90bfac8b6d40e7ad3.res"]
+
+[params]
+
+compress=true

@@ -4,7 +4,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 // Dichtes Gras um die Kamera: das Feld wandert mit, jede Staude findet Höhe und Boden selbst
 uniform sampler2D hoehe : filter_nearest, repeat_disable; uniform sampler2D maske : filter_linear, repeat_disable; uniform sampler2D normalen : filter_linear, repeat_disable; uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
 uniform float feld = 36.0; uniform vec2 mitte;
-global uniform vec4 windf; global uniform vec4 sonnr; global uniform vec3 heldpos;
+global uniform vec4 fels0; global uniform vec4 fels1; global uniform vec4 windf; global uniform vec4 sonnr; global uniform vec3 heldpos;
 uniform sampler2D krater : filter_nearest, repeat_disable; uniform int kraterzahl = 0;
 varying vec3 fa; varying vec3 vn;
 float H(vec2 p) { vec2 a = clamp((p + HALB) / ZELLE, vec2(0.0), vec2(float(LETZT) - 1.0)); ivec2 q = ivec2(a); vec2 f = a - vec2(q); return mix(mix(texelFetch(hoehe, q, 0).r, texelFetch(hoehe, q + ivec2(1, 0), 0).r, f.x), mix(texelFetch(hoehe, q + ivec2(0, 1), 0).r, texelFetch(hoehe, q + ivec2(1, 1), 0).r, f.x), f.y); }
@@ -16,6 +16,7 @@ void vertex() {
 	float a = smoothstep(-60.0, 60.0, w.x), b = smoothstep(-60.0, 60.0, w.y); vec4 zw = vec4((1.0 - a) * b, a * b, (1.0 - a) * (1.0 - b), a * (1.0 - b)); float zf = frost(w.y); zw *= 1.0 - zf;
 	gr *= mix(1.0, 0.45, m.b) * (0.55 + 0.75 * ra) * (0.75 + 0.5 * z2) * (dot(zw, vec4(1.0, 1.15, 0.62, 0.62)) + zf * 0.55) * step(z, dot(zw, vec4(1.0, 1.0, 0.55, 0.5)) + zf * 0.10);
 	for (int i = 0; i < kraterzahl; i++) { vec4 k = texelFetch(krater, ivec2(i, 0), 0); gr *= smoothstep(1.2, 1.9, length(w - k.xy) / k.z); }
+	gr *= smoothstep(fels1.z - 0.6, fels1.z, min(length(w - fels0.xy), min(length(w - fels0.zw), length(w - fels1.xy))));
 	float wi = z * 6.283; mat2 R = mat2(vec2(cos(wi), sin(wi)), vec2(-sin(wi), cos(wi))); vec3 v = VERTEX * gr; v.xz = R * v.xz; float t = TIME; float y = max(v.y, 0.0);
 	float bo = sin(t * 1.5 + w.x * 0.33 + w.y * 0.27) * 0.5 + 0.5; v.xz += normalize(windf.xy) * y * (0.12 + 0.35 * bo) * windf.w * 0.6 + vec2(sin(t * 4.3 + w.x * 4.0), cos(t * 3.9 + w.y * 4.0)) * y * 0.06;
 	vec2 k = w + v.xz - heldpos.xz; float q = smoothstep(0.95, 0.2, length(k)); v.xz += normalize(k + 0.001) * q * y * 0.9; v.y *= 1.0 - 0.6 * q;

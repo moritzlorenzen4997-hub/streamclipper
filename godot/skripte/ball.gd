@@ -67,14 +67,15 @@ func einschlag(p: Vector3, el: String, rg: int, w, n: float) -> void:
 	h.held.wackel = maxf(h.held.wackel, clampf((0.16 if not knall else 0.5) * g * (1.0 - p.distance_to(h.held.position) / 30.0), 0.0, 0.8))
 	match el:
 		"feuer":
-			h.fx("feuer", p); if not knall and rg > 0 and p.y - bo.y < 2.2: h.wetter.krater(bo, 0.95, 0.05, 0.9)   # Brandfleck, der nachglüht
+			Efk.spiel("feuer", p, 1.5 * g); h.fx("feuer", p); if not knall and rg > 0 and p.y - bo.y < 2.2: h.wetter.krater(bo, 0.95, 0.05, 0.9)   # Brandfleck, der nachglüht
 			Ton.bei("woosh_feuer", p, 0.8)
-		"wasser": h.fx("platsch", p); h.fx("platsch", bo + Vector3(0, 0.3, 0)); Ton.bei("platsch", p, 1.0); h.glanz.nass(bo, 1.25 * g)
-		"erde": h.fx("splitter", p); h.fx("staub", bo); Ton.bei("ast", p, 0.9)
+		"wasser": Efk.spiel("licht", bo if p.y - bo.y < 2.5 else p, 0.5 * g, Color(0.35, 0.7, 1.0), 1.7); h.fx("platsch", p); h.fx("platsch", bo + Vector3(0, 0.3, 0)); Ton.bei("platsch", p, 1.0); h.glanz.nass(bo, 1.25 * g)
+		"erde": Efk.spiel("erde", p, 1.5 * g); h.fx("splitter", p); h.fx("staub", bo); Ton.bei("ast", p, 0.9)
 		"blitz":
+			Efk.spiel("blitz", bo if p.y - bo.y < 3.0 else p, 0.8 * g, Color(0.8, 0.85, 1.0))
 			for k in 3: var a := randf() * TAU; z._bogen(k, p, bo + Vector3(cos(a), 0.05, sin(a)) * randf_range(0.8, 1.7) * g)
 			Ton.bei("einschlag", p, 0.55)
-		_: h.fx("schatten", p); Ton.bei("hit", p, 0.7)
+		_: Efk.spiel("schatten", p, 1.1 * g, Color(1.0, 0.7, 1.0)); h.fx("schatten", p); Ton.bei("hit", p, 0.7)
 	if w != null and is_instance_valid(w) and w.lebt() and rg > 0: wirkung(w, el, p, n)
 	if el == "blitz" and w != null and is_instance_valid(w): _springt(w, p, n)
 	if not knall:
