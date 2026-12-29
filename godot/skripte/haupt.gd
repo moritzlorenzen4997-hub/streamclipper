@@ -548,6 +548,7 @@ func _streue() -> void:
 		neu += 1; _zelle[k] = true; var r := RandomNumberGenerator.new(); r.seed = hash(k) + 3; var weg: Dictionary = S.d.get_or_add("weg", {}); var im_dorf := false; var dorf := ""
 		for z in W.ORD + ["H"]: var q := _dorfdaten(z); if Vector2(q.v[0], q.v[1]).distance_to(m) < float(q.r) + 34: im_dorf = true; dorf = z
 		for w in W.info.get("weiler", []): if Vector2(w.v[0], w.v[1]).distance_to(m) < float(w.r) + 34: im_dorf = true; dorf = w.tal
+		for w in W.info.get("staedte", []): if Vector2(w.v[0], w.v[1]).distance_to(m) < float(w.r) + 40: im_dorf = true; dorf = ""
 		var p := Vector3.ZERO; var ok := false; var zo := W.zone(m.x, m.y)
 		for v in 12: p = Vector3(k.x * 64 + r.randf() * 64, 0, k.y * 64 + r.randf() * 64); if absf(p.x) < W.HALF - 50 and absf(p.z) < W.HALF - 50 and W.HL(p.x, p.z) > 0.7 and W.steil(p.x, p.z) > 0.82 and W.frei(p.x, p.z, 0.8): ok = true; break
 		if not ok: continue

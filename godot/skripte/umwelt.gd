@@ -371,6 +371,7 @@ func _lampen() -> void:
 		if sl < 54.0 or (b.x < -40 and b.y < -40 and b.y > W.FROST): continue
 		var p := b + (b - a).normalized().orthogonal() * (4.3 if lampen.size() % 2 else -4.3)
 		if W.frei(p.x, p.y, 0.3) and not lampen.any(func(q): return Vector2(q.x, q.z).distance_to(b) < 24.0): lampen.append(Vector3(p.x, W.HL(p.x, p.y), p.y)); sl = 0.0
+	for st in W.info.get("staedte", []): for q in st.laternen: lampen.append(Vector3(q[0], W.HL(q[0], q[1]), q[1]))
 	var it := SurfaceTool.new(); it.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var kasten := func(s: Vector3, p: Vector3, r := Vector3.ZERO) -> void:
 		var b := BoxMesh.new(); b.size = s; it.append_from(b, 0, Transform3D(Basis.from_euler(r), p))
