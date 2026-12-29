@@ -25,13 +25,12 @@ func _init(g: Vector2) -> void:
 		if m.name == "Umhang": umhang = ShaderMaterial.new(); umhang.shader = load("res://shader/ui_umhang.gdshader"); umhang.set_shader_parameter("bild", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); m.material_override = umhang
 		elif m.name == "Klinge": klinge = m; var q: StandardMaterial3D = m.mesh.surface_get_material(0).duplicate(); q.emission_enabled = true; q.emission = Color(0.30, 0.05, 0.55); q.emission_energy_multiplier = 0.7; m.set_surface_override_material(0, q)
 		else: for i in m.mesh.get_surface_count(): (m.mesh.surface_get_material(i) as BaseMaterial3D).vertex_color_use_as_albedo = true
-	var b := BoneAttachment3D.new(); b.bone_name = "b7"; fig.sk.add_child(b); flm = Node3D.new(); b.add_child(flm); flm.position = Vector3(0, -0.075, 0.012); flamme = ShaderMaterial.new(); flamme.shader = load("res://shader/flamme.gdshader"); flamme.set_shader_parameter("rausch", load("res://assets/ui/rauschen.png")); flamme.set_shader_parameter("kraft", 0.9)
-	for w in 2: var q := QuadMesh.new(); q.size = Vector2(1.02, 0.34 if w == 0 else 0.2); var m := MeshInstance3D.new(); m.mesh = q; m.material_override = flamme; m.rotation = Vector3(0 if w == 0 else -PI / 2, -PI / 2, 0); m.position = Vector3(0, 0.20 if w == 0 else 0.13, 0.58); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flm.add_child(m)
+	flamme = ShaderMaterial.new(); flamme.shader = load("res://shader/flamme.gdshader"); flamme.set_shader_parameter("rausch", load("res://assets/ui/rauschen.png")); flamme.set_shader_parameter("kraft", 0.9); flm = Klingenfeuer.saebel(fig, klinge, flamme)
 	fig.spiel("steh")
 func zeig(f: Dictionary, typ: String) -> void:
 	var u: int = clampi(int(f.get("umhang", 0)), 0, Neu.UMHANG.size() - 1); var c: Color = Neu.UMHANG[u][1]; umhang.set_shader_parameter("farbe", c); var fl: Array = Neu.FLAMME[clampi(int(f.get("flamme", 0)), 0, Neu.FLAMME.size() - 1)]; flamme.set_shader_parameter("innen", fl[1]); flamme.set_shader_parameter("aussen", fl[2]); fig.scale = Vector3.ONE * float(f.get("gr", 1.0))
 	if waffe: waffe.get_meta("halter").queue_free(); waffe = null
-	var m: String = Rpg.WAFFE[typ].m; klinge.visible = m == ""; flm.visible = true; if m != "": waffe = fig.gib(m, "b7", Vector3(PI / 2, 0, 0), Vector3(0, -0.075, 0.03), 1.2)
+	var m: String = Rpg.WAFFE[typ].m; klinge.visible = m == ""; flm.visible = m == ""; if m != "": waffe = fig.gib(m, "b7", Vector3(PI / 2, 0, 0), Vector3(0, -0.075, 0.03), 1.2); if typ != "bogen": Klingenfeuer.waffe(waffe, typ, flamme)
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _zieht = e.pressed; accept_event()
 	elif e is InputEventMouseMotion and _zieht: dreh += e.relative.x * 0.012; schwung = e.relative.x * 0.35; accept_event()

@@ -38,7 +38,6 @@ var schlagnr := 0            # zählt Hiebe, damit Gegner je Hieb einmal reagier
 var sturm := false           # dieser dritte Schlag entfesselt den Tornado
 var sperre := 0.0            # Atempause nach dem Rundumschlag
 var dreh := 0.0             # Körperdrehung beim Rundumschlag
-var huelle: MeshInstance3D   # Flammen an fremden Klingen
 
 func _init(haupt: Haupt) -> void:
 	h = haupt; fig = Figur.neu("alt/held"); add_child(fig); kam = Camera3D.new(); kam.fov = 64; kam.near = 0.1; kam.far = 2400; h.add_child(kam)
@@ -49,19 +48,15 @@ func _init(haupt: Haupt) -> void:
 		elif m.name == "Klinge": klinge = m; var k: StandardMaterial3D = m.mesh.surface_get_material(0).duplicate(); k.emission_enabled = true; k.emission = Color(0.30, 0.05, 0.55); k.emission_energy_multiplier = 0.7; m.set_surface_override_material(0, k)
 		else:
 			for s in m.mesh.get_surface_count(): (m.mesh.surface_get_material(s) as BaseMaterial3D).vertex_color_use_as_albedo = true
-	var b := BoneAttachment3D.new(); b.bone_name = "b7"; fig.sk.add_child(b); flm = Node3D.new(); b.add_child(flm); flm.position = Vector3(0, -0.075, 0.012)
-	flamme = ShaderMaterial.new(); flamme.shader = load("res://shader/flamme.gdshader"); flamme.set_shader_parameter("rausch", h.u.rausch)
-	for w in [0.0, PI * 0.5]:
-		var q := QuadMesh.new(); q.size = Vector2(1.02, 0.34 if w == 0.0 else 0.2); q.subdivide_width = 6; var m := MeshInstance3D.new(); m.mesh = q; m.material_override = flamme; m.rotation = Vector3(0, -PI / 2, 0) if w == 0.0 else Vector3(0, -PI / 2, PI / 2); m.rotation.y = -PI / 2; if w > 0.0: m.rotation = Vector3(-PI / 2, -PI / 2, 0)
-		m.position = Vector3(0, 0.20 if w == 0.0 else 0.13, 0.58); m.cast_shadow = 0; flm.add_child(m)
+	flamme = ShaderMaterial.new(); flamme.shader = load("res://shader/flamme.gdshader"); flamme.set_shader_parameter("rausch", h.u.rausch); flm = Klingenfeuer.saebel(fig, klinge, flamme)
 	ruest()
 
 func ruest() -> void:
 	if waffe: waffe.get_meta("halter").queue_free(); waffe = null
 	var w: Dictionary = S.waffe(); klinge.visible = w.m == ""
-	flm.scale = Vector3.ONE if w.m == "" else Vector3(1, 1, 0.8)
 	var bo: bool = w.art == "bogen"; if w.m != "": waffe = fig.gib(w.m, "b7", Vector3(PI / 2, 0, 0) if not bo else Vector3(0, PI, 0), Vector3(0, -0.075, 0.03 if w.art != "stab" else 0.18), 1.2 if w.art != "stab" else 0.85)
-	flm.visible = not bo; var fi: Dictionary = S.d.figur; var um: Array = load("res://skripte/ui_neu.gd").UMHANG; umhang.set_shader_parameter("farbe", um[clampi(int(fi.get("umhang", 0)), 0, um.size() - 1)][1]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
+	flm.visible = w.m == ""; if waffe and not bo: Klingenfeuer.waffe(waffe, String(S.waffending().typ), flamme)
+	var fi: Dictionary = S.d.figur; var um: Array = load("res://skripte/ui_neu.gd").UMHANG; umhang.set_shader_parameter("farbe", um[clampi(int(fi.get("umhang", 0)), 0, um.size() - 1)][1]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
 	var f: Array = Zauber.farben(); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
 
 func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO; fessel = 0.0
@@ -204,7 +199,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.schritt("wasser" if tief > 0.02 else "stein" if h.kerker or W.mask(position.x, position.z, 1) > 0.4 else "erde" if W.mask(position.x, position.z, 0) > 0.4 else "gras", laufart == "renn"); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
 	fig.schritt(dt, 0.0); _beine(dt, tempo if echt > tempo * 0.4 else 0.0); _arme(dt)
 	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
-	flamme.set_shader_parameter("kraft", (0.55 if S.waffe().m == "" else 0.25) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
+	flamme.set_shader_parameter("kraft", (0.75 if S.waffe().m == "" else 0.5) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
 
 func _zauberwahl(e: Dictionary) -> String:
