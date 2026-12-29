@@ -214,9 +214,10 @@ def kult(B):          # Schwurpfahl: verwachsener Stamm mit drei Gesichtern, Hö
     for x, z, h in ((.42, .56, .22), (.30, .64, .14), (-.36, .60, .18), (-.46, .50, .11)): s.rund((x, .12, z), (x, .16 + h, z), .035, .03, 7, LEINEN, (.8, .74, .6)); s.rund((x, .16 + h, z), (x, .24 + h, z), .014, .003, 5, GLAS, (1.2, .8, .3), False); s.T[0][-1][6][:] = 2.4; s.T[0][-1][2][:] = .13
     s.quader((0, .17, .60), X, O, (.16, .05, .11), BRETT, None, .02); s.korb(0, .60, .22, (.62, .12, .08), .13); kraut(s, [(math.sin(i) * .7, math.cos(i) * .6) for i in range(12) if math.cos(i) < .4], .4); return s
 # ── Trümmerfelder ──
-def truemmer(s, R, h, holz, wand_=(), bild=STEIN, brand=False, berge=3):
+def truemmer(s, R, h, holz, wand_=(), bild=STEIN, brand=False, berge=3, gasse=False):
     """Schutt eines eingestürzten Hauses auf der halben Breite R"""
     kt = KOHLE if brand else MORSCH; st = (.72, .70, .68) if brand else (.92, .92, .90); P = [(0, 0)] + [(math.cos(i * 2.4 + .6) * R * .52, math.sin(i * 2.4 + .6) * R * .5) for i in range(berge)]
+    if gasse: P = [(0, -.42 * R)] + [q for q in P[1:] if abs(q[0]) > .3 * R]       # vorn bleibt der Weg zur Tür frei
     for i, (x, z) in enumerate(P): g = (.52 if i == 0 else .36) * R; hh = h * (.42 if i == 0 else .26); haufen(s, x, z, g, g * .9, hh, bild, np.array(st) * .62, 13, i + R); brocken(s, x, z, g, 20 if i == 0 else 13, .30, bild, hh * .45, st); truemmerholz(s, x, z, g * .7, holz, R * .42, hh * .6, kt, .18)
     brocken(s, 0, 0, R * .88, 22, .28, bild, 0, st); kraut(s, [(s.r.uniform(-R, R) * .85, s.r.uniform(-R, R) * .85) for _ in range(34)], .5)
     for a, b, oben, unten in wand_: zackwand(s, a, b, .6, zacken(s, oben, unten, 1.0), bild, st)
@@ -225,7 +226,7 @@ def truemmer(s, R, h, holz, wand_=(), bild=STEIN, brand=False, berge=3):
 def destruct_brit_cc(B):
     s = truemmer(morsch(B(344, holz=MORSCH), .5), 10.2, 3.0, 7, (((-9.0, -7.8), (-2.6, -9.4), 4.6, 1.4), ((-9.3, -1.0), (-9.0, -7.8), 3.4, .7), ((9.0, -8.0), (4.2, -9.4), 3.2, .9), ((9.4, 5.0), (9.2, 1.0), 2.0, .6)), berge=5); dachrest(s, (3.4, 0, 2.0), -.7, 6.0, 3.6, 2.6, .38); s.schlot(-6.6, -7.2, -.5, 4.7, .65); return s
 @plan
-def destruct_iber_pieces(B): return truemmer(morsch(B(345, holz=MORSCH), .5), 8.6, 2.8, 4, (((-7.8, -7.4), (-1.0, -8.0), 3.6, 1.2), ((7.8, -4.0), (7.4, -7.6), 2.8, .8), ((-8.0, 1.0), (-7.8, -7.4), 2.6, .7)), QUADER, berge=4)
+def destruct_iber_pieces(B): return truemmer(morsch(B(345, holz=MORSCH), .5), 8.6, 2.8, 4, (((-7.8, -7.4), (-1.0, -8.0), 3.6, 1.2), ((7.8, -4.0), (7.4, -7.6), 2.8, .8), ((-8.0, 1.0), (-7.8, -7.4), 2.6, .7)), QUADER, berge=4, gasse=True)
 @plan
 def destruct_gaul_civic_center(B):  # ausgebrannte Kapelle: Giebelwand mit Spitzbogenfenster, Schutt im Schiff, Mittelgang frei
     s = morsch(B(346, holz=KOHLE), .5); st = (.74, .72, .70); zackwand(s, (6.2, -7.2), (-6.2, -7.2), .75, lambda t: round((2.9 + 2.3 * (1 - abs(t - .5) * 2.2)) / .2) * .2, ton=st, luecken=((.43, .57, 1.5, 3.6),)); zackwand(s, (-6.2, -7.0), (-6.2, 6.4), .7, zacken(s, 3.4, 1.0, 1.6), ton=st); zackwand(s, (6.2, 6.4), (6.2, -7.0), .7, zacken(s, 3.8, .8, 1.4), ton=st); zackwand(s, (-6.2, 6.4), (-1.5, 6.4), .7, lambda t: round((1.0 + 2.4 * t) / .25) * .25, ton=st); zackwand(s, (1.5, 6.4), (6.2, 6.4), .7, lambda t: round((3.2 - 2.0 * t) / .25) * .25, ton=st)
