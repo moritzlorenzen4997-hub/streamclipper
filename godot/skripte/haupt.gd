@@ -178,7 +178,7 @@ func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 			for w in wesen: if w != q and w.lebt() and not w.a.has("tier") and w.position.distance_to(q.position) < 6.0: zauber._bogen(0, q.position + Vector3(0, q.hoch * 0.6, 0), w.position + Vector3(0, w.hoch * 0.6, 0)); w.treffer(n * 0.4, q.position); break
 func hieb(hd: Held) -> void:
 	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (1.3 if hd.kombo == 2 else 1.0) * randf_range(0.9, 1.12); if kerker == null and lose.stoss(held.position + v * 1.1, 1.0, 190.0 + 90.0 * hd.kombo, v): Ton.spiel("holzstoss", 0.5)
-	var traf := false; var feind := false; var eng := 0.82 if w.art == "stich" else 0.25
+	Mini.hieb(self, held.position); var traf := false; var feind := false; var eng := 0.82 if w.art == "stich" else 0.25
 	for q in wesen.duplicate():
 		if not q.lebt(): continue
 		var d: Vector3 = q.position - hd.position; d.y = 0
@@ -402,7 +402,7 @@ func _bereite() -> void:
 	var o := func(id: String, dx := 0.0, dz := 0.0) -> Vector3: var q = W.ort(id); return _platz(Vector3(q.x + dx, 0, q.z + dz))
 	for k in Kerker.THEMA: f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
 	for z in W.ORD + ["H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
-	fest.append_array(Fundorte.orte())
+	fest.append_array(Fundorte.orte()); fest.append_array(Mini.orte())
 	var r := RandomNumberGenerator.new(); r.seed = 11; var m = W.dorf("B")
 	for i in 9: var a := i * 0.7 + 0.2; f.call(_platz(Vector3(430 + cos(a) * 120, 0, 440 + sin(a) * 110)), {"art": "mond", "id": "m%d" % i, "txt": "Mondblüte pflücken"})
 	for i in 3: f.call([o.call("hain", 6, 4), o.call("gehoeft", 8, 0), o.call("friedhof", 26, 8)][i], {"art": "laterne", "id": "l%d" % i, "txt": "Seelenlaterne entzünden", "bau": 1})
@@ -438,6 +438,7 @@ func _da(d: Dictionary) -> bool:
 		"feuer": return int(S.d.q.F) >= 1
 		"puppe": return int(S.d.puppe) == 0
 		"fund": return Fundorte.da(d)
+		"mini": return Mini.da(d)
 		"tuer": return Innen.steht(self, d)
 		"funke": return S.neben("funke") == 1
 		"strauss": return S.neben("strauss") == 1
@@ -552,6 +553,7 @@ func handle(d: Dictionary) -> void:
 		"mensch": sprich(d.b)
 		"brett": ui.brett(d.id)
 		"fund": Fundorte.nutze(self, d)
+		"mini": Mini.nutze(self, d)
 		"eingang": _rein(d.id)
 		"ausgang": _raus()
 		"tuer": Innen.klopf(self, d)
@@ -772,7 +774,7 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
-	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); W.netz_schritt(oben)
+	held.schritt(dt, e); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
 	for w in wesen.duplicate():

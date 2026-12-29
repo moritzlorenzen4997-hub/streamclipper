@@ -175,13 +175,14 @@ func pause() -> void:
 	var v := fenster("Schattenklinge", 900.0); var d := S.d
 	text(v, "%s, Stufe %d, %s (Ruf %d). %s, Tag %d, %02d:%02d Uhr" % [d.figur.get("n", "Wanderer"), d.stufe, S.rufname(), d.ruf, S.waffending().n, d.tag, int(h.u.stunde), int(fmod(h.u.stunde, 1.0) * 60)], 19, St.MATT)
 	var z := St.reihe(v)
-	for a in [["Held", tasche, "i_held"], ["Aufträge", buch, "i_buch"], ["Karte", kartenbild, "i_karte"], ["Fähigkeiten", koennen, "i_flamme"]]: var b := St.taste(z, a[0], a[1], true, a[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL
+	for a in [["Held", tasche, "i_held"], ["Aufträge", buch, "i_buch"], ["Karte", kartenbild, "i_karte"], ["Fähigkeiten", koennen, "i_flamme"], ["Gilde", func(): load("res://skripte/gilde_ui.gd").new(h).start(), "i_mund"]]: var b := St.taste(z, a[0], a[1], true, a[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL
 	St.titel(v, "Einstellungen", 28); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 6); v.add_child(g)
 	var zeile := func(t: String) -> HBoxContainer: var r := St.reihe(g); r.size_flags_horizontal = SIZE_EXPAND_FILL; text(r, t, 20).size_flags_vertical = SIZE_SHRINK_CENTER; return r
 	var q: int = h.u.qual; var b1 := St.taste(zeile.call("Grafik"), ["Niedrig", "Mittel", "Hoch"][q], func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause()); b1.custom_minimum_size.x = 170
 	var ra := int(d.opt.get("rate", 0)); var b2 := St.taste(zeile.call("Bildrate"), {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; pause()); b2.custom_minimum_size.x = 170
 	for o in [["ton", "Geräusche"], ["musik", "Musik"]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = d.opt[o[0]]; s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x); r.add_child(s)
 	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Dialoge vorlesen"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
+	if d.opt.fps: text(v, h.hakbericht(), 16, St.MATT)
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
 	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.68, 0.62, 0.55))
 func schalter(p: Node, an: bool, f: Callable) -> Button:
