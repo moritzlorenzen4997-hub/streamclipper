@@ -68,7 +68,8 @@ static func knauf() -> ImageTexture:
 static func ding(i: Dictionary) -> String:
 	if i.is_empty(): return ""
 	return str(i.typ) if i.art == "waffe" else "%s%d" % [i.art, clampi(int(int(i.st) / 12.0), 0, 3)]
-static func stoff(k: String) -> String: return "st_" + k if A.has("st_" + k) else "st_eisen"
+static func stoff(k: String) -> String: return "st_" + k if A.has("st_" + k) else REL.get(k, "st_eisen")
+const REL := {"hufnagel": "ring0", "wolfszahn": "amulett0", "mondhaar": "st_sehne", "wachs": "st_leder", "dornherz": "st_ranke", "rabenauge": "amulett2", "irrlicht": "st_essenz", "muenze": "st_muenze", "donnerfeder": "st_sturm", "glutauge": "st_glut", "urherz": "st_schwarz", "sternsplitter": "st_stern", "winter": "st_frost", "schuppe": "st_drache"}
 static func stoff_farbe(k: String) -> Color: return Rpg.Q[int(Rpg.STOFF[k][2])][1]
 static func zeichen(p: Node, n: String, b: float) -> TextureRect:
 	var t := TextureRect.new(); t.texture = tex(n); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.custom_minimum_size = Vector2(b, b); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.add_child(t); return t

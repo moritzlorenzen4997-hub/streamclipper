@@ -82,50 +82,70 @@ func rechne() -> void:
 	for i in _an.values():
 		_ruest += Rpg.ruestung(i)
 		for k in i.w: att[k] = int(att.get(k, 0)) + int(i.w[k])
-	_waffe = _an.get("waffe", {"typ": "schatten", "art": "waffe", "st": 1, "q": 0, "w": {}, "e": "", "n": "Schattenklinge", "id": "schatten", "u": 0}); d.hp = minf(float(d.get("hp", 100)), max_hp()); geaendert.emit()
+		for r in i.get("rel", []): for k in Rpg.RELIKT[r].w: att[k] = int(att.get(k, 0)) + int(Rpg.RELIKT[r].w[k])
+	_waffe = _an.get("waffe", {"typ": "schatten", "art": "waffe", "st": 1, "q": 0, "w": {}, "e": "", "n": "Schattenklinge", "id": "schatten", "u": 0}); _wirk = Rpg.wirkungen(_waffe); d.hp = minf(float(d.get("hp", 100)), max_hp()); geaendert.emit()
 var _waffe := {}
+func splitter() -> int: return ZID.filter(func(z): return int(d.q[z]) == 4).size()
 func an(platz: String) -> Dictionary: return _an.get(platz, {})
 func rang(k: String) -> int: return int(d.koennen.get(k, 0))
 func waffe() -> Dictionary: return Rpg.WAFFE[_waffe.typ]           # Grundform (Modell, Tempo, Reichweite, Kampfart)
 func waffending() -> Dictionary: return _waffe                      # das Stück selbst (Stufe, Seltenheit, Wirkung e)
 func effekt() -> String: return _waffe.get("e", "")
+func wirkt(e: String) -> bool: return e in _wirk
+var _wirk := []
 func item(u) -> Dictionary:
 	for i in d.inv: if int(i.u) == int(u): return i
 	return {}
 func gib_item(i: Dictionary, still := false) -> void:
 	d.inv.append(i)
-	if not still: sag("%s (%s, Stufe %d)" % [i.n, Rpg.q_name(i), i.st], "beute%d" % int(i.q))
+	if not still: sag("%s (%s, Stufe %d)" % [i.n, Rpg.q_name(i), i.st], "beute%d" % int(i.q)); if not tragbar(i): sag("Ab Stufe %d tragbar" % Rpg.trag_ab(i))
 	if d.inv.size() > 80: sag("Dein Rucksack ächzt. Verkauf oder zerlege etwas.")
 	geaendert.emit()
 func gib_einzig(id: String, st := 0) -> void: gib_item(Rpg.einzig(id, maxi(int(d.stufe), st)))
 func hat_einzig(id: String) -> bool: return d.inv.any(func(i): return i.get("id", "") == id)
-func anlegen(u) -> void:
-	var i := item(u); if i.is_empty(): return
-	d.an[i.art] = i.u; rechne()
+func tragbar(i: Dictionary) -> bool: return int(d.stufe) >= Rpg.trag_ab(i) or i.has("id") and i.id == "schatten"
+func anlegen(u) -> bool:
+	var i := item(u); if i.is_empty(): return false
+	if not tragbar(i): sag("%s kannst du erst ab Stufe %d führen." % [i.n, Rpg.trag_ab(i)], "boese"); return false
+	d.an[i.art] = i.u; rechne(); return true
+# Magischer Gegenstand in eine Waffe: verbraucht ihn, herausgenommen kommt er zurück
+func setze_ein(u, k: String) -> bool:
+	var i := item(u); if i.is_empty() or hab(k) < 1 or int(d.stufe) < int(Rpg.RELIKT[k].ab) or k in i.get("rel", []) or i.get("rel", []).size() >= Rpg.plaetze(i): return false
+	nimm(k, -1, true); i["rel"] = i.get("rel", []) + [k]; rechne(); return true
+func nimm_raus(u, k: String) -> void:
+	var i := item(u); if i.is_empty() or not k in i.get("rel", []): return
+	i.rel.erase(k); nimm(k, 1, true); rechne()
+# Alles Magische, das der Held je hatte (auch eingesetzt)
+func relikte() -> Array:
+	var o := []; for k in Rpg.RELIKT: if d.stoff.has(k) or d.inv.any(func(i): return k in i.get("rel", [])): o.append(k)
+	return o
+func finde_relikt(st: int) -> bool:
+	var k := Rpg.relikt_fuer(st, relikte()); if k == "": return false
+	nimm(k, 1, true); sag("Magischer Fund: %s" % STOFF[k][0], "gross"); sag("Beim Schmied lässt er sich in eine Waffe einsetzen.", "fund"); return true
 func ablegen(platz: String) -> void: if platz != "waffe": d.an.erase(platz); rechne()
 func getragen(u) -> bool: return d.an.values().any(func(x): return int(x) == int(u))
 func weg(u) -> void: if not getragen(u): d.inv = d.inv.filter(func(i): return int(i.u) != int(u)); geaendert.emit()
 func zerlege(u) -> void:
 	var i := item(u); if i.is_empty() or getragen(u): return
-	var r := Rpg.zerlegt(i); weg(u)
+	var r := Rpg.zerlegt(i); weg(u); for k in i.get("rel", []): nimm(k, 1)
 	for k in r: nimm(k, r[k])
 func verkaufspreis(i: Dictionary) -> int: return maxi(1, roundi(Rpg.preis(i) * (0.4 + 0.1 * clampf(int(d.ruf) / 100.0, -1, 1) + 0.05 * rang("handel"))))
 func werte_auf(u) -> bool:
-	var i := item(u); if i.is_empty() or int(i.plus) >= 10: return false
+	var i := item(u); if i.is_empty() or int(i.plus) >= Rpg.plus_max(int(d.stufe)): return false
 	var r := Rpg.aufwertung(i); if not genug(r): return false
 	for k in r: nimm(k, -int(r[k]), true)
 	i.plus = int(i.plus) + 1; rechne(); return true
 func att_plus(k: String) -> bool:
 	if int(d.punkte) < 1: return false
 	d.punkte = int(d.punkte) - 1; d.att[k] = int(d.att[k]) + 1; rechne(); return true
-func lernbar(k: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max) and int(d.stufe) >= Rpg.rang_ab(k, rang(k) + 1)
+func lernbar(k: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max) and int(d.stufe) >= Rpg.rang_ab(k, rang(k) + 1) and splitter() >= int(Rpg.SPLITTER.get(k, 0))
 func lerne(k: String) -> bool:
 	if not lernbar(k): return false
 	d.fp = int(d.fp) - 1; d.koennen[k] = rang(k) + 1
 	if Rpg.KOENNEN[k].has("z") and not k in d.zauber: d.zauber[d.zauber.find("") if "" in d.zauber else 2] = k
 	geaendert.emit(); return true
 # Elemente des Zauberballs
-func elem_lernbar(el: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.ELEMENT[el].ab) and int(d.elem.get(el, 0)) < 3
+func elem_lernbar(el: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= Rpg.elem_ab(el, int(d.elem.get(el, 0)) + 1) and int(d.elem.get(el, 0)) < 3
 func lerne_elem(el: String) -> bool:
 	if not elem_lernbar(el): return false
 	d.fp = int(d.fp) - 1; d.elem[el] = int(d.elem.get(el, 0)) + 1; d.ball = el; geaendert.emit(); return true
@@ -140,7 +160,7 @@ func wut_plus(n: float) -> void:
 func wut_leer() -> void: d.wut = 0.0
 func max_hp() -> float: return 80.0 + 10.0 * int(d.stufe) + 7.0 * att.zaeh + att.hp
 func max_mp() -> float: return 50.0 + 2.0 * int(d.stufe) + 4.0 * att.geist + att.mp
-func krit() -> float: return 0.04 + 0.006 * att.geschick + 0.02 * rang("auge") + 0.002 * att.glueck + (0.15 if effekt() == "krit" else 0.0)
+func krit() -> float: return 0.04 + 0.006 * att.geschick + 0.02 * rang("auge") + 0.002 * att.glueck + (0.15 if wirkt("krit") else 0.0)
 # Anteil des Schadens, den die Rüstung schluckt
 func abwehr() -> float: var r: float = _ruest * (1.0 + 0.06 * rang("standfest")) + att.zaeh * 0.6; return r / (r + 34.0 + 8.0 * int(d.stufe))
 func ruestwert() -> int: return roundi(_ruest)

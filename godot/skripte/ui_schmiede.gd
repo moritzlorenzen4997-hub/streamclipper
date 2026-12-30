@@ -10,8 +10,12 @@ var metall := "eisen"
 var zutat := ""
 var gew := -1
 func _init(u: Ui) -> void: ui = u; h = u.h
-func auf(r := "neu") -> void: var w := ui.vollbild([["neu", "Neu schmieden", "i_s_waffe"], ["besser", "Verbessern", "i_plus"], ["zerlegen", "Zerlegen", "i_hand"]], r, bau); w.set_meta("obj", self)
-func bau(r: String, inhalt: Control) -> void: i = inhalt; _neu() if r == "neu" else _liste(r == "besser")
+func auf(r := "neu") -> void: var w := ui.vollbild([["neu", "Neu schmieden", "i_s_waffe"], ["besser", "Verbessern", "i_plus"], ["magie", "Verzaubern", "i_flamme"], ["zerlegen", "Zerlegen", "i_hand"]], r, bau); w.set_meta("obj", self)
+func bau(r: String, inhalt: Control) -> void: i = inhalt; match_(r)
+func match_(r: String) -> void:
+	if r == "neu": _neu()
+	elif r == "magie": _magie()
+	else: _liste(r == "besser")
 func _wieder() -> void: ui.menue.get_meta("zeig").call(ui.menue.get_meta("reiter"))
 func _teile(b: float) -> Array:
 	var z := HBoxContainer.new(); z.add_theme_constant_override("separation", 10); i.add_child(z); z.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var m := St.tafel(z, "karte9", 0, Vector4(14, 10, 10, 10)); m.get_meta("tafel").size_flags_horizontal = Control.SIZE_EXPAND_FILL; return [m, St.tafel(z, "fenster", b)]
@@ -25,7 +29,8 @@ func _neu() -> void:
 	var wahl := func(g: Control, l: Array, art: String, bild: Callable, farbe: Callable, za: Callable) -> void:
 		var alle := {}
 		for k in l: var f := St.fach(g, bild.call(k), farbe.call(k), Callable(), 57.0); f.zahl = za.call(k); f.leerbild = "i_kreuz" if k == "" else ""; f.wahl = k == get(art); alle[k] = f; f.pressed.connect(func(): Ton.spiel("ui"); set(art, k); St.waehl(alle.values(), f); _vorschau(re))
-	var aus := Color(0.62, 0.50, 0.34); St.titel(v, "Waffen", 23); wahl.call(_raster(v), Rpg.WAFFE.keys().filter(func(k): return Rpg.WAFFE[k].has("rez")), "ziel", func(k): return k, func(_k): return aus, func(_k): return ""); var g1 := v.get_child(v.get_child_count() - 1)
+	var aus := Color(0.62, 0.50, 0.34); St.titel(v, "Waffen", 23); wahl.call(_raster(v), Rpg.formen(int(S.d.stufe)).filter(func(k): return Rpg.WAFFE[k].has("rez")), "ziel", func(k): return k, func(_k): return aus, func(_k): return ""); var g1 := v.get_child(v.get_child_count() - 1)
+	for k in Rpg.FORM_AB: if int(Rpg.FORM_AB[k]) > int(S.d.stufe): St.text(v, "Nächste Form: %s, ab Stufe %d." % [Rpg.WAFFE[k].n, Rpg.FORM_AB[k]], 17, St.MATT); break
 	St.titel(v, "Rüstung und Schmuck", 23); var s := clampi(int(st / 12.0), 0, 3); wahl.call(_raster(v), Rpg.RUEST.keys(), "ziel", func(k): return "%s%d" % [k, s], func(_k): return aus, func(_k): return ""); var g2 := v.get_child(v.get_child_count() - 1)
 	# Waffen und Rüstung teilen sich dieselbe Auswahl
 	for a in [[g1, g2], [g2, g1]]: for f in a[0].get_children(): f.pressed.connect(func(): for x in a[1].get_children(): x.wahl = false; x.queue_redraw())
@@ -94,12 +99,31 @@ func _liste(besser: bool) -> void:
 func _stueck(re: VBoxContainer, s: Dictionary, besser: bool) -> void:
 	St.leeren(re); var v := St.rolle(re, 4); Held_.karte_ding(v, s)
 	if besser:
+		if int(s.plus) < 10 and int(s.plus) >= Rpg.plus_max(int(S.d.stufe)): St.text(re, "Weiter geht es ab Stufe %d. Vorher hältst du den Hammer noch falsch." % ((int(s.plus) - 1) * 4), 19, St.GOLD); return
 		if int(s.plus) >= 10: St.text(re, "Mehr geht nicht. Noch ein Schlag, und es wird beleidigt.", 19, St.GOLD); return
 		var n := s.duplicate(); n.plus = int(s.plus) + 1; var w: bool = s.art == "waffe"; if w or Rpg.ruestung(s) > 0: St.text(v, "Danach +%d: %s %d statt %d" % [n.plus, "Schaden" if w else "Rüstung", roundi(Rpg.schaden(n) if w else Rpg.ruestung(n)), roundi(Rpg.schaden(s) if w else Rpg.ruestung(s))], 20, St.GUT)
 		else: St.text(v, "Schmuck gewinnt durch Verbessern nur an Verkaufswert.", 18, St.MATT)
+		if w and Rpg.plaetze(n) > Rpg.plaetze(s): St.text(v, "Schafft Platz für einen weiteren magischen Gegenstand.", 18, Color(1.0, 0.72, 0.38))
 		var ko := Rpg.aufwertung(s); St.text(re, "Kosten", 18, St.MATT); ui._kosten(re, ko, 60.0); St.taste(re, "Verbessern auf +%d" % n.plus, func(): if S.werte_auf(s.u): Ton.spiel("amboss", 1.1); S.speichern(); _wieder(), S.genug(ko), "i_plus")
 	else:
 		St.text(re, "Du erhältst", 18, St.MATT); var r := Rpg.zerlegt(s); var z := St.reihe(re, 6); for k in r: St.fach(z, St.stoff(k), St.stoff_farbe(k), Callable(), 60.0).zahl = str(int(r[k]))
 		var sicher := [int(s.q) < 2 and s.get("id", "") == ""]; var b := St.taste(re, "Zerlegen", func(): pass, true, "i_hand"); b.pressed.connect(func():
 			if not sicher[0]: sicher[0] = true; b.text = "Wirklich? Das Stück ist selten"; return
 			S.zerlege(s.u); Ton.spiel("amboss", 1.3); S.speichern(); _wieder())
+
+# ── Magische Gegenstände einsetzen ──
+func _magie() -> void:
+	var t := _teile(410); var v := St.rolle(t[0], 5); var re: VBoxContainer = t[1]; St.titel(v, "Welche Waffe soll Magie tragen?", 25); var g := _raster(v); var alle := []; var erst = null
+	var l: Array = S.d.inv.filter(func(s): return s.art == "waffe"); l.sort_custom(func(a, b): return S.getragen(a.u) or not S.getragen(b.u) and Rpg.wert(a) > Rpg.wert(b))
+	for s in l: var f := St.fach(g, St.ding(s), Rpg.farbe(s), Callable(), 78.0); f.zahl = "%d/%d" % [s.get("rel", []).size(), Rpg.plaetze(s)]; f.marke = "i_haken" if S.getragen(s.u) else ""; alle.append(f); f.pressed.connect(func(): Ton.spiel("ui"); gew = int(s.u); St.waehl(alle, f); _zauberstueck(re, s)); erst = f if erst == null or int(s.u) == gew else erst
+	St.text(v, "Magische Gegenstände findest du in versteckten Kisten, bei Endgegnern und als Lohn mancher Aufträge. Eine Waffe trägt einen, ab +4 zwei und ab +8 drei.", 18, St.MATT)
+	var da: Array = Rpg.RELIKT.keys().filter(func(k): return S.hab(k) > 0); if da.is_empty(): St.text(v, "Im Beutel: noch keiner.", 19, St.GOLD)
+	else: St.titel(v, "Im Beutel", 23); var g2 := _raster(v); for k in da: St.fach(g2, St.stoff(k), St.stoff_farbe(k), func(): pass, 66.0).zahl = str(S.hab(k))
+	if erst: erst.pressed.emit()
+func _zauberstueck(re: VBoxContainer, s: Dictionary) -> void:
+	St.leeren(re); var v := St.rolle(re, 6); Held_.karte_ding(v, s); var hat: Array = s.get("rel", [])
+	for k in hat.duplicate(): St.taste(v, "%s herausnehmen" % Rpg.STOFF[k][0], func(): S.nimm_raus(s.u, k); h.held.ruest(); Ton.spiel("klirr"); S.speichern(); _wieder(), true, "i_hand")
+	if hat.size() >= Rpg.plaetze(s): St.text(v, "Alle Plätze sind belegt." + (" Verbessere die Waffe auf +%d für den nächsten." % (4 if hat.size() == 1 else 8) if hat.size() < 3 else ""), 18, St.MATT); return
+	for k in Rpg.RELIKT:
+		if S.hab(k) < 1 or k in hat: continue
+		var ab := int(Rpg.RELIKT[k].ab); St.text(v, "%s: %s" % [Rpg.STOFF[k][0], Rpg.rel_text(k)], 18, St.stoff_farbe(k)); St.taste(v, "Einsetzen" if int(S.d.stufe) >= ab else "Ab Stufe %d" % ab, func(): if S.setze_ein(s.u, k): h.held.ruest(); Ton.spiel("amboss", 1.2); Ton.spiel("cast", 0.7); S.speichern(); _wieder(), int(S.d.stufe) >= ab, "i_plus")

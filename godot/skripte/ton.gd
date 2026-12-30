@@ -66,7 +66,7 @@ var _raumart := "frei"; var _nass := 0.0; var _cut := 20000.0; var _leiser := 1.
 const RAUM := {"frei": [0.0, 0.2, 1.0], "haus": [0.13, 0.28, 0.75], "halle": [0.22, 0.62, 0.55], "hoehle": [0.30, 0.82, 0.35]}   # Anteil, Größe, Dämpfung der Höhen
 func _pult() -> void:
 	var A := AudioServer
-	for n in ["Effekte", "Umgebung", "Musik", "Oberfläche"]: A.add_bus(); A.set_bus_name(A.bus_count - 1, n); A.set_bus_send(A.bus_count - 1, "Master")
+	for n in ["Effekte", "Umgebung", "Musik", "Oberfläche", "Stimmen"]: A.add_bus(); A.set_bus_name(A.bus_count - 1, n); A.set_bus_send(A.bus_count - 1, "Master")
 	for n in ["Effekte", "Umgebung"]: var t := AudioEffectLowPassFilter.new(); t.cutoff_hz = 20000.0; t.resonance = 0.4; dumpf[n] = t; A.add_bus_effect(A.get_bus_index(n), t); A.set_bus_effect_enabled(A.get_bus_index(n), 0, false)
 	hall = AudioEffectReverb.new(); hall.wet = 0.0; hall.dry = 1.0; hall.hipass = 0.15; hall.predelay_msec = 22.0; A.add_bus_effect(A.get_bus_index("Effekte"), hall); A.set_bus_effect_enabled(A.get_bus_index("Effekte"), 1, false)
 	var g := AudioEffectHardLimiter.new(); g.ceiling_db = -0.8; g.pre_gain_db = 1.0; A.add_bus_effect(0, g)
@@ -87,6 +87,7 @@ func _ready() -> void:
 	for n in UMG: var p := AudioStreamPlayer.new(); p.bus = "Umgebung"; p.volume_db = -70; add_child(p); umg[n] = p; ziel[n] = 0.0; ist[n] = 0.0
 	for k in 2: fach.append(_fach())
 	kfach = _fach()
+	mund = AudioStreamPlayer.new(); mund.bus = "Stimmen"; add_child(mund); zuruf = AudioStreamPlayer3D.new(); zuruf.bus = "Stimmen"; zuruf.unit_size = 9.0; zuruf.max_distance = 45.0; zuruf.panning_strength = 0.8; add_child(zuruf)
 	stich = AudioStreamPlayer.new(); stich.bus = "Musik"; add_child(stich)
 func _fach() -> Dictionary:
 	var p := AudioStreamPlayer.new(); p.bus = "Musik"; p.volume_db = -60; add_child(p); return {"p": p, "n": "", "v": 0.0, "mel": 0.0}
@@ -110,6 +111,7 @@ func _stueck(n: String) -> AudioStreamSynchronized:
 		else: var s := AudioStreamSynchronized.new(); s.stream_count = 2; s.set_sync_stream(0, a); s.set_sync_stream(1, b); s.set_sync_stream_volume(1, -60.0); strom[key] = s
 	return strom[key]
 func vorladen() -> void:
+	_stimmen_auf()
 	for n in EINZEL: lade(n)
 	for n in MEHR: for k in MEHR[n]: lade(n + str(k + 1))
 	for n in VARIANTEN: for k in VARIANTEN[n]: for z in "gr": lade("schritt_%s_%s%d" % [n, z, k + 1])
@@ -283,11 +285,48 @@ func _zufall(dt: float) -> void:
 		if kam: o = kam.global_position + Vector3(kam.global_basis.z.x, 0, kam.global_basis.z.z).normalized() * 3.0 - Vector3(0, 1.5, 0)
 	bei(n, o, 0.5 if n == "schritte_hinter" else randf_range(0.55, 0.9))
 
-# ── Gerätestimme ──
+# ── Stimmen ──
+# Vorproduzierte Aufnahmen (tools/stimmen.py): stimmen.json ordnet jedem Text die Sprecher und ihren Platz in stimmen<n>.bin zu
+var mund: AudioStreamPlayer      # Gespräch, nah am Ohr
+var zuruf: AudioStreamPlayer3D   # Zuruf aus der Welt
+var _sverz := {}
+var _sdat := []
+var _weg := RegEx.create_from_string("\\*[^*]*\\*")
+var _leer := RegEx.create_from_string("\\s+")
+func _stimmen_auf() -> void:
+	if not _sverz.is_empty() or not FileAccess.file_exists(PFAD + "stimmen.json"): return
+	_sverz = JSON.parse_string(FileAccess.get_file_as_string(PFAD + "stimmen.json"))
+	while FileAccess.file_exists(PFAD + "stimmen%d.bin" % _sdat.size()): _sdat.append(FileAccess.open(PFAD + "stimmen%d.bin" % _sdat.size(), FileAccess.READ))
+func _rein(t: String) -> String: return _leer.sub(_weg.sub(t, " ", true), " ", true).strip_edges()
+# wer: id (fester Sprecher), sonst entscheiden Tonlage (hoehe) und Startwert (seed) über eine der allgemeinen Stimmen
+func stimme_fuer(t: String, wer: Dictionary) -> Array:
+	var l: Array = _sverz.get(str(_rein(t).hash()), []); if l.is_empty(): return []
+	var id: String = wer.get("id", ""); for e in l: if e[0] == id: return [e, 1.0]
+	var ho := float(wer.get("hoehe", 1.0)); var s := absi(int(wer.get("seed", 0))); var art := "f" if ho >= 1.2 else "m"; if s / 7 % 2 == 1: art += "2"
+	var p := 1.0 + (s % 13 - 6) * 0.011; if ho >= 1.5: p = 1.2 + (s % 5) * 0.02
+	for e in l: if e[0] == art: return [e, p]
+	return [l[s % l.size()], 1.0]
+func _aufnahme(e: Array) -> AudioStream:
+	var f: FileAccess = _sdat[int(e[1])]; f.seek(int(e[2])); return AudioStreamOggVorbis.load_from_buffer(f.get_buffer(int(e[3])))
+func stimml() -> float: return linear_to_db(maxf(0.0001, float(S.d.opt.get("stimml", 1.0)) * 1.25))
+# Zuruf: kommt aus der Richtung dessen, der ruft. Während eines Gesprächs schweigen die anderen
+func ruf(n: Node3D, t: String) -> void:
+	if not S.d.opt.stimme or redet or zuruf.playing or n == null or not n.is_inside_tree(): return
+	var wer := {"seed": absi(hash(String(n.name))) if not n is Wesen else n.get_instance_id() % 997, "hoehe": 0.85}
+	if n is Buerger: wer = {"id": n.id, "seed": absi(hash(n.id)), "hoehe": 1.6 if n.b.get("beruf", "") == "kind" else 1.25 if n.b.has("frau") else 0.85}
+	elif n is Wesen and ("f_" in n.modell or n.art in ["rankenmutter", "suesse"]): wer.hoehe = 1.25
+	var a := stimme_fuer(t, wer); if a.is_empty(): return
+	zuruf.global_position = n.global_position + Vector3(0, 1.6, 0); zuruf.stream = _aufnahme(a[0]); zuruf.pitch_scale = a[1]; zuruf.volume_db = stimml(); zuruf.play()
 func still() -> void:
+	mund.stop()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) and ProjectSettings.get_setting("audio/general/text_to_speech"): DisplayServer.tts_stop()
 func sprich(t: String, wer: Dictionary) -> void:
-	if not S.d.opt.stimme or not ProjectSettings.get_setting("audio/general/text_to_speech") or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH): return
+	if not S.d.opt.stimme: return
+	if not _sverz.is_empty():
+		var a := stimme_fuer(t, wer); mund.stop(); zuruf.stop(); if a.is_empty(): return
+		mund.stream = _aufnahme(a[0]); mund.pitch_scale = a[1]; mund.volume_db = stimml(); mund.play(); return
+	# Ohne Aufnahmen liest das Gerät vor
+	if not ProjectSettings.get_setting("audio/general/text_to_speech") or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH): return
 	if stimmen.is_empty(): for v in DisplayServer.tts_get_voices(): if str(v.language).begins_with("de"): stimmen.append(v.id)
 	if stimmen.is_empty(): return
 	DisplayServer.tts_stop(); var q := RegEx.create_from_string("\\*[^*]*\\*").sub(t, "", true)

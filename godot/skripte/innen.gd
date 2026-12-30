@@ -556,7 +556,7 @@ func _kamera_nah() -> void:
 	else:
 		for q in [[c.x - rb.b * 0.5, -v.x], [-c.x - rb.b * 0.5, v.x], [c.z - rb.t * 0.5, -v.z], [-c.z - rb.t * 0.5, v.z]]: if q[0] > -0.5 and q[1] > 0.45: n = maxf(n, (q[0] + 0.32) / q[1])
 	k.near = clampf(n, 0.1, maxf(0.1, c.distance_to(h.held.position + Vector3(0, 1.3, 0) - o) - 0.6))
-	if h.hund: var hv: Vector3 = h.hund.position + Vector3(0, 0.4, 0) - k.global_position; h.hund.visible = hv.dot(v) > k.near + 0.75
+	if h.hund: var hv: Vector3 = h.hund.position + Vector3(0, 0.4, 0) - k.global_position; h.hund.visible = hv.dot(v) > k.near + 0.3
 func klang(dt: float) -> void:
 	var p := h.held.position - o; _feuer_nah = 0.0
 	if not tot: for f in rb.feuer: _feuer_nah = maxf(_feuer_nah, 1.0 - p.distance_to(f.p) / 11.0)
@@ -711,7 +711,7 @@ func _beute(d: Dictionary, wert: float, was: String, strafe: int) -> void:
 	else:
 		S.gold(maxi(1, roundi((3 + _wz(12)) * wert)))
 		if w > 62: var l: Array = {"schmiede": ["eisen", "kohle", "eisen"], "laden": ["trank", "leder", "holz"], "lager": ["holz", "leder", "eisen"], "stallung": ["leder", "blume"], "tempel": ["essenz", "trank"], "burg": ["silber", "eisen", "trank"], "burgoben": ["silber", "essenz"], "kaserne": ["eisen", "leder"], "ruine": ["essenz", "silber", "kohle"]}.get(typ, ["trank", "leder", "holz", "blume"]); S.nimm(l[_wz(l.size())])
-		if w > 96: S.gib_item(Rpg.zufall(int(S.d.stufe), S.att.glueck, 0)); S.sag("Zwischen Socken: ein richtiges Fundstück.")
+		if w > 97: S.gib_item(Rpg.zufall(int(S.d.stufe), S.att.glueck, 0)); S.sag("Zwischen Socken: ein richtiges Fundstück.")
 	if was == "": S.erfahrung(3); return
 	if z != null:
 		S.verbrechen(zone, strafe, was); h.ui.ruf(z, InnenTexte.DIEB[randi() % InnenTexte.DIEB.size()]); z.redet = 2.0; h._alarm = h.zeit + 60.0
@@ -827,7 +827,7 @@ func _gespenst(q: Dictionary) -> void:
 	h.ding({"p": o + q.p, "art": "innen", "was": "geist", "txt": "Der Gestalt zuhören", "r": 1.3, "id": "in_%s_g" % hid, "nr": i, "art2": "", "auf": "", "lose": {}})
 func _geist_rede(d: Dictionary) -> void:
 	var g: Array = InnenTexte.GEIST[int(d.nr)]; Ton.spiel("fluester", 0.6); h.ui.rede(g[0], g[1], func(_a):
-		d.txt = ""; _geist_t = -1.0; var ge: Array = gem.get_or_add("geister", []); if not d.id in ge: ge.append(d.id); S.erfahrung(12); if ge.size() == 5: S.nimm("essenz", 3); S.sag("Fünf Geister angehört. Etwas in der Klinge ist stiller geworden.", "gross"), {"seed": int(d.nr), "hoehe": 1.0})
+		d.txt = ""; _geist_t = -1.0; var ge: Array = gem.get_or_add("geister", []); if not d.id in ge: ge.append(d.id); S.erfahrung(12); if ge.size() == 5: S.nimm("essenz", 3); S.sag("Fünf Geister angehört. Etwas in der Klinge ist stiller geworden.", "gross"), {"id": "geist", "seed": int(d.nr), "hoehe": 1.0})
 var _schreck_t := 0.0
 func schritt(dt: float) -> void:
 	var p := h.held.position
@@ -845,7 +845,7 @@ func schritt(dt: float) -> void:
 
 # ── Gespräche ──
 func sprich(b: Buerger) -> bool:
-	var e: Dictionary = b.b; var wer := {"seed": absi(hash(b.id)), "hoehe": 1.6 if e.beruf == "kind" else 1.25 if e.has("frau") else 0.85}
+	var e: Dictionary = b.b; var wer := {"id": b.id, "seed": absi(hash(b.id)), "hoehe": 1.6 if e.beruf == "kind" else 1.25 if e.has("frau") else 0.85}
 	if e.get("innen", {}).get("art", "") == "schlaf" and b.liegt:
 		b.wecke(); if typ in PRIVAT and gem.get("offen", {}).has(tr.id): S.verbrechen(zone, 12, "Hausfriedensbruch")
 		h.ui.ruf(b, InnenTexte.WACH[randi() % 3]); return true

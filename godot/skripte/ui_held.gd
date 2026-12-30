@@ -42,7 +42,7 @@ func _werte(r: VBoxContainer) -> void:
 	St.leeren(r); var d := S.d; St.titel(r, "Werte", 27); St.linie(r); var v := St.rolle(r, 5); var wf := S.waffe()
 	for z in [["Leben", "%d" % roundi(S.max_hp())], ["Schattenkraft", "%d" % roundi(S.max_mp())], ["Schaden je Treffer", "%d" % roundi(S.schaden())], ["Schaden je Sekunde", "%d" % roundi(S.schaden() * float(wf.t) * 2.0)], ["Zauberkraft", "%d" % roundi(S.zauberkraft())], ["Rüstung", "%d" % S.ruestwert()], ["Schluckt Schaden", "%d %%" % roundi(S.abwehr() * 100)], ["Kritische Treffer", "%d %%" % roundi(S.krit() * 100)], ["Ruf", "%s (%d)" % [S.rufname(), d.ruf]], ["Gold", str(int(d.gold))]]:
 		var q := St.reihe(v); St.text(q, z[0], 19, St.MATT); St.text(q, z[1], 20, St.PAPIER, "alegreya-700", false)
-	if S.effekt() != "": St.text(v, Rpg.EFFEKT[S.effekt()] + ".", 18, Rpg.farbe(S.waffending()))
+	for e in S._wirk: St.text(v, Rpg.EFFEKT[e] + ".", 18, Rpg.farbe(S.waffending()))
 	if d.tal.size() > 0: St.titel(v, "Talismane", 24)
 	for t in d.tal: if S.g.talisman.has(t): St.text(v, S.g.talisman[t][0], 19, St.GOLD, "alegreya-700"); St.text(v, S.g.talisman[t][1] + ".", 17)
 func _info(r: VBoxContainer, n: String, t: String, b: String) -> void: St.leeren(r); St.zeichen(r, b, 90); St.titel(r, n, 28); St.text(r, t, 20); zur(r)
@@ -60,6 +60,7 @@ static func karte_ding(v: Control, s: Dictionary, gegen := {}) -> void:
 	St.text(t, Rpg.voll(s), 23, c.lerp(Color.WHITE, 0.25), "alegreya-700"); St.text(t, "%s, Stufe %d" % [Rpg.q_name(s), s.st], 18, St.MATT); St.text(t, Rpg.WAFFE[s.typ].n if s.art == "waffe" else Rpg.SLOT[s.art], 18, St.MATT)
 	for x in Rpg.zeilen(s): St.text(v, x, 19, Color(1.0, 0.72, 0.38) if s.get("e", "") != "" and x == Rpg.EFFEKT[s.e] else St.PAPIER)
 	if s.art == "waffe": St.text(v, "„%s“" % Rpg.WAFFE[s.typ].i, 17, St.MATT, "alegreya-500i")
+	if not S.tragbar(s): St.text(v, "Ab Stufe %d tragbar. Du bist Stufe %d." % [Rpg.trag_ab(s), int(S.d.stufe)], 18, St.SCHLECHT)
 	if gegen.is_empty() or int(gegen.u) == int(s.u): return
 	St.text(v, "Verglichen mit: " + Rpg.voll(gegen), 17, St.MATT); var o := []
 	if s.art == "waffe": o.append(["Schaden", roundi(Rpg.schaden(s)) - roundi(Rpg.schaden(gegen)), ""]); var td := roundi((Rpg.WAFFE[s.typ].t - Rpg.WAFFE[gegen.typ].t) * 100); o.append(["Tempo", td, " %"]); o.append(["Reichweite", snappedf(Rpg.WAFFE[s.typ].r - Rpg.WAFFE[gegen.typ].r, 0.1), " m"])
@@ -96,7 +97,7 @@ func _dinginfo(r: VBoxContainer, s: Dictionary) -> void:
 	St.leeren(r); var da := S.getragen(s.u); karte_ding(St.rolle(r, 4), s, S.an(s.art)); St.text(r, "Händler zahlen dafür %d Gold." % S.verkaufspreis(s), 17, St.MATT)
 	if da: if s.art != "waffe": St.taste(r, "Ablegen", func(): S.ablegen(s.art); Ton.spiel("ui"); _neu())
 	if da: St.text(r, "Angelegt. Zum Zerlegen oder Verkaufen erst wechseln.", 17, St.MATT); return
-	St.taste(r, "Anlegen", func(): S.anlegen(s.u); h.held.ruest(); Ton.spiel("klirr", 1.2); _neu(), true, "i_haken"); var e := Rpg.zerlegt(s); var o := []; for k in e: o.append("%d %s" % [e[k], S.STOFF[k][0]])
+	St.taste(r, "Anlegen", func(): S.anlegen(s.u); h.held.ruest(); Ton.spiel("klirr", 1.2); _neu(), S.tragbar(s), "i_haken"); var e := Rpg.zerlegt(s); var o := []; for k in e: o.append("%d %s" % [e[k], S.STOFF[k][0]])
 	var b := St.taste(r, "Zerlegen: " + ", ".join(o), func(): pass); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.add_theme_font_size_override("font_size", 18); var sicher := [s.get("id", "") == "" and int(s.q) < 2]
 	if s.get("id", "") == "schatten": b.disabled = true; b.text = "Die Schattenklinge weigert sich, zerlegt zu werden"
 	b.pressed.connect(func():
@@ -105,6 +106,7 @@ func _dinginfo(r: VBoxContainer, s: Dictionary) -> void:
 func _stoffinfo(r: VBoxContainer, k: String) -> void:
 	St.leeren(r); var c := St.stoff_farbe(k); var z := St.reihe(r, 10); var f := St.fach(z, St.stoff(k), c, Callable(), 84.0); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var t := St.spalte(z, 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.text(t, S.STOFF[k][0], 25, c.lerp(Color.WHITE, 0.25), "alegreya-700"); St.text(t, "%s, du hast %d" % [Rpg.Q[int(S.STOFF[k][2])][0], S.hab(k)], 18, St.MATT)
 	if NUTZEN.has(k): St.text(r, NUTZEN[k], 20)
+	if Rpg.RELIKT.has(k): St.text(r, "Magischer Gegenstand. Beim Schmied in eine Waffe eingesetzt: %s. Ab Stufe %d." % [Rpg.rel_text(k), Rpg.RELIKT[k].ab], 20, Color(1.0, 0.72, 0.38)); St.text(r, "„%s“" % Rpg.RELIKT[k].i, 17, St.MATT, "alegreya-500i")
 	if Rpg.ZUTAT.has(k): St.text(r, "Zauberzutat für Waffen: %s." % Rpg.EFFEKT[Rpg.ZUTAT[k]], 20, Color(1.0, 0.72, 0.38))
 	St.text(r, "Händler zahlen dafür %d Gold." % S.preis(k, false), 17, St.MATT); var a := Control.new(); a.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.add_child(a)
 	if k in ["fleisch", "fisch"]: St.taste(r, "Essen (heilt 25 Leben)", func(): S.nimm(k, -1); S.d.hp = minf(S.max_hp(), S.d.hp + 25); Ton.spiel("potion", 0.8); gew = k; _neu(), S.d.hp < S.max_hp() - 1)
@@ -131,6 +133,7 @@ func _koenneninfo(r: VBoxContainer, k: String) -> void:
 	St.text(r, o.i, 20); if o.has("z") and k != "bolzen": St.text(r, "%d Schattenkraft, %s Sekunden Abklingzeit" % [o.mp, str(o.cd).trim_suffix(".0").replace(".", ",")], 18, Color(0.80, 0.66, 1.0))
 	if k == "bolzen": _elemente(r, k)
 	elif int(S.d.stufe) < int(o.ab): St.text(r, "Ab Stufe %d lernbar. Du bist Stufe %d." % [o.ab, S.d.stufe], 18, St.SCHLECHT)
+	if S.splitter() < int(Rpg.SPLITTER.get(k, 0)): var sp := int(Rpg.SPLITTER[k]); St.text(r, "Verlangt %d Herzsplitter. Du hast %d." % [sp, S.splitter()], 18, St.SCHLECHT)
 	var a := Control.new(); a.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.add_child(a)
 	if ra < int(o.max) and ra > 0 and int(S.d.stufe) < Rpg.rang_ab(k, ra + 1): St.text(r, "Rang %d ab Stufe %d" % [ra + 1, Rpg.rang_ab(k, ra + 1)], 18, St.MATT)
 	elif ra < int(o.max):
@@ -158,6 +161,7 @@ func _elemente(r: VBoxContainer, k: String) -> void:
 	if _el == "": St.text(r, "Schatten: reiner Schaden, keine Nebenwirkung." if S.d.elem.is_empty() == false else "Tippe auf ein Element, um den Ball zu verbessern.", 18, St.MATT); return
 	var e: Dictionary = Rpg.ELEMENT[_el]; var ra := int(S.d.elem.get(_el, 0)); St.text(r, "%s, Rang %d von 3. %s" % [e.n, ra, e.i], 18)
 	if int(S.d.stufe) < int(e.ab): St.text(r, "Ab Stufe %d lernbar." % e.ab, 18, St.SCHLECHT)
+	elif ra < 3 and int(S.d.stufe) < Rpg.elem_ab(_el, ra + 1): St.text(r, "Rang %d ab Stufe %d" % [ra + 1, Rpg.elem_ab(_el, ra + 1)], 18, St.MATT)
 	elif ra < 3: St.taste(r, "%s %s (1 Punkt)" % [e.n, "lernen" if ra == 0 else "verbessern"], func(): if S.lerne_elem(_el): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.elem_lernbar(_el), "i_plus")
 
 # ── Aufträge ──
@@ -174,7 +178,7 @@ func _buch() -> void:
 		leer = false; var gold := ""; for a in d.aushang: if "a_" + str(a.id) == e.id: gold = ", %d Gold" % a.gold
 		_folge(_eintrag(v, e.n, e.t + gold, S.neben(e.id) == 2 or Neben.q.has(e.id) and Neben.bereit(e.id)), e.id)
 	if leer: St.text(v, "Gerade will niemand etwas von dir. Genieß es, das hält nie lange.", 19, St.TINTE)
-	St.titel(v, "Entdeckt", 26, St.TINTE2); St.text(v, "%d Orte, %d Geheimnisse, %d Truhen, %d von %d Verliesen bezwungen, %d Gegner und Unbeteiligte auf dem Gewissen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size(), Kerker.THEMA.size(), d.getoetet], 19, St.TINTE); var ko := 0; for q in d.kopfgeld: ko += int(d.kopfgeld[q])
+	St.titel(v, "Entdeckt", 26, St.TINTE2); St.text(v, "%d Orte, %d von 52 Geheimnissen, %d Truhen, %d von %d Verliesen bezwungen, %d Gegner und Unbeteiligte auf dem Gewissen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size(), Kerker.THEMA.size(), d.getoetet], 19, St.TINTE); var ko := 0; for q in d.kopfgeld: ko += int(d.kopfgeld[q])
 	if ko > 0: St.text(v, "Kopfgeld insgesamt: %d Gold. Wachen verhaften dich. Zahlen kannst du bei ihnen oder bei einem Priester." % ko, 19, Color(0.62, 0.06, 0.03), "alegreya-700")
 func _eintrag(v: Control, n: String, t: String, fertig := false) -> HBoxContainer: var z := St.reihe(v, 8); var s := St.zeichen(z, "i_haken" if fertig else "i_auftrag", 24); s.modulate = Color(0.55, 0.36, 0.18); var q := St.spalte(z, -3); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.text(q, n, 21, St.TINTE2, "alegreya-700"); St.text(q, t, 18, St.TINTE); return z
 # Knopf neben einem Auftrag: diesem folgen Karte und Wegweiser

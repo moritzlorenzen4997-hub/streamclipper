@@ -216,8 +216,9 @@ func lohn() -> void:
 	var w: String = th.lohn
 	var st := int(th.get("st", 1)) + 2
 	if not S.hat_einzig(w): S.gib_einzig(w, st); S.sag("%s gefunden!" % Rpg.EINZIG[w].n, "gross")
-	else: S.gib_item(Rpg.zufall(st, S.att.glueck, 2))
-	S.gib_item(Rpg.zufall(st, S.att.glueck, 1)); S.nimm("rune" if st > 14 else "silber", 1); S.nimm(th.get("stoff", "glut"), 2)
+	else: S.gib_item(Rpg.zufall(st, S.att.glueck, 2, 1))
+	if not S.finde_relikt(st): S.gib_item(Rpg.zufall(st, S.att.glueck, 1))
+	S.nimm("rune" if st > 14 else "silber", 1); S.nimm(th.get("stoff", "glut"), 2)
 	Ton.spiel("level")
 
 func _mat(t: String) -> StandardMaterial3D:

@@ -186,7 +186,8 @@ func schritt(dt: float, dz: float, zp: Vector3, o) -> void:
 				if not erde: h.fx("schatten", w.position + Vector3(0, 1.0, 0)); Efk.spiel("schatten", w.position + Vector3(0, 1, 0), 1.0)
 				if W._leer(p2, w.rad * 0.6) and p2.distance_to(zp) < a.r + 2.5: w.position = Vector3(p2.x, W.H(p2.x, p2.z), p2.z)
 				h.fx("staub" if erde else "schatten", w.position + Vector3(0, 0.6, 0)); Ton.bei("steinschlag" if erde else "cast", w.position, 0.6)
-			elif t < 1.05: var v := _hin(zp); w.yaw = atan2(v.x, v.z); w.luft = -w.hoch * (1.0 - smoothstep(0.6, 1.0, t)) if erde else 0.0; if t + dt >= 1.05: w.luft = 0.0; w.fig.in_zeit(_clip(CLIP.hieb), 0.75)
+			elif t < 1.05:
+				var v := _hin(zp); w.yaw = atan2(v.x, v.z); w.luft = -w.hoch * (1.0 - smoothstep(0.6, 1.0, t)) if erde else 0.0; if t + dt >= 1.05: w.luft = 0.0; w.fig.in_zeit(_clip(CLIP.hieb), 0.75)
 			elif w.phase == 1 and t > 1.42: w.phase = 2; w.luft = 0.0; Ton.bei("swing", w.position, 0.7); _hau(o, w.position, a.r + 0.4, 1.0, 0.0, 3.0)
 			elif t > 1.95: w.luft = 0.0; _ende(1.2, 2.2)
 		"kombo":

@@ -20,14 +20,15 @@ func auf(n: String, b: String) -> void:
 	var w := ui.vollbild([["kaufen", "Kaufen", "i_beutel"], ["verkaufen", "Verkaufen", "i_hand"]], "kaufen", bau); w.set_meta("obj", self)
 # Vier bis sechs Stücke je Tag und Händler, Stufe nach Gebiet. Fester Startwert, damit Neuöffnen nichts ändert
 func tagesware() -> Array:
-	var st := clampi(W.stufe(h.oben.x, h.oben.z), 1, Rpg.MAXSTUFE); st = clampi(st, 1, maxi(1, int(S.d.stufe) + 3)); seed(hash("%s|%s|%d" % [ort, bez, int(S.d.tag)])); var o := []; var fa: Array = FACH.get(bez, []); var n := int(fa[2]) if fa.size() else 0 if bez.begins_with("stand_") else 6 if bez == "h2" else 5
+	var st := clampi(W.stufe(h.oben.x, h.oben.z), 1, Rpg.MAXSTUFE); st = clampi(st, 1, maxi(1, int(S.d.stufe) + 2)); seed(hash("%s|%s|%d" % [ort, bez, int(S.d.tag)])); var o := []; var fa: Array = FACH.get(bez, []); var n := int(fa[2]) if fa.size() else 0 if bez.begins_with("stand_") else 6 if bez == "h2" else 5
 	if fa.size(): st = maxi(st, int(S.d.stufe) - 2)   # die Städte führen immer Ware, die zum Helden passt
 	for k in n:
 		var s := Rpg.zufall(st, 6.0, 1 if k == 0 else 0)
-		if fa.size(): var q := maxi(Rpg.wuerfle(16.0), 2 if k == 0 else 1 if k < 3 else 0); var pl: String = fa[1][k % fa[1].size()]; var ws := Rpg.WAFFE.keys(); ws.erase("schatten"); s = Rpg.neu(pl, ws.pick_random() if pl == "waffe" else pl, clampi(st + randi_range(-1, 2), 1, Rpg.MAXSTUFE), maxi(q, 1) if pl in ["ring", "amulett"] else q)
+		if fa.size(): var q := mini(maxi(Rpg.wuerfle(16.0, st), 2 if k == 0 else 1 if k < 3 else 0), Rpg.q_max(st)); var pl: String = fa[1][k % fa[1].size()]; var ws := Rpg.formen(st); s = Rpg.neu(pl, ws.pick_random() if pl == "waffe" else pl, clampi(st + randi_range(-1, 1), 1, Rpg.MAXSTUFE), maxi(q, 1) if pl in ["ring", "amulett"] else q)
 		s.q = mini(int(s.q), 3); s["ware"] = "%s%s%d_%d" % [ort, bez, int(S.d.tag), k]; o.append(s)
 	randomize(); return o.filter(func(s): return not s.ware in S.d.get("gekauft", []))
-func _vorrat() -> Array: return FACH[bez][0] if FACH.has(bez) else Stadt.STAND[bez.substr(6)][1] if bez.begins_with("stand_") else WARE.get(bez, ["trank", "leder", "holz", "eisen", "kohle"])
+func _vorrat() -> Array: return _vorrat_roh().filter(func(k): return int(Rpg.STOFF_AB.get(k, 1)) <= int(S.d.stufe))
+func _vorrat_roh() -> Array: return FACH[bez][0] if FACH.has(bez) else Stadt.STAND[bez.substr(6)][1] if bez.begins_with("stand_") else WARE.get(bez, ["trank", "leder", "holz", "eisen", "kohle"])
 func kaufpreis(s: Dictionary) -> int: return maxi(5, roundi(Rpg.preis(s) * (1.65 - 0.3 * clampf(int(S.d.ruf) / 100.0, -1, 1) - 0.08 * S.rang("handel"))))
 func bau(r: String, inhalt: Control) -> void:
 	i = inhalt; var z := HBoxContainer.new(); z.add_theme_constant_override("separation", 10); i.add_child(z); z.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var m := St.tafel(z, "karte9", 0, Vector4(14, 10, 10, 10)); m.get_meta("tafel").size_flags_horizontal = Control.SIZE_EXPAND_FILL; var re := St.tafel(z, "fenster", 400)

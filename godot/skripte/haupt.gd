@@ -210,7 +210,7 @@ func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 	if S.rang("hinrichten") > 0 and q.hp < q.mhp * 0.25: n *= 1.0 + 0.15 * S.rang("hinrichten")
 	q.krit_ = kr; q.treffer(n, von, true, wucht); q.krit_ = false; if kr: held.wackel = maxf(held.wackel, 0.4)
 	if not klinge: return
-	match S.effekt():
+	for e in S._wirk: match e:
 		"brand", "drache": q.zauber("brand")
 		"frost": q.zauber("frost")
 		"saug": S.d.hp = minf(S.max_hp(), S.d.hp + minf(n * 0.10, S.max_hp() * 0.05))
@@ -393,7 +393,7 @@ func _beruhige() -> void:
 # ── Gespräche ──
 func sprich(b: Buerger) -> void:
 	if beg.sprich(b) or kerker is Innen and kerker.sprich(b): return
-	partner = b; b.st = "rede"; b.t = 0.0; var id := b.id; var d := S.d; var wer := {"seed": absi(hash(id)), "hoehe": 1.6 if b.b.beruf == "kind" else 1.25 if b.b.has("frau") else 0.85}; var n: String = b.b.n
+	partner = b; b.st = "rede"; b.t = 0.0; var id := b.id; var d := S.d; var wer := {"id": id, "seed": absi(hash(id)), "hoehe": 1.6 if b.b.beruf == "kind" else 1.25 if b.b.has("frau") else 0.85}; var n: String = b.b.n
 	if int(d.ruf) < -45 and not b.wache and not b.geist and not b.b.has("suehne") and randf() < 0.5: ui.rede(n, ["Bitte. Nimm, was du willst, aber geh."], Callable(), wer); return
 	for z in S.ZID: if S.g.auftrag[z].giver == id: _haupt_rede(z, n, wer); return
 	if id == "mina":
@@ -477,7 +477,8 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 		if w.a.has("zahm") and zeuge(w.position) != null: S.verbrechen(z, 12, "Viehdiebstahl")
 		if w.a.has("zahm"): if w.art == "huhn": _huehner()
 		return
-	gleich(S.gold.bind(roundi(randi_range(3, 9) * (1.0 + 0.09 * w.stufe) * (2.5 if w.elite else 1.0) * (1.0 + 0.01 * int(S.att.glueck)) * (12 if w.boss() else 1) * (1.5 if S.hat("klee") else 1.0))))
+	# Tiere tragen keinen Geldbeutel, und nicht jeder Gauner hat etwas dabei
+	if w.boss() or w.elite or (w.a.has("mensch") or w.art == "skelett") and randf() < 0.55: gleich(S.gold.bind(roundi(randi_range(3, 9) * (1.0 + 0.09 * w.stufe) * (2.5 if w.elite else 1.0) * (1.0 + 0.01 * int(S.att.glueck)) * (12.0 if w.boss() else 1.3) * (1.5 if S.hat("klee") else 1.0))))
 	if w.art in ["gauner", "brand"]: S.haupt_plus("E")
 	if w.art == "skelett": S.neben_plus("wache"); gleich(fx.bind("seele", mitte))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
@@ -488,14 +489,16 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 func _beute(w: Wesen) -> void:
 	var u_ := w.stufe - int(S.d.stufe); var x: float = int(w.a.get("xp", 2)) * (1.0 + 0.10 * (w.stufe - 1)) * (2.4 if w.elite else 1.0) * (0.12 if u_ <= -8 else 0.45 if u_ <= -5 else 1.0 + 0.06 * clampi(u_, 0, 5)) * (1.0 + Gilde.bonus("xp")); gleich(S.erfahrung.bind(maxi(1, roundi(x)), true))
 	if S.rang("blutdurst") > 0 and not w.a.has("tier"): S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * 0.03 * S.rang("blutdurst"))
-	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]) * (1.0 + 0.01 * int(S.att.glueck)): gleich(S.nimm.bind(k, 1 if not w.boss() else 3))
+	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]) * (1.0 if w.boss() or w.a.has("tier") else 0.5) * (1.0 + 0.01 * int(S.att.glueck)): gleich(S.nimm.bind(k, 1 if not w.boss() else 3))
 	if w.a.has("tier") or not w.a.has("xp"): return
-	var gl := int(S.att.glueck); if randf() < 0.10: gleich(S.nimm.bind(_erz(w.stufe), 1))
-	if w.boss(): gleich(_ding.bind(w.stufe, gl, 2)); if randf() < 0.5: gleich(_ding.bind(w.stufe, gl, 1))
-	elif randf() < (0.6 if w.elite else 0.07 + 0.002 * gl): gleich(_ding.bind(w.stufe, gl, 1 if w.elite else 0))
+	var gl := int(S.att.glueck); if randf() < 0.05: gleich(S.nimm.bind(_erz(w.stufe), 1))
+	if w.boss():
+		gleich(_ding.bind(w.stufe, gl, 2, 1))
+		if randf() < 0.35: gleich(S.finde_relikt.bind(w.stufe))
+	elif randf() < (0.35 if w.elite else (0.035 if w.a.has("mensch") or w.art == "skelett" else 0.0) + 0.001 * gl): gleich(_ding.bind(w.stufe, gl, 1 if w.elite else 0, 0))
 	if w.boss() and w.stufe >= 16: gleich(S.nimm.bind("rune", 1))
 	if w.boss() and randf() < 0.03 + 0.006 * w.stufe: gleich(S.nimm.bind("drache", 1))
-func _ding(st: int, gl: int, q: int) -> void: S.gib_item(Rpg.zufall(st, gl, q))
+func _ding(st: int, gl: int, q: int, mehr := 0) -> void: S.gib_item(Rpg.zufall(st, gl, q, mehr))
 func _erz(st: int) -> String:
 	var x := st + randi_range(-5, 3); return "stern" if x > 32 else "schwarz" if x > 21 else "silber" if x > 11 else "eisen"
 func beschwoer(w: Wesen) -> void:
@@ -506,7 +509,7 @@ func _huehner() -> void:
 	_hz += 1; if _hz == 5: _ei("huehner", "Die Rache der Hühner"); ui.ruf(held, "Ein Gackern. Dann viele."); for i in 9: var w := setze("huhn", _platz(held.position + Vector3(cos(i * 0.7) * 9, 0, sin(i * 0.7) * 9))); w.set_meta("rache", 1); w.fig.scale = Vector3.ONE * 1.5
 func _hund(p: Vector3) -> void:
 	if hund == null: hund = Hund.new(self); add_child(hund)
-	hund.position = _platz(p + Vector3(1.5, 0, 1.5))
+	hund.komm(p)
 
 # ── Fundstellen der Welt ──
 var fest := []
@@ -747,18 +750,25 @@ func handle(d: Dictionary) -> void:
 		"haendler": ui.laden("Fahrender Händler", "h2")
 	aktion = null
 func _oeffne_truhe(d: Dictionary) -> void:
-	var ts := int(kerker.th.st) if kerker and "th" in kerker else W.stufe(d.p.x, d.p.z); if d.has("gold") or randf() < 0.3: S.gib_item(Rpg.zufall(ts, S.att.glueck, 1 if d.has("gold") else 0))
+	var ts := int(kerker.th.st) if kerker and "th" in kerker else W.stufe(d.p.x, d.p.z); var tief: bool = d.id.begins_with("fels") or d.id == "himmelsburg" or d.get("geheim", 0) == 1
+	# Versteckte Kisten lohnen die Suche: ein seltenes Stück und ein magischer Gegenstand. Offene Kisten geben meist nur Kleinkram
+	if tief:
+		S.gib_item(Rpg.zufall(ts, S.att.glueck, 2, 1))
+		if not S.finde_relikt(ts): S.nimm("rune" if ts > 20 else "silber", 2)
+	elif d.has("gold"): S.gib_item(Rpg.zufall(ts, S.att.glueck, 1, 1))
+	elif randf() < 0.16: S.gib_item(Rpg.zufall(ts, S.att.glueck, 0))
 	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.gold(roundi(randi_range(15, 45) * (1.0 + 0.06 * ts)) * (4 if d.has("gross") or d.has("gold") else 1)); S.erfahrung(12)
 	if d.get("key", 0) == 1 and kerker: kerker.schluessel = true; S.sag("Ein schwerer Schlüssel!", "gross"); Ton.spiel("quest")
 	if d.get("geheim", 0) == 1: S.nimm("silber", 2); S.nimm("essenz", 2)
 	if d.has("gross"): kerker.lohn()
-	for i in randi_range(1, 3): S.nimm(["eisen", "leder", "kohle", "trank", "holz", "essenz"][randi() % 6])
+	for i in randi_range(1, 2): S.nimm(["eisen", "leder", "kohle", "trank", "holz", "essenz" if ts > 7 else "sehne"][randi() % 6])
 	sichern()
 func _ei(k: String, n: String) -> void: if not k in S.d.eier: S.d.eier.append(k); S.erfahrung(35); Ton.stinger("fund"); S.sag("Geheimnis entdeckt: " + n, "gross")
 func _easter(d: Dictionary) -> void:
 	match d.id:
 		"kreis":
-			if int(S.d.ruf) >= 35 or splitter() >= 3: S.gib_einzig("koenig"); S.anlegen(S.d.inv[-1].u); held.ruest(); _ei("kreis", "Das Schwert im Stein"); u.blitz = 1.0; Ton.spiel("thunder")
+			if int(S.d.ruf) >= 35 or splitter() >= 3:
+				S.gib_einzig("koenig"); _ei("kreis", "Das Schwert im Stein"); u.blitz = 1.0; Ton.spiel("thunder"); if S.anlegen(S.d.inv[-1].u): held.ruest()
 			else: ui.rede("Der Stein", ["*Die Klinge rührt sich nicht. Im Fels steht:* »Nicht wie stark du bist. Wie man von dir spricht.«"])
 		"schnee": ui.rede("Der einsame Schneemann", ["…", "*Er steht hier oben, wo sonst nichts steht. Jemand hat ihm einen Schal umgelegt. Er ist noch warm.*", ["Der Schneemann schweigt sehr freundlich.", ["Eine Weile bei ihm bleiben", func(): _ei("schnee", "Nicht mehr ganz so einsam"); S.d.hp = S.max_hp(); S.ruf(3)], ["Weitergehen", func(): pass]]])
 		"wunder": ui.rede("Der Rat der Steine", ["*Du lauschst. Sehr lange passiert nichts.*", "*Dann, ganz leise, sagt der siebte Stein:* »Dagegen.«", "*Die übrigen brauchen vermutlich noch ein Jahrhundert.*"], func(_a): _ei("wunder", "Protokoll der Steine"))
@@ -783,7 +793,7 @@ func kutschfahrt(o: Dictionary) -> void: u.stunde = fmod(u.stunde + 1.0, 24.0); 
 func reise(o: Dictionary) -> void:
 	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return
 	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.sofort(oben); u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
-	if hund: hund.position = held.position
+	if hund: hund.komm(held.position)
 func _rein(k: String, tuer := {}) -> void:
 	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
 	for d in fest: d.erase("da_")
@@ -797,7 +807,7 @@ func _raus() -> void:
 	ui.blende(); _leere(); for d in dinge.duplicate(): _weg(d)
 	W.kerker = null; if drin: drin.ende()
 	kerker.queue_free(); kerker = null; held.setz(oben, drin.tr.yaw if drin else 0.0); u.sofort(oben); Ton.spiel("tuer")
-	if hund: hund.position = _platz(oben + Vector3(1, 0, 1))
+	if hund: hund.komm(held.position)
 # Knopf im Menü: höchstens 5 m daneben neu hinstellen, ohne dass sich sonst etwas ändert
 func befreien() -> void:
 	if zustand != "spiel" or held.st == "tod": S.sag("Jetzt nicht."); return
@@ -948,7 +958,8 @@ func _bereich(e: Dictionary) -> Dictionary:
 	if not e.has("p"): return e
 	var l := Vector2(e.p.x - held.position.x, e.p.z - held.position.z).length(); var k := "%s %d %d" % [e.get("id", ""), int(e.p.x), int(e.p.z)]; var r: float = e.get("r", 20.0); var war := _drin == k
 	e["drin"] = l < r + (6.0 if war else 0.0)
-	if e.drin and not war: _drin = k; if r > 15.0 and zustand == "spiel": S.sag("Hier irgendwo muss es sein. Der Kreis auf der Minikarte zeigt dir das Gebiet.", "auftrag"); Ton.spiel("quest", 0.5)
+	if e.drin and not war:
+		_drin = k; if r > 15.0 and zustand == "spiel": S.sag("Hier irgendwo muss es sein. Der Kreis auf der Minikarte zeigt dir das Gebiet.", "auftrag"); Ton.spiel("quest", 0.5)
 	elif not e.drin and war: _drin = ""
 	return e
 func _orte() -> void:

@@ -83,7 +83,8 @@ func _seilzug(dt: float) -> void:
 		if not _s.has("b"): _s["b"] = ziel
 		var q := minf(1.0, _s.t / 0.32); _leg(a, a.lerp(_s.b, q))
 		if q >= 1.0:
-			if ziel.distance_to(_s.b) < 1.35 and hd.st != "rolle" and hd.schutz <= 0.0: _s.fest = true; hd.fessel = _s.d; hd.st = "frei" if hd.st != "tod" else hd.st; h.fx("staub", hd.position); Ton.bei("ast", hd.position, 0.8); hd.wackel = maxf(hd.wackel, 0.4); if not S.d.has("fesseltipp"): S.d["fesseltipp"] = 1; S.sag("Gefesselt! Schlag oder rolle mehrmals, um dich loszureißen.", "auftrag")
+			if ziel.distance_to(_s.b) < 1.35 and hd.st != "rolle" and hd.schutz <= 0.0:
+				_s.fest = true; hd.fessel = _s.d; hd.st = "frei" if hd.st != "tod" else hd.st; h.fx("staub", hd.position); Ton.bei("ast", hd.position, 0.8); hd.wackel = maxf(hd.wackel, 0.4); if not S.d.has("fesseltipp"): S.d["fesseltipp"] = 1; S.sag("Gefesselt! Schlag oder rolle mehrmals, um dich loszureißen.", "auftrag")
 			else: _seil.visible = false; _s = {}
 		return
 	var v: Vector3 = w.position - hd.position; v.y = 0; var nah: float = w.a.r * 0.7 + w.rad * 0.3

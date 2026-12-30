@@ -151,7 +151,8 @@ class Reisender extends Buerger:
 				if l < 0.5: _drehe(position + Vector3(sin(vor.yaw), 0, cos(vor.yaw)), dt); fig.spiel("steh" if vor.st == "rede" or vor.fig.akt == "steh" else "geh")
 				else: _gang(vor.position + r, dt, vor.v if l < 2.0 else vor.v * 1.9)
 			"folge":
-				if d > 2.6: _gang(p, dt, clampf((d - 1.6) * 1.5, 1.2, 6.6)); if hang > 2.5: hang = 0.0; position = h._platz(position + (p - position).normalized() * 3.0)
+				if d > 2.6:
+					_gang(p, dt, clampf((d - 1.6) * 1.5, 1.2, 6.6)); if hang > 2.5: hang = 0.0; position = h._platz(position + (p - position).normalized() * 3.0)
 				else: fig.spiel(halt); _drehe(p, dt)
 			"zu":
 				if _gang(ziel, dt, v) < 0.7 or hang > 3.0: modus = "steh"; hang = 0.0; if nach.is_valid(): var c := nach; nach = Callable(); c.call()
@@ -436,7 +437,7 @@ func sprich(b) -> bool:
 		call("_r_" + b.e.id, b.e, b); return true
 	b.st = "rede"; b.t = 0.0; if b.danke != "": sag(b, [b.danke]); return true
 	_plausch(b); return true
-func wer(b) -> Dictionary: return {"seed": absi(hash(b.b.n)), "hoehe": 1.6 if b.b.beruf == "kind" else 1.25 if b.b.has("frau") else 0.85}
+func wer(b) -> Dictionary: return {"id": b.id, "seed": absi(hash(b.b.n)), "hoehe": 1.6 if b.b.beruf == "kind" else 1.25 if b.b.has("frau") else 0.85}
 func sag(b, zeilen: Array, ende := Callable()) -> void:
 	h.partner = b; h.ui.rede(b.b.n, zeilen, func(_a): if ende.is_valid(): ende.call(), wer(b))
 func frag(b, zeilen: Array, frage: String, wahl: Array) -> void:

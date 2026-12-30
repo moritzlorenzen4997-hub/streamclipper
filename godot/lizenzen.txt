@@ -318,3 +318,11 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+===== Stimmen =====
+Die gesprochenen Dialoge (assets/ton/stimmen*.bin) sind künstlich erzeugt und stammen von keiner lebenden Person, die diese Sätze gesagt hat.
+Erzeugt mit Piper (https://github.com/OHF-Voice/piper1-gpl) und WORLD (pyworld, MIT). Stimmmodelle:
+- Thorsten-Voice, auch die Fassung mit Gefühlen: Thorsten Müller, CC0, https://github.com/thorstenMueller/Thorsten-Voice
+- Kerstin: CC0, https://github.com/rhasspy/dataset-voice-kerstin
+- Eva K. und Karlsson: M-AILABS Speech Dataset, https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/

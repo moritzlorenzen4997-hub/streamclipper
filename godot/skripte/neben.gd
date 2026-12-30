@@ -31,7 +31,7 @@ static func _stelle(h: Haupt, id: String, i: int) -> Dictionary:
 	else: pp.append(h._platz(m, 1.0)); m = pp[0]
 	# Die Mitte liegt neben der Stelle, aber alle Stellen bleiben sicher im Kreis
 	var rad: float = s.r; var weit := 0.0; for p in pp: weit = maxf(weit, Vector2(p.x - m.x, p.z - m.z).length())
-	rad = maxf(rad, weit + 6.0); var v := minf(rad - weit - 4.0, rad * 0.62) * r.randf_range(0.55, 1.0); var w := r.randf() * TAU; if s.a == "welle": v = 0.0
+	rad = maxf(rad, weit + 6.0); var v := minf(rad - weit - 4.0, rad * 0.62) * r.randf_range(0.55, 1.0); var w := r.randf() * TAU; if s.a in ["welle", "schutz", "dieb", "lauf"]: v = 0.0
 	var c := m + Vector3(cos(w), 0, sin(w)) * v; c.y = W.HL(c.x, c.z); return {"p": pp, "c": c, "r": rad}
 static func _nach(s: Dictionary) -> Vector3:
 	var n: Dictionary = s.nach; var x: float; var z: float
@@ -176,8 +176,10 @@ static func _weiter(h: Haupt, k: String) -> void:
 static func _lohn(h: Haupt, k: String) -> void:
 	if fertig(k): return
 	var l: Dictionary = q[k].lohn; var d := st(k); var stu := int(S.d.stufe); d.s = -1; d.hat = []; _raeum(h, k); if S.d.get("folge", "") == k: S.d["folge"] = ""
-	S.gold(roundi(float(l.gold) * (1.0 + 0.05 * (stu - 1)))); S.ruf(int(l.get("ruf", 0))); S.erfahrung(45 + 15 * q[k].schritte.size()); Ton.spiel("level")
+	S.gold(roundi(float(l.gold) * (1.0 + 0.05 * (stu - 1)) * (0.7 + 0.45 * float(d.get("rett", 0.67))))); S.ruf(int(l.get("ruf", 0))); S.erfahrung(45 + 15 * q[k].schritte.size()); Ton.spiel("level")
 	for x in l.get("stoff", {}): S.nimm(x, int(l.stoff[x]))
+	if l.has("relikt") and l.relikt in S.relikte(): S.nimm("silber", 2)
+	elif l.has("relikt"): S.nimm(l.relikt, 1, true); S.sag("Magischer Fund: %s" % S.STOFF[l.relikt][0], "gross")
 	if l.has("einzig") and not S.hat_einzig(l.einzig): S.gib_einzig(l.einzig, stu); S.sag("%s erhalten!" % Rpg.EINZIG[l.einzig].n, "gross")
 	else: S.sag("%s: erledigt" % q[k].n, "gross")
 	h.checkpoint()
@@ -233,6 +235,16 @@ static func _baue(h: Haupt, k: String) -> void:
 			if int(d.f) == 0: _ding(h, k, s, pp[0], 0)
 			else: _begleiter(h, k, s, h._platz(h.held.position + Vector3(2, 0, 2)))
 		"welle": _ding(h, k, s, pp[0], 0, false)
+		"schutz":
+			a["gut"] = []; var n := int(s.n)
+			for i in n: var g := Gut.new(h, s, h._platz(pp[0] + Vector3(cos(TAU * i / n), 0, sin(TAU * i / n)) * float(s.weit))); a.gut.append(g); a.dinge.append({"n3": g})
+			if s.has("fig"): var sd: Dictionary = s.duplicate(); sd.erase("fig"); _ding(h, k, sd, pp[0], 0, false)
+			else: _ding(h, k, s, pp[0], 0, false)
+		"dieb", "lauf": _ding(h, k, s, pp[0], 0)
+		"raeumen":
+			a["ziel"] = _gegner(h, s.wer_da, pp[0], 7.0, k)
+			for w in a.ziel: w.st = "ruhe"; w.zorn = 0.0; w.heim = w.position
+			if s.has("bau"): a.dinge.append({"n3": _knoten(h, s, pp[0])})
 		"kopf":
 			var w: Wesen = h.setze(s.art, pp[0]); w.setz_stufe(clampi(W.stufe(pp[0].x, pp[0].z) + int(s.plus), 2, 60), true); w.a = w.a.duplicate(); w.a.n = s.name; w.name_ = s.name; w.fig.scale = Vector3.ONE * float(s.gr); w.set_meta("neben", k); a["kopf"] = w
 			for e in s.helfer: for i in int(e[1]): var o := h._platz(pp[0] + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 5.0); h.setze(e[0], o)
@@ -245,7 +257,7 @@ static func da(h: Haupt, d: Dictionary) -> bool:
 # ── Benutzen ──
 static func nutze(h: Haupt, d: Dictionary) -> void:
 	var k: String = d.k2; var s := _sch(k); var z := st(k); if s.is_empty(): return
-	var wer := {"seed": absi(hash(k)), "hoehe": 1.0}; var name_: String = s.get("wer", s.get("name", q[k].n))
+	var wer := {"id": "q_" + k, "seed": absi(hash(k)), "hoehe": 1.0}; var name_: String = s.get("wer", s.get("name", q[k].n))
 	match s.a:
 		"finde", "kerker": h.ui.rede(name_, s.rede.duplicate(true), _antwort.bind(h, k, int(z.s)), wer)
 		"sammel":
@@ -266,10 +278,16 @@ static func nutze(h: Haupt, d: Dictionary) -> void:
 			h.ui.rede(name_, s.rede.duplicate(true), func(_a):
 				if int(z.f) == 1: return
 				var p: Vector3 = d.p; z.f = 1; _raeum(h, k); _da[k] = {"dinge": [], "s": int(z.s), "wes": []}; _begleiter(h, k, s, p); S.sag(s.t2, "auftrag"); h.sichern(), wer)
-		"welle": _da[k]["lauf"] = 0; _da[k]["pause"] = 1.5; S.sag(s.ansage, "boese"); Ton.spiel("growl", 0.6)
+		"dieb", "lauf":
+			h.ui.rede(name_, s.rede.duplicate(true), func(_a): if _da.has(k) and not _da[k].has("lauf"): _renn(h, k, s, d), wer)
+		"schutz", "welle": _da[k]["lauf"] = 0; _da[k]["pause"] = 1.5; S.sag(s.ansage, "boese"); Ton.spiel("growl", 0.6)
 static func tot(h: Haupt, w: Wesen) -> void:
 	var k: String = w.get_meta("neben", ""); if k == "" or not aktiv(k): return
-	var a: Dictionary = _da.get(k, {}); if a.has("kopf") and is_same(a.kopf, w): a.erase("kopf"); S.sag("%s ist besiegt" % w.name_, "gross"); _weiter(h, k)
+	var a: Dictionary = _da.get(k, {})
+	if a.has("ziel"):
+		if a.ziel.all(func(x): return is_same(x, w) or not is_instance_valid(x) or not x.lebt()): S.sag(_sch(k).get("fertig", "Hier ist jetzt Ruhe"), "gross"); _weiter(h, k)
+		return
+	if a.has("kopf") and is_same(a.kopf, w): a.erase("kopf"); S.sag("%s ist besiegt" % w.name_, "gross"); _weiter(h, k)
 
 # ── Takt ──
 static func takt(h: Haupt, dt: float) -> void:
@@ -284,7 +302,10 @@ static func takt(h: Haupt, dt: float) -> void:
 			var f: Figur = d.n3.get_meta("fig"); var zu: Vector3 = h.held.position - d.n3.position; d.n3.visible = not _sch(k).has("nacht") or h.u.nacht(); f.schritt(dt, zu.length())
 			if zu.length() < 7.0 and zu.length() > 0.5: d.n3.rotation.y = lerp_angle(d.n3.rotation.y, atan2(zu.x, zu.z), minf(1.0, dt * 3.0))
 		if a.has("mit"): _geleit(h, k, a, dt)
+		elif a.has("weg"): _renne(h, k, a, dt)
 		elif a.has("lauf"): _welle(h, k, a, dt)
+		if a.has("kopf") and _sch(k).has("duell") and is_instance_valid(a.kopf) and a.kopf.lebt() and a.kopf.hp < a.kopf.mhp * 0.22 and h.zustand == "spiel":
+			var w: Wesen = a.kopf; a.erase("kopf"); w.knie = true; w.fig.spiel("bet"); w.set_meta("neben", ""); w.set_meta("fig", w.fig); h.ui.rede(w.name_, _sch(k).duell.duplicate(true), func(_x): _ab.append([w, 6.0]); h.wesen.erase(w); _weiter(h, k), {"id": "q_" + k, "seed": absi(hash(k)), "hoehe": 0.85})
 	_t += dt; if _t < 0.4: return
 	_t = 0.0; if h.zustand != "spiel": return
 	if h.kerker == null: _marken(h); _jagd(h)
@@ -320,7 +341,9 @@ static func _pruef(h: Haupt, k: String) -> void:
 	elif l > o.r + 65.0 and not a.has("lauf"):
 		if a.has("kopf") and is_instance_valid(a.kopf) and a.kopf.position.distance_to(p) < 60.0: return
 		if a.has("kopf") and is_instance_valid(a.kopf): h.wesen.erase(a.kopf); a.kopf.queue_free()
+		if a.has("ziel"): for w in a.ziel: if is_instance_valid(w) and w in h.wesen: h.wesen.erase(w); w.queue_free()
 		_raeum(h, k); return
+	elif a.has("ziel") and a.ziel.all(func(w): return not is_instance_valid(w) or not w in h.wesen and not w.tot): _raeum(h, k)
 	elif a.has("kopf") and (not is_instance_valid(a.kopf) or not a.kopf in h.wesen): _raeum(h, k)       # verschwunden, ohne besiegt zu sein: kommt wieder
 	if s.has("nacht") and not h.u.nacht() and l < o.r and not a.has("hinweis"): a["hinweis"] = 1; S.sag("Hier regt sich erst nachts etwas.")
 static func _geleit(h: Haupt, k: String, a: Dictionary, dt: float) -> void:
@@ -345,14 +368,98 @@ static func _welle(h: Haupt, k: String, a: Dictionary, dt: float) -> void:
 	if Vector2(o.x - p.x, o.z - p.z).length() > 45.0:
 		for w in a.wes: if is_instance_valid(w) and w in h.wesen: h.wesen.erase(w); w.queue_free()
 		S.sag("Du hast den Posten verlassen. Fang dort noch einmal an."); _raeum(h, k); return
+	if a.has("gut"):
+		var heil: Array = a.gut.filter(func(g): return g.lebt())
+		if heil.is_empty():
+			for w in a.wes: if is_instance_valid(w) and w in h.wesen: h.wesen.erase(w); w.queue_free()
+			S.sag(s.verloren, "boese"); _raeum(h, k); return
+		a["gz"] = float(a.get("gz", 0.0)) - dt
+		if a.gz <= 0.0:
+			a.gz = 0.3
+			for w in a.wes:
+				if not is_instance_valid(w) or not w.lebt(): continue
+				# Wer getroffen wird, lässt von der Beute ab und geht auf den Helden los
+				if w.hp < float(w.get_meta("hp0", w.hp)): w.opfer = null; w.set_meta("wut", 5.0)
+				w.set_meta("hp0", w.hp); w.set_meta("wut", float(w.get_meta("wut", 0.0)) - 0.3); w.zorn = 20.0
+				if float(w.get_meta("wut")) <= 0.0 and (w.opfer == null or not is_instance_valid(w.opfer) or not w.opfer.lebt()):
+					var b = heil[0]; for g in heil: if g.position.distance_squared_to(w.position) < b.position.distance_squared_to(w.position): b = g
+					w.opfer = b; if w.st in ["ruhe", "geh", "heim"]: w.st = "jagd"
 	var lebt: Array = a.wes.filter(func(w): return is_instance_valid(w) and w.lebt())
 	if lebt.size() > 0:
 		a["zeit"] = float(a.get("zeit", 0.0)) + dt
 		if a.zeit > 45.0: a.zeit = 20.0; for w in lebt: w.st = "jagd"; w.zorn = 40.0; if w.position.distance_to(p) > 12.0: w.position = h._platz(p + Vector3(6, 0, 4))     # hängt irgendwo fest
 		return
 	a.pause -= dt; if a.pause > 0.0: return
-	if int(a.lauf) >= s.wellen.size(): S.sag("Die Stellung ist gehalten", "gross"); _weiter(h, k); return
+	if int(a.lauf) >= s.wellen.size(): S.sag("Die Stellung ist gehalten", "gross")
+	if int(a.lauf) >= s.wellen.size():
+		if a.has("gut"): var g: int = a.gut.filter(func(x): return x.lebt()).size(); S.sag("%d von %d %s gerettet" % [g, a.gut.size(), s.was]); st(k)["rett"] = float(g) / a.gut.size()
+		_weiter(h, k); return
 	a.wes = _gegner(h, s.wellen[int(a.lauf)], o, 15.0); a.lauf = int(a.lauf) + 1; a.pause = 2.5; a["zeit"] = 0.0; S.sag("Welle %d von %d" % [a.lauf, s.wellen.size()], "boese")
 
 # ── Auftragsbuch ──
 static func verfolgen(id: String) -> void: S.d["folge"] = "" if S.d.get("folge", "") == id else id; Ton.spiel("ui"); S.geaendert.emit()
+
+# ── Verfolgung und Wettlauf ──
+# Weg aus Teilstücken. Jedes Stück wird so lange gedreht oder gekürzt, bis nichts im Weg steht
+static func _strecke(h: Haupt, von: Vector3, s: Dictionary, held: Vector3) -> Array:
+	var o := []; var p := von; var v0 := Vector3.ZERO; var hin := held - von; var kehrt := 1.0 if s.a == "lauf" or hin.x * s.weg[0][0] + hin.z * s.weg[0][1] < 0.0 else -1.0   # nie dem Verfolger entgegen
+	for x in s.weg:
+		var v := (Vector3(x[0], 0, x[1]) - v0) * kehrt; v0 = Vector3(x[0], 0, x[1]); var best := p; var bw := -1.0
+		for n in 26:
+			var w := (0.16 * ((n % 13 + 1) / 2)) * (1 if n % 2 == 0 else -1); var z := p + v.rotated(Vector3.UP, w) * (1.0 if n < 13 else 0.6); var f := _freibahn(p, z)
+			if f > bw + 0.02: bw = f; best = p.lerp(z, f)
+			if f >= 1.0: break
+		best.y = W.H(best.x, best.z); if best.distance_to(p) > 2.0: o.append(best); p = best
+	return o
+static func _freibahn(a: Vector3, b: Vector3) -> float:
+	var n := maxi(2, int(a.distance_to(b) / 0.6))
+	for i in range(1, n + 1):
+		var q := a.lerp(b, float(i) / n); if not W.frei(q.x, q.z, 0.4) or W.HL(q.x, q.z) < 0.7 or W.steil(q.x, q.z) < 0.72: return float(maxi(0, i - 3)) / n
+	return 1.0
+static func _renn(h: Haupt, k: String, s: Dictionary, d: Dictionary) -> void:
+	var a: Dictionary = _da[k]; var n: Node3D = d.n3; d.erase("n3"); a["wer"] = n; a["weg"] = _strecke(h, n.position, s, h.held.position); a["lauf"] = 0; a["zeit"] = 0.0; a["start"] = n.position; a["vor"] = 0.9 if s.a == "lauf" else 0.0; S.sag(s.ansage, "boese"); Ton.spiel("quest")
+	if s.a == "lauf":
+		var l := 0.0; var p: Vector3 = n.position; for q in a.weg: l += p.distance_to(q); p = q
+		a["tor"] = h.u.leuchtpunkt(Color(1.0, 0.8, 0.3, 1.0), 4.5); h.add_child(a.tor); a.tor.position = p + Vector3(0, 1.6, 0); a.dinge.append({"n3": a.tor})
+	a.dinge.append({"n3": n})
+static func _renne(h: Haupt, k: String, a: Dictionary, dt: float) -> void:
+	if h.zustand != "spiel" or not is_instance_valid(a.wer): return
+	var s := _sch(k); var n: Node3D = a.wer; var p := h.held.position; var f: Figur = n.get_meta("fig"); a.zeit += dt; var ab := Vector2(p.x - n.position.x, p.z - n.position.z).length()
+	if a.vor > 0.0: a.vor -= dt; f.schritt(dt, ab); return
+	var v := float(s.v)
+	# Der Dieb wird müde, der Wettläufer nicht. Beide bleiben fair in Reichweite
+	if s.a == "dieb": v = maxf(4.8, v - a.zeit * 0.28) * (1.0 if ab < 10.0 else 0.72)
+	var am: bool = int(a.lauf) >= a.weg.size()
+	if not am:
+		var z: Vector3 = a.weg[int(a.lauf)]; var r := z - n.position; r.y = 0.0; var l := r.length()
+		if l < 0.5: a.lauf = int(a.lauf) + 1
+		else: n.position += r / l * minf(l, v * dt); n.position.y = W.H(n.position.x, n.position.z); n.rotation.y = lerp_angle(n.rotation.y, atan2(r.x, r.z), minf(1.0, dt * 9.0))
+	f.spiel("steh" if am else "lauf" if f.hat("lauf") else "geh", 1.0 if am else clampf(v / 4.6, 0.7, 1.6)); f.schritt(dt, ab)
+	if s.a == "dieb":
+		if ab < 1.9 and a.zeit > 2.5: a.erase("weg"); f.spiel("steh"); h.ui.rede(s.get("wer", "Dieb"), s.gefasst.duplicate(true), _antwort.bind(h, k, int(st(k).s)), {"id": "q_" + k, "seed": absi(hash(k)), "hoehe": 1.0})
+		elif am or ab > 48.0: S.sag(s.weg_, "boese"); _raeum(h, k)
+		return
+	var zi: Vector3 = a.weg[-1]
+	if Vector2(p.x - zi.x, p.z - zi.z).length() < 3.2: S.sag("Erster!" if not am else "", "gross"); _weiter(h, k)
+	elif am: S.sag(s.weg_, "boese"); _raeum(h, k)
+
+# Etwas, das beschützt werden will: Garben, Körbe, Vieh. Zählt Treffer statt Lebenspunkte
+class Gut extends Node3D:
+	var h: Haupt
+	var hp := 5
+	var fig: Figur = null
+	var m: MeshInstance3D = null
+	var balken: MeshInstance3D
+	func _init(haupt: Haupt, s: Dictionary, p: Vector3) -> void:
+		h = haupt; hp = int(s.get("halt", 5)); position = p; h.add_child(self); rotation.y = randf() * TAU
+		if s.has("fig"): fig = Figur.neu(s.fig, s.get("gr", 1.0)); add_child(fig); fig.spiel("steh")
+		else: m = MeshInstance3D.new(); m.mesh = h.u.modell(s.gut); m.scale = Vector3.ONE * float(s.get("gr", 1.0)); m.visibility_range_end = 110.0; add_child(m)
+	func _process(dt: float) -> void: if fig: fig.schritt(dt, position.distance_to(h.held.position))
+	func lebt() -> bool: return hp > 0
+	func treffer(_n: float, von: Vector3, _vom_held := true, _wucht := 0.0) -> void:
+		if hp <= 0: return
+		hp -= 1; h.fx("staub", position + Vector3(0, 0.5, 0)); Ton.bei("hit" if fig else "bruch_holz", position, 0.7)
+		var t := create_tween()
+		if hp > 0: t.tween_property(self, "scale", Vector3(1.08, 0.9, 1.08), 0.06); t.tween_property(self, "scale", Vector3.ONE, 0.12); return
+		var kipp := (position - von).normalized(); t.tween_property(self, "rotation:z", 1.45 if kipp.x > 0.0 else -1.45, 0.35).set_ease(Tween.EASE_IN)
+		if m: t.parallel().tween_property(self, "scale", Vector3(1.1, 0.35, 1.1), 0.35)

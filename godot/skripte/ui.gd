@@ -41,7 +41,7 @@ func melde(t: String, art := "") -> void: hud.melde(t, art)
 func zahl(p: Vector3, t: String, c: Color) -> void: zahlen.append([p, t, c, 0.9]); if zahlen.size() > 14: zahlen.pop_front()
 func ruf(n: Node3D, t: String) -> void:
 	if rufe.size() > 0: return
-	rufe.append([n, t, 2.8])
+	rufe.append([n, t, clampf(1.6 + t.length() * 0.045, 2.6, 6.0)]); Ton.ruf(n, t)
 
 # ── Eingabe ──
 func _knoepfe() -> Dictionary: return hud.knoepfe()
@@ -193,8 +193,8 @@ func pause() -> void:
 	var zeile := func(t: String) -> HBoxContainer: var r := St.reihe(g); r.size_flags_horizontal = SIZE_EXPAND_FILL; text(r, t, 20).size_flags_vertical = SIZE_SHRINK_CENTER; return r
 	var q: int = h.u.qual; var b1 := St.taste(zeile.call("Grafik"), ["Niedrig", "Mittel", "Hoch"][q], func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause()); b1.custom_minimum_size.x = 170
 	var ra := int(d.opt.get("rate", 0)); var b2 := St.taste(zeile.call("Bildrate"), {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; pause()); b2.custom_minimum_size.x = 170
-	for o in [["ton", "Geräusche"], ["umg", "Umgebung"], ["musik", "Musik"], ["ui", "Meldungen"], ["stimml", "Vorlesestimme"]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = d.opt.get(o[0], 1.0); s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x); r.add_child(s)
-	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Dialoge vorlesen"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
+	for o in [["ton", "Geräusche"], ["umg", "Umgebung"], ["musik", "Musik"], ["ui", "Meldungen"], ["stimml", "Stimmen"]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = d.opt.get(o[0], 1.0); s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x); r.add_child(s)
+	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Gesprochene Dialoge"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
 	if d.opt.fps: text(v, h.hakbericht(), 16, St.MATT)
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
 	if FileAccess.file_exists(S.PUNKT): _reihe(v, "Zurück zum letzten Checkpoint (nach jedem geschafften Auftrag). Was danach war, geht verloren.", "Checkpoint laden", func(): h.punkt_laden())

@@ -243,7 +243,8 @@ func _bruch(dt: float) -> void:
 		else: fest = true
 	if fest: fig.ap.advance(dt)
 	_pose()
-	if not unten and t > (1.7 if boss else 0.85) and stein: unten = true; _aufschlag(true); for i in (4 if boss else 2): h.fx("staub", wer.global_position + Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)) * gr)
+	if not unten and t > (1.7 if boss else 0.85) and stein:
+		unten = true; _aufschlag(true); for i in (4 if boss else 2): h.fx("staub", wer.global_position + Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)) * gr)
 	elif not unten and not stein and t > 0.6: unten = true; h.fx("staub", wer.global_position + Vector3(0, 0.1, 0))
 func _stueck(s: Stueck, dt: float) -> void:
 	if s.ruht: return

@@ -289,5 +289,6 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 			if zorn > 0.0 or dz < 6.0: st = "jagd"
 
 func _wach(dz: float, sicht: float) -> void:
-	if S.d.hp > 0.0 and h.zustand == "spiel" and dz < sicht and not (h.gast and not boss()): st = "jagd"; t = 0.0; zorn = 5.0; cd = maxf(cd, 0.4); if art == "wolf" and randf() < 0.3: Ton.bei("howl", position, 0.7)
+	if S.d.hp > 0.0 and h.zustand == "spiel" and dz < sicht and not (h.gast and not boss()):
+		st = "jagd"; t = 0.0; zorn = 5.0; cd = maxf(cd, 0.4); if art == "wolf" and randf() < 0.3: Ton.bei("howl", position, 0.7)
 	elif zorn > 0.0: st = "jagd"

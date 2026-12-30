@@ -43,6 +43,9 @@ const STOFF := {
 	"eisen": ["Eisenerz", 8, 0], "holz": ["Holz", 3, 0], "leder": ["Leder", 7, 0], "kohle": ["Kohle", 5, 0], "sehne": ["Tiersehne", 6, 0],
 	"ranke": ["Rankenfaser", 9, 1], "essenz": ["Geisteressenz", 18, 1], "silber": ["Mondsilber", 32, 1], "glut": ["Glutkern", 26, 2], "frost": ["Frostkristall", 30, 2], "sturm": ["Sturmsplitter", 34, 2],
 	"schwarz": ["Schwarzerz", 60, 2], "stern": ["Sternenerz", 120, 3], "rune": ["Runenstein", 90, 3], "drache": ["Drachenherz", 400, 4],
+	# magische Gegenstände: siehe RELIKT
+	"hufnagel": ["Glücksnagel", 70, 1], "wolfszahn": ["Fangzahn des Leitwolfs", 90, 1], "mondhaar": ["Haar der Waldfrau", 110, 1], "wachs": ["Königinnenwachs", 150, 2], "dornherz": ["Dornenherz", 190, 2], "rabenauge": ["Rabenauge", 230, 2], "irrlicht": ["Gefangenes Irrlicht", 280, 2],
+	"muenze": ["Fährmannsmünze", 320, 2], "donnerfeder": ["Donnerfeder", 420, 3], "glutauge": ["Auge des Golems", 460, 3], "urherz": ["Herz des Urgolems", 540, 3], "sternsplitter": ["Splitter eines Wunsches", 600, 3], "winter": ["Träne des Winters", 700, 3], "schuppe": ["Drachenschuppe", 900, 4],
 	"fleisch": ["Fleisch", 6, 0], "fisch": ["Fisch", 7, 0], "blume": ["Heilkraut", 5, 0], "trank": ["Heiltrank", 22, 0]}
 # Metalle: höchste Gegenstandsstufe, Grundseltenheit
 const METALL := {"eisen": [12, 0], "silber": [22, 1], "schwarz": [34, 1], "stern": [50, 2]}
@@ -50,6 +53,26 @@ const METALL := {"eisen": [12, 0], "silber": [22, 1], "schwarz": [34, 1], "stern
 const ZUTAT := {"glut": "brand", "essenz": "mana", "ranke": "saug", "frost": "frost", "sturm": "blitz", "rune": "krit", "drache": "drache"}
 const EFFEKT := {
 	"brand": "Setzt Gegner in Brand", "mana": "Treffer laden Schattenkraft auf", "saug": "Treffer geben Leben zurück", "frost": "Verlangsamt Getroffene", "blitz": "Blitze springen auf weitere Gegner über", "krit": "Kritische Treffer viel häufiger", "drache": "Der dritte Schlag beschwört einen größeren Feuersturm"}
+# Magische Gegenstände für Waffen: ab = nötige Stufe des Helden, s = mehr Schaden, w = Werte, e = Wirkung
+const RELIKT := {
+	"hufnagel": {"ab": 2, "s": 0.02, "w": {"glueck": 3}, "i": "Stammt vom einzigen Pferd, das je bei einer Wette gewonnen hat."},
+	"wolfszahn": {"ab": 4, "s": 0.05, "w": {"kraft": 2}, "i": "Beißt noch. Vorsicht beim Einpacken."},
+	"mondhaar": {"ab": 5, "s": 0.02, "w": {"geschick": 3}, "i": "Silbern, leicht und beleidigt, wenn man es Faden nennt."},
+	"wachs": {"ab": 8, "s": 0.0, "w": {"hp": 25, "zaeh": 1}, "i": "Mit königlichem Siegel. Summt leise."},
+	"dornherz": {"ab": 10, "s": 0.03, "w": {"zaeh": 2}, "e": "saug", "i": "Schlägt noch. Nicht im Takt."},
+	"rabenauge": {"ab": 13, "s": 0.04, "w": {"geschick": 3, "geist": 2}, "i": "Sieht, wo es wehtut."},
+	"irrlicht": {"ab": 15, "s": 0.0, "w": {"geist": 4}, "e": "mana", "i": "Im Glas. Es klopft manchmal und fragt nach der Uhrzeit."},
+	"muenze": {"ab": 18, "s": 0.05, "w": {"glueck": 4, "zaeh": 2}, "i": "Der Fährmann hat Wechselgeld gegeben. Niemand weiß, warum."},
+	"donnerfeder": {"ab": 22, "s": 0.04, "w": {"geschick": 4}, "e": "blitz", "i": "Von einem Vogel, der schneller war als sein Schatten."},
+	"glutauge": {"ab": 24, "s": 0.06, "w": {"kraft": 3}, "e": "brand", "i": "Blinzelt, wenn man nicht hinsieht."},
+	"urherz": {"ab": 28, "s": 0.12, "w": {"kraft": 4}, "i": "Schwer wie eine schlechte Entscheidung."},
+	"sternsplitter": {"ab": 32, "s": 0.06, "w": {"glueck": 5}, "e": "krit", "i": "Jemand hat sich etwas gewünscht. Du hast es jetzt."},
+	"winter": {"ab": 36, "s": 0.06, "w": {"zaeh": 5, "hp": 30}, "e": "frost", "i": "Taut nicht. Tröstet auch nicht."},
+	"schuppe": {"ab": 42, "s": 0.12, "w": {"kraft": 6, "hp": 40}, "i": "Der Drache vermisst sie. Er weiß nur noch nicht, wen er fragen muss."}}
+# Waffenformen, die erst später im Spiel auftauchen: Mindeststufe
+const FORM_AB := {"hammer": 3, "falcata": 4, "axt": 6, "breit": 9, "khopesh": 12, "lang": 15, "rhomphaia": 20, "grossaxt": 25}
+# Werkstoffe, die Händler erst ab einer Stufe führen
+const STOFF_AB := {"silber": 9, "essenz": 7, "ranke": 6, "glut": 14, "rune": 24}
 const NEBEN := {"kraft": "Kraft", "geschick": "Geschick", "zaeh": "Zähigkeit", "geist": "Geist", "glueck": "Glück", "hp": "Leben", "mp": "Schattenkraft"}
 const VOR := ["", "Solide", "Geschwärzte", "Verwunschene", "Sagenhafte"]
 const EINZIG := {
@@ -91,20 +114,47 @@ const ELEMENT := {
 	"wasser": {"n": "Wasser", "ab": 4, "i": "Spült Gegner weg und macht sie nass. Nasse trifft der Blitz härter."},
 	"erde": {"n": "Erde", "ab": 6, "i": "Ranken fesseln den Gegner für kurze Zeit."},
 	"blitz": {"n": "Blitz", "ab": 8, "i": "Lähmt den Gegner und springt auf andere über."}}
-static func rang_ab(k: String, r: int) -> int: var l: Array = KOENNEN[k].get("stufen", []); return int(l[r - 1]) if r >= 1 and r <= l.size() else int(KOENNEN[k].ab)
+# Jeder Rang hat seine eigene Mindeststufe, damit niemand eine Fähigkeit am ersten Tag ausreizt
+static func rang_ab(k: String, r: int) -> int: var l: Array = KOENNEN[k].get("stufen", []); return int(l[r - 1]) if r >= 1 and r <= l.size() else int(KOENNEN[k].ab) + maxi(0, r - 1) * (3 if int(KOENNEN[k].max) > 3 else 5)
+static func elem_ab(el: String, r: int) -> int: return int(ELEMENT[el].ab) + maxi(0, r - 1) * 6
+# Große Zauber verlangen Herzsplitter: Abschluss der Hauptaufträge
+const SPLITTER := {"hagel": 1, "erdschlag": 2, "seelensog": 2, "meteor": 3}
 const AST := ["Klinge", "Schatten", "Wildnis"]
 
 static func faktor(st: int) -> float: return 1.0 + 0.13 * (st - 1)
 static func q_name(i: Dictionary) -> String: return Q[int(i.q)][0]
 static func farbe(i: Dictionary) -> Color: return Q[int(i.q)][1]
 static func voll(i: Dictionary) -> String: return "%s%s" % [i.n, " +%d" % int(i.plus) if int(i.get("plus", 0)) > 0 else ""]
-static func schaden(i: Dictionary) -> float: return WAFFE[i.typ].s * faktor(int(i.st)) * Q[int(i.q)][2] * (1.0 + 0.07 * int(i.get("plus", 0)))
+static func schaden(i: Dictionary) -> float: return WAFFE[i.typ].s * faktor(int(i.st)) * Q[int(i.q)][2] * (1.0 + 0.07 * int(i.get("plus", 0))) * (1.0 + rel_s(i))
 static func ruestung(i: Dictionary) -> float: return 0.0 if i.art == "waffe" else RUEST[i.art].r * faktor(int(i.st)) * Q[int(i.q)][2] * (1.0 + 0.07 * int(i.get("plus", 0)))
 static func preis(i: Dictionary) -> int: return roundi((8 + 3.2 * int(i.st)) * [1.0, 1.8, 3.4, 6.5, 14.0][int(i.q)] * (1.0 + 0.2 * int(i.get("plus", 0))))
+# ── Magische Gegenstände in der Waffe ──
+static func rel_s(i: Dictionary) -> float:
+	var s := 0.0; for k in i.get("rel", []): s += float(RELIKT[k].s)
+	return s
+static func plaetze(i: Dictionary) -> int: return 0 if i.art != "waffe" else 1 + int(int(i.get("plus", 0)) >= 4) + int(int(i.get("plus", 0)) >= 8)
+static func wirkungen(i: Dictionary) -> Array:
+	var o := []; if i.get("e", "") != "": o.append(i.e)
+	for k in i.get("rel", []): var e: String = RELIKT[k].get("e", ""); if e != "" and not e in o: o.append(e)
+	return o
+static func rel_text(k: String) -> String:
+	var r: Dictionary = RELIKT[k]; var o := []; if r.s > 0: o.append("+%d %% Schaden" % roundi(r.s * 100))
+	for x in r.w: o.append("+%d %s" % [r.w[x], NEBEN[x]])
+	if r.has("e"): o.append(EFFEKT[r.e])
+	return ", ".join(o)
+# Bester noch nicht gefundener magischer Gegenstand, der zur Stufe passt
+static func relikt_fuer(st: int, hat: Array) -> String:
+	var b := ""; for k in RELIKT: if int(RELIKT[k].ab) <= st + 1 and not k in hat: b = k
+	return b
+# Ab welcher Stufe ein Stück getragen werden kann. Selbst Geschmiedetes kennt der Held besser
+static func trag_ab(i: Dictionary) -> int: return clampi(int(i.st) - (8 if i.has("eigen") else 2), 1, MAXSTUFE)
+# So weit lässt sich ein Stück auf dieser Heldenstufe verbessern
+static func plus_max(stufe: int) -> int: return clampi(2 + int(stufe / 4.0), 2, 10)
 # Vergleichswert, damit Menüs „besser/schlechter“ zeigen können
 static func wert(i: Dictionary) -> float:
 	var s: float = schaden(i) * WAFFE[i.typ].t * 2.0 if i.art == "waffe" else ruestung(i) * 2.0
 	for k in i.w: s += float(i.w[k]) * (0.3 if k in ["hp", "mp"] else 2.2)
+	for r in i.get("rel", []): for k in RELIKT[r].w: s += float(RELIKT[r].w[k]) * (0.3 if k in ["hp", "mp"] else 2.2)
 	return s + (8.0 if i.get("e", "") != "" else 0.0)
 static func zeilen(i: Dictionary) -> Array:
 	var o := []
@@ -112,11 +162,15 @@ static func zeilen(i: Dictionary) -> Array:
 	elif ruestung(i) > 0: o.append("Rüstung %d" % roundi(ruestung(i)))
 	for k in i.w: o.append("+%d %s" % [int(i.w[k]), NEBEN[k]])
 	if i.get("e", "") != "": o.append(EFFEKT[i.e])
+	for r in i.get("rel", []): o.append("%s: %s" % [STOFF[r][0], rel_text(r)])
 	return o
 
-# Neuen Gegenstand bauen. q -1 = auswürfeln, glueck hebt die Chance
-static func wuerfle(glueck := 0.0) -> int:
-	var x := randf() * 100.0 / (1.0 + glueck * 0.02); return 4 if x < 0.8 else 3 if x < 5.0 else 2 if x < 17.0 else 1 if x < 45.0 else 0
+# Seltenheit wächst mit dem Fortschritt: im ersten Tal gibt es nichts Episches. Bosse und Verstecke dürfen eine Stufe darüber liegen
+static func q_max(st: int) -> int: return 1 if st < 6 else 2 if st < 16 else 3 if st < 30 else 4
+static func wuerfle(glueck := 0.0, st := 50) -> int:
+	var x := randf() * 100.0 / (1.0 + glueck * 0.015); var l := 1.0 if st >= 30 else 0.0; var e := l + (minf(5.0, 1.0 + 0.1 * st) if st >= 16 else 0.0); var s := e + (minf(14.0, 4.0 + 0.35 * st) if st >= 6 else 0.0)
+	return 4 if x < l else 3 if x < e else 2 if x < s else 1 if x < s + 27.0 else 0
+static func formen(st: int) -> Array: return WAFFE.keys().filter(func(k): return k != "schatten" and int(FORM_AB.get(k, 1)) <= st)
 static func neu(art: String, typ: String, st: int, q: int, e := "") -> Dictionary:
 	st = clampi(st, 1, MAXSTUFE); q = clampi(q, 0, 4); var i := {"u": randi() % 1000000000, "art": art, "typ": typ, "st": st, "q": q, "plus": 0, "w": {}, "e": e}
 	var g: String = WAFFE[typ].n if art == "waffe" else RUEST[art].n[clampi(int(st / 12.0), 0, 3)]
@@ -125,12 +179,12 @@ static func neu(art: String, typ: String, st: int, q: int, e := "") -> Dictionar
 	for n in q + (1 if art in ["ring", "amulett"] else 0): var k: String = ks[n]; i.w[k] = maxi(1, roundi((1.0 + st * 0.16) * randf_range(0.8, 1.25) * (6.0 if k in ["hp", "mp"] else 1.0)))
 	if e == "" and q >= 3 and art == "waffe": i.e = ["brand", "mana", "saug", "frost", "blitz", "krit"].pick_random()
 	return i
-static func zufall(st: int, glueck := 0.0, minq := 0) -> Dictionary:
-	st = maxi(1, st + randi_range(-1, 1)); var q := maxi(minq, wuerfle(glueck))
-	if randf() < 0.42: var l := WAFFE.keys(); l.erase("schatten"); return neu("waffe", l.pick_random(), st, q)
+static func zufall(st: int, glueck := 0.0, minq := 0, mehr := 0) -> Dictionary:
+	st = maxi(1, st + randi_range(-1, 1)); var q := mini(maxi(minq, wuerfle(glueck, st)), mini(4, q_max(st) + mehr))
+	if randf() < 0.42: return neu("waffe", formen(st).pick_random(), st, q)
 	var a: String = RUEST.keys().pick_random(); return neu(a, a, st, maxi(q, 1) if a in ["ring", "amulett"] else q)
 static func einzig(id: String, st: int) -> Dictionary:
-	var v: Dictionary = EINZIG[id]; var i := neu("waffe", v.typ, st, int(v.get("q", 3)), v.e); i.n = v.n; i.w = {}; i["id"] = id
+	var v: Dictionary = EINZIG[id]; var i := neu("waffe", v.typ, st, mini(int(v.get("q", 3)), q_max(st) + 1), v.e); i.n = v.n; i.w = {}; i["id"] = id
 	for k in v.w: i.w[k] = int(v.w[k]) + roundi(st * 0.18)
 	return i
 # Kosten einer Schmiedearbeit: Stoff -> Anzahl. ziel ist ein Schlüssel aus WAFFE oder RUEST
@@ -142,7 +196,7 @@ static func kosten(ziel: String, metall: String, zutat := "") -> Dictionary:
 # guete 0..1 aus dem Hammerspiel
 static func schmiede(ziel: String, metall: String, zutat: String, guete: float, stufe: int, rang: int) -> Dictionary:
 	var m: Array = METALL[metall]; var st := mini(int(m[0]), stufe + 1 + rang * 2); var q: int = m[1] + (1 if guete > 0.72 else 0) + (1 if randf() < 0.12 * rang + guete * 0.15 else 0) + (1 if zutat == "rune" else 2 if zutat == "drache" else 0)
-	var w := WAFFE.has(ziel); return neu("waffe" if w else ziel, ziel, st, q, ZUTAT.get(zutat, "") if w else "")
+	var w := WAFFE.has(ziel); var i := neu("waffe" if w else ziel, ziel, st, mini(q, mini(4, q_max(st) + 1)), ZUTAT.get(zutat, "") if w else ""); i["eigen"] = 1; return i
 # Aufwerten eines vorhandenen Stücks bis +10
 static func aufwertung(i: Dictionary) -> Dictionary:
 	var p := int(i.get("plus", 0)); var st := int(i.st); var m := "eisen" if st <= 12 else "silber" if st <= 22 else "schwarz" if st <= 34 else "stern"; var o := {m: 1 + p, "kohle": 1 + p}
