@@ -78,6 +78,7 @@ func _rundgang() -> void:
 	# Hinter dem Ladebild einmal alles zeichnen: So übersetzt der Grafiktreiber jeden Shader jetzt und nicht mitten im Kampf
 	var ab := Vector2(S.d.pos[0], S.d.pos[1]) if S.d.has("pos") and S.d.pos is Array and S.d.pos.size() > 1 else Vector2(W.dorf("E").v[0], W.dorf("E").v[1])
 	for z in W.orte_(): if Vector2(z.v[0], z.v[1]).distance_to(ab) < W.NETZ_AN: W._netz(z); await get_tree().process_frame
+	for z in W.orte_(): _umkreis(z)
 	Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: ProgressBar = _lade.get_child(0).get_child(1); var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
 	if not kopf:
 		held.setz(_platz(Vector3(14, 0, 26))); var p := held.position; var i := 0
@@ -256,11 +257,16 @@ func _kurve() -> Curve:
 
 # ── Bewohner ──
 var _stellen := {}
+# Gegenstände im Umkreis eines Ortes, beim Laden vorbereitet
+var _umk := {}
+func _umkreis(z: Dictionary) -> Array:
+	if not _umk.has(z.id): var x := float(z.v[0]); var y := float(z.v[1]); _umk[z.id] = W.info.obj.filter(func(q): return absf(q[1] - x) < 95.0 and absf(q[3] - y) < 95.0 and Vector2(q[1] - x, q[3] - y).length() < 95.0)
+	return _umk[z.id]
 func _finde(z: Dictionary, namen: Array) -> Array:
 	var k: String = z.id + str(namen); if _stellen.has(k): return _stellen[k]
 	var o := []
-	for q in W.info.obj:
-		for n in namen: if (q[0] as String).contains(n) and Vector2(q[1] - z.v[0], q[3] - z.v[1]).length() < 95: o.append(Vector3(q[1], q[2], q[3])); break
+	for q in _umkreis(z):
+		for n in namen: if (q[0] as String).contains(n): o.append(Vector3(q[1], q[2], q[3])); break
 	_stellen[k] = o; return o
 func _dorfdaten(k: String) -> Dictionary:
 	if k == "H": var p = W.ort("hub"); return {"id": "H", "v": [0, 0], "r": 34, "haus": p.haus, "dorf": "Kreuzweg", "name": "Kreuzweg"}
@@ -635,7 +641,8 @@ func _streue() -> void:
 const GRAU := Vector3(-560, 0, 130)
 func _weg(d: Dictionary) -> void:
 	if d.has("n3"): d.n3.queue_free(); d.erase("n3")
-	dinge.erase(d)
+	for i in dinge.size(): if is_same(dinge[i], d): dinge.remove_at(i); break
+	d.erase("da_")
 func _leere() -> void:
 	if zuege: zuege.raeumen()
 	if beg: beg.leeren()
@@ -807,19 +814,23 @@ func _ereignis_ende(id: String) -> void:
 func _ueberfall_pruef() -> void:
 	for d in fest: if d.art == "ereignis" and d.was == "ueberfall" and _stueck.has(d.id) and int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag) and not wesen.any(func(w): return w.lebt() and w.get_meta("ueberfall", "") == d.id):
 		_ereignis_ende(d.id); S.gold(45); S.ruf(6); S.erfahrung(35); ui.ruf(_stueck[d.id][-1], "Du hast mich gerettet! Nimm das."); _stueck[d.id][-1].spiel("jubel"); S.sag("Überfall vereitelt", "gross")
+var _evteil := 0
 func _ev_takt() -> void:
-	for d in fest:
-		var n: float = d.p.distance_to(held.position); var da := _da(d)
+	# Wörterbücher zu vergleichen ist teuer, darum trägt jede Fundstelle ein Kennzeichen; geprüft wird reihum in vier Teilen
+	_evteil = (_evteil + 1) % 4
+	for i in range(_evteil, fest.size(), 4):
+		var d: Dictionary = fest[i]; var n: float = d.p.distance_to(held.position); var hier: bool = d.has("da_"); if n > 100.0 and not hier and d.art != "ereignis": continue
+		var da := _da(d)
 		if d.art == "ereignis":
 			if n < 60 and da: _ereignis(d)
 			elif n > 90 and _stueck.has(d.id):
 				for x in _stueck[d.id]: x.queue_free()
 				_stueck.erase(d.id); for q in dinge.duplicate(): if q.has("ev") and q.id == d.id: _weg(q)
 			continue
-		if n < 80 and da and not d in dinge: dinge.append(d)
-		elif (n > 100 or not da) and d in dinge: _weg(d)
+		if n < 80 and da and not hier: d["da_"] = true; dinge.append(d)
+		elif (n > 100 or not da) and hier: _weg(d)
 	for l in _stueck.values(): for x in l: if x is Figur: x.schritt(0.0, 0.0)
-	for d in dinge: if not d.has("n3") and _da(d): _baue(d)
+	var neu := 0; for d in dinge: if neu < 2 and not d.has("n3") and _da(d): _baue(d); neu += 1
 
 # ── Geister im Dunkeltal ──
 func _spuk(dt: float) -> void:

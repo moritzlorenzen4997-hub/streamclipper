@@ -63,13 +63,16 @@ static func tal(x: float, z: float) -> String:
 	if Vector2(x, z).length() < 60.0: return "H"
 	var i := W.zone(x, z); return W.ORD[i]
 static func tueren(h: Haupt) -> Array:
-	alle = []; var orte := []
+	alle = []; var orte := []; var da_ := {}
 	for z in W.info.zonen + W.info.get("weiler", []) + Stadt.alle() + W.info.poi:
 		var l: Array = z.get("haus", []).duplicate(); var b = z.get("burg"); if z.has("schloss"): l.append(z.schloss)
 		for q in z.get("laeden", []): var e: Dictionary = q.h.duplicate(); e["laden"] = q.art; e["schild"] = q.name; l = l.filter(func(x): return Vector2(float(x.x) - float(e.x), float(x.z) - float(e.z)).length() > 1.0); l.append(e)
 		if b is Dictionary: l.append(b)
 		elif b is Array: l.append_array(b.filter(func(q): return q is Dictionary))
-		for q in l: if q.has("n") and q.has("x"): orte.append([q, z])
+		for q in l:       # Orte stehen teils zweimal in den Kartendaten: jede Tür nur einmal
+			if not q.has("n") or not q.has("x"): continue
+			var wo := Vector2i(roundi(float(q.x)), roundi(float(q.z))); if da_.has(wo): continue
+			da_[wo] = true; orte.append([q, z])
 	var nummer := {}; for i in W.info.obj.size(): nummer.get_or_add((W.info.obj[i][0] as String).get_slice("/", 1), []).append(i)
 	for q in W.info.obj:
 		# Häuser außerhalb der Orte
