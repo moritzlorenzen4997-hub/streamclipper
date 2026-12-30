@@ -48,11 +48,14 @@ func aufbau(q: int) -> void:
 		var t := Time.get_ticks_msec(); f.call(); if OS.has_feature("editor"): print(f.get_method(), " ", Time.get_ticks_msec() - t)
 	setz_qual(q)
 
+signal detail(q: int)
 func setz_qual(q: int) -> void:
 	qual = q; var v := get_viewport()
+	# Vereinfachte Stufen der Modelle früher nehmen: bei der kleineren Bildschärfe sieht man den Unterschied nicht
+	v.mesh_lod_threshold = [5.0, 3.0, 1.2][q]; detail.emit(q)
 	v.scaling_3d_scale = clampf([560.0, 760.0, 1080.0][q] / maxf(1.0, get_window().size.y), 0.35, 1.0); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.shadow_enabled = q > 0; sonne.directional_shadow_max_distance = [0, 42, 80][q]
-	umg.ssao_enabled = q > 1; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 12, 20][q])
+	umg.ssao_enabled = q > 1; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 9, 20][q])
 	for x in schein: x.material_override = m_lampe if q > 0 else null; (x.mesh as QuadMesh).size = Vector2(6.8, 6.8) if q > 0 else Vector2(2.6, 2.6)
 	if spv: spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; m_wasser.set_shader_parameter("spiegel_an", 0.0); spv.mesh_lod_threshold = [8.0, 6.0, 3.0][q]
 	nahweit = [20.0, 30.0, 44.0][q]; for x in get_tree().get_nodes_in_group("bau_nah"): x.visibility_range_end = nahweit
@@ -94,7 +97,7 @@ func _gelaende() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ecken := {}
 	var idx := 0
 	for k in 6:
-		var c := 1.5 * pow(2, k); var h := 48     # feineres Netz: runde Hügel und Berge auch in der Ferne
+		var c := 1.5 * pow(2, k); var h: int = [32, 36, 48][qual]     # feineres Netz: runde Hügel und Berge auch in der Ferne
 		for j in range(-h, h + 1): for i in range(-h, h + 1):
 			if k > 0 and absi(i) < h / 2 and absi(j) < h / 2: continue
 			var o := Vector2.ZERO

@@ -1,7 +1,7 @@
 """Schmuck für alle Orte der Karte, nach hochland.py aufrufen:  python3 dorfschmuck.py <assets>
 1. Wave Function Collapse füllt freie Plätze zwischen den Häusern (Gärten mit Zaun, Holz, Kisten, Fässer, Bänke, Heu) nach Nachbarschaftsregeln
 2. Fahnenleinen von Haus zu Haus in Städten und Dörfern   3. Fernrohre auf den Aussichtskanzeln"""
-import sys, json, math, random, numpy as np
+import sys, os, json, math, random, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 O = sys.argv[1]; W = json.load(open(O + '/welt/welt.json')); N = W['n']; ho = np.fromfile(O + '/welt/hoehe.bin', '<f4').reshape(N, N); ma = np.fromfile(O + '/welt/maske.bin', 'u1').reshape(N, N, 4)
 q_ = lambda v: min(N - 1, max(0, round((v + W['halb']) / W['zelle']))); HL = lambda x, z: float(ho[q_(z), q_(x)]); W['obj'] = [o for o in W['obj'] if len(o) < 7]; W['koll'] = [k for k in W['koll'] if len(k) < 7 or k[6] < len(W['obj'])]
 tal = lambda o: o.get('tal') or o['id']; ORTE = W['staedte'] + W['zonen'] + [w for w in W['weiler'] if w['id'] != 'wHS']; HS = W.get('himmelstieg'); M = 3.0
@@ -80,21 +80,55 @@ def ort(o, r):
     for t in F.values(): summe[t] = summe.get(t, 0) + 1
     return len(W['obj']) - vor
 print('WFC:', ' '.join(f"{o['name']} {ort(o, random.Random(1000 + i))}" for i, o in enumerate(ORTE))); print(summe)
-# ── Fahnenleinen ──
-F = []
+# ── Fahnenleinen ──  beide Enden sitzen auf wirklichen Wand- oder Dachflächen, die Leine bleibt überall hoch über Kopf und Kamera
+from fussabdruck import netz as _dreiecke
+F = []; OB = [o for o in W['obj'] if len(o) < 7 and o[0].startswith('orte/')]; OX = np.array([[o[1], o[3]] for o in OB]); drei = {}
+def flaechen(n):
+    if n not in drei: drei[n] = _dreiecke(f'{O}/{n}.gltf')
+    return drei[n]
+def strahl(o, p, r, weit):      # nächster Treffer eines Strahls auf das Haus o, in Weltmaßen
+    c, s_ = math.cos(o[4]), math.sin(o[4]); d = (np.array(p) - [o[1], o[2], o[3]]) / o[5]; lo = lambda q: np.array([q[0] * c - q[2] * s_, q[1], q[0] * s_ + q[2] * c]); a = lo(d); b = lo(np.array(r)); T_ = flaechen(o[0])
+    e1 = T_[:, 1] - T_[:, 0]; e2 = T_[:, 2] - T_[:, 0]; h = np.cross(b, e2); det = (e1 * h).sum(1); ok = np.abs(det) > 1e-9; inv = np.where(ok, 1 / np.where(ok, det, 1), 0); w = a - T_[:, 0]; u = (w * h).sum(1) * inv; q = np.cross(w, e1); v = (q * b).sum(1) * inv; t = (e2 * q).sum(1) * inv; t = t[ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)] * o[5]
+    return float(t.min()) if len(t) and t.min() < weit else None
+def anker(q, nach):      # Stelle an der Hausfront, hoch über dem Boden, die von nach aus frei zu sehen ist
+    k = int(np.hypot(OX[:, 0] - q['x'], OX[:, 1] - q['z']).argmin()); o = OB[k]; dx, dz = o[1] - nach[0], o[3] - nach[2]; l = math.hypot(dx, dz) or 1; r = [dx / l, 0, dz / l]; st = max(0, l - 11)
+    for h in (6.4, 6.0, 5.6, 5.2, 4.9, 4.6):
+        y = max(HL(q['tx'], q['tz']), HL(*nach[::2])) + h; p = [nach[0] + r[0] * st, y, nach[2] + r[2] * st]; t = strahl(o, p, r, 11)
+        if t is not None and strahl(o, [p[0], y - .35, p[2]], r, 11) is not None: return [p[0] + r[0] * (t + .06), y, p[2] + r[2] * (t + .06)]
+def frei(a, b, haeuser):      # kein Haus, Baum oder Hang in der Leine, überall mindestens 2,9 m Luft bis zu den Fahnenspitzen
+    a, b = np.array(a), np.array(b); d = b - a; l = float(np.linalg.norm(d)); r = (d / l).tolist()
+    for i in range(1, 24):
+        p = a + d * i / 24; y = p[1] - math.sin(i / 24 * math.pi) * l * .035 - .62
+        if y - HL(p[0], p[2]) < 2.9: return False
+    kurve = lambda t, tief: a + d * t - np.array([0, math.sin(t * math.pi) * l * .035 + tief, 0]); m_ = lambda i, v: min(1 - v / l, max(v / l, i / 5))
+    for o in haeuser:
+        if abs((o[1] - a[0]) * r[2] - (o[3] - a[2]) * r[0]) > 14 or not -14 < (o[1] - a[0]) * r[0] + (o[3] - a[2]) * r[2] < l + 14: continue
+        for tief in (0, .55):
+            for i in range(5):
+                p, q = kurve(m_(i, .5 + tief * 1.6), tief), kurve(m_(i + 1, .5 + tief * 1.6), tief); w = float(np.linalg.norm(q - p)) or 1.0
+                if strahl(o, p, ((q - p) / w).tolist(), w) is not None: return False
+    return all(not (min(a[0], b[0]) - 3 < t[0] < max(a[0], b[0]) + 3 and min(a[2], b[2]) - 3 < t[1] < max(a[2], b[2]) + 3 and abs((t[0] - a[0]) * d[2] - (t[1] - a[2]) * d[0]) / l < 1.1) for t in HOCH)
+# hohe schmale Hindernisse (Bäume, Masten, Statuen)
+HOCH = [(k[0], k[1]) for k in W['koll'] if k[5] > 4 and max(k[2], k[3]) < 1.6 and not (len(k) > 6 and W['obj'][k[6]][0].startswith('orte/'))]
 for o in ORTE:
-    hs = [q for q in o['haus'] if 'tx' in q]; m = o.get('markt') if isinstance(o.get('markt'), list) else o['v']; hs.sort(key=lambda q: math.hypot(q['x'] - m[0], q['z'] - m[1])); viel = 16 if 'laeden' in o else 5; paare = []; n_ = {}
-    for i, a in enumerate(hs[:30]):
-        for b in hs[i + 1:30]:
+    hs = [q for q in o['haus'] if 'tx' in q]; m = o.get('markt') if isinstance(o.get('markt'), list) else o['v']; hs.sort(key=lambda q: math.hypot(q['x'] - m[0], q['z'] - m[1])); viel = 9 if 'laeden' in o else 3; paare = []; n_ = {}
+    nahe = [q for q in OB if math.hypot(q[1] - m[0], q[3] - m[1]) < 90]
+    for i, a in enumerate(hs[:26]):
+        for b in hs[i + 1:26]:
             d = math.hypot(a['tx'] - b['tx'], a['tz'] - b['tz'])
-            if 9 < d < 26: paare.append((d + math.hypot((a['tx'] + b['tx']) / 2 - m[0], (a['tz'] + b['tz']) / 2 - m[1]), a, b))
+            if 6 < d < 26: paare.append((d + math.hypot((a['tx'] + b['tx']) / 2 - m[0], (a['tz'] + b['tz']) / 2 - m[1]), a, b))
     paare.sort(key=lambda q: q[0])
     for _, a, b in paare:
         if viel <= 0: break
         if n_.get(id(a), 0) > 1 or n_.get(id(b), 0) > 1: continue
-        e = []
-        for q in (a, b): dx, dz = q['x'] - q['tx'], q['z'] - q['tz']; l = math.hypot(dx, dz) or 1; e += [q['tx'] + dx / l * 1.3, HL(q['tx'], q['tz']) + 4.6, q['tz'] + dz / l * 1.3]; n_[id(q)] = n_.get(id(q), 0) + 1
-        F.append([round(v, 2) for v in e] + [tal(o)]); viel -= 1
+        ea = anker(a, [b['tx'], 0, b['tz']]); eb = anker(b, [a['tx'], 0, a['tz']])
+        if not ea or not eb or abs(ea[1] - eb[1]) > 2.5 or not 6 < math.dist(ea, eb) < 28 or not frei(ea, eb, nahe): continue
+        # keine zwei Leinen kreuzen oder berühren sich
+        mi = [(ea[0] + eb[0]) / 2, (ea[2] + eb[2]) / 2]
+        if any(math.hypot((f[0] + f[3]) / 2 - mi[0], (f[2] + f[5]) / 2 - mi[1]) < 5 for f in F): continue
+        for q in (a, b): n_[id(q)] = n_.get(id(q), 0) + 1
+        F.append([round(v, 2) for v in ea + eb] + [tal(o)]); viel -= 1
+print('Leinen je Ort:', len(F))
 if HS and 'daecher' in HS:      # Himmelstieg: von der Burgspitze zu den Dächern, von Dächern zu Masten am Straßenrand
     D_ = HS['daecher']; W['maste'] = []
     for w in range(9): a = w / 9 * math.tau; k = min((d for d in D_ if 2.3 < d[3] < 3.3), key=lambda d: abs((math.atan2(d[1] - HS['z'], d[0] - HS['x']) - a + math.pi) % math.tau - math.pi)); F.append([HS['x'], HS['spitze'], HS['z'], k[0], k[2], k[1], 'F'])

@@ -194,12 +194,16 @@ func _m_schwebe(c: Control) -> void:
 
 # ── Meldungen als Kärtchen ──
 static var _name2 := {}
+# Meldungen kommen nacheinander herein: höchstens eine je Bild, sonst hakt es, wenn Beute, Stufe und Auftrag zusammenfallen
+var _wart := []; var _wartt := 0.0
 func melde(t: String, art: String) -> void:
+	if _wart.size() < 12: _wart.append([t, art, St.ding(S.d.inv.back()) if art.begins_with("beute") and S.d.inv.size() > 0 and t.begins_with(S.d.inv.back().n) else ""])
+func _melde(t: String, art: String, ding: String) -> void:
 	if art == "gross": ansage(t, _unterzeile(t)); return
 	if _name2.is_empty(): for k in Rpg.STOFF: _name2[Rpg.STOFF[k][0]] = k
 	var b := ""; var f := Color(0.62, 0.55, 0.45); var tf := St.PAPIER; var dauer := 3.2
 	if art.begins_with("beute"):
-		var q := int(art.trim_prefix("beute")); f = Rpg.Q[clampi(q, 0, 4)][1]; tf = f.lerp(Color.WHITE, 0.35); dauer = 3.6 + q * 0.5; if S.d.inv.size() > 0 and t.begins_with(S.d.inv.back().n): b = St.ding(S.d.inv.back()); t = t.replace(" (", "\n").trim_suffix(")")
+		var q := int(art.trim_prefix("beute")); f = Rpg.Q[clampi(q, 0, 4)][1]; tf = f.lerp(Color.WHITE, 0.35); dauer = 3.6 + q * 0.5; if ding != "": b = ding; t = t.replace(" (", "\n").trim_suffix(")")
 	elif art == "gold": b = "st_muenze"; f = St.GOLD; tf = St.GOLD
 	elif art == "fund":
 		var n := t.substr(t.find(" ") + 1)
@@ -224,8 +228,10 @@ func _unterzeile(t: String) -> String:
 var _ufarbe := Color.WHITE
 func _spanne(a: int, b: int) -> String:
 	_ufarbe = Rpg.stufenfarbe(a, int(S.d.stufe)).lerp(Color.WHITE, 0.25); return ("Empfohlene Stufe %d" % a if a == b else "Empfohlene Stufe %d bis %d" % [a, b]) + (".  Nimm Abstand. Oder ein Testament." if a - int(S.d.stufe) >= 6 else "")
+const GROSS := [46, 38, 32, 28, 24]      # feste Schriftgrößen: ihre Zeichen liegen nach dem Laden fertig bereit
 func ansage(t: String, unter := "", dauer := 3.2, klein := false) -> void:
-	gross_t = dauer; gross_d = dauer; gr_n.text = t; var g := 32 if klein else 46; var b: float = St.schrift("grenze-700").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x; if b > size.x * 0.56: g = maxi(24, int(g * size.x * 0.56 / b))
+	gross_t = dauer; gross_d = dauer; gr_n.text = t; var g := 24; var b: float = St.schrift("grenze-700").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+	for q in GROSS: if q <= (32 if klein else 46) and b * q / 46.0 <= size.x * 0.56: g = q; break
 	gr_n.add_theme_font_size_override("font_size", g); gr_u.text = unter; gr_u.add_theme_color_override("font_color", _ufarbe if unter.begins_with("Empf") else St.PAPIER); gross.visible = true
 
 # ── Takt ──
@@ -248,6 +254,7 @@ func takt(dt: float) -> void:
 	var neu := _wert("hp", ceili(float(d.hp))); neu = _wert("mhp", roundi(S.max_hp())) or neu; neu = _wert("xp", int(d.xp)) or neu; neu = _wert("st", int(d.stufe)) or neu; neu = _wert("gold", int(d.gold)) or neu; neu = _wert("p", int(d.punkte) + int(d.fp)) or neu; neu = _wert("sterne", S.sterne(h.gebiet)) or neu; if neu: links.queue_redraw()
 	_kompass(dt); _knoepfe_takt(dt); _gegner(dt)
 	# Meldungen und Ansage
+	_wartt -= dt; if _wart.size() and _wartt <= 0.0: _wartt = 0.07; var w: Array = _wart.pop_front(); _melde(w[0], w[1], w[2])
 	var y := auf.position.y + (10.0 if auf_n.text == "" else 30.0 + auf_t.size.y)
 	for c in karten.duplicate():
 		var t: float = c.get_meta("t") - dt; c.set_meta("t", t); if t <= 0.0: karten.erase(c); c.queue_free(); continue

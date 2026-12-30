@@ -172,7 +172,7 @@ static func _weiter(h: Haupt, k: String) -> void:
 	if s.has("spawn"): _gegner(h, s.spawn, hier, 9.0)
 	_raeum(h, k); d.s = int(d.s) + 1; d.n = 0; d.hat = []; d.f = 0; Ton.spiel("quest")
 	if bereit(k) and q[k].has("ohne"): h.ui.rede.call_deferred(_mensch(q[k].g).n, _schluss(k), func(_a): _lohn(h, k)); return
-	S.sag(text(k), "auftrag"); S.geaendert.emit(); h.sichern()
+	S.sag(text(k), "auftrag"); S.geaendert.emit(); h.sichern_bald()
 static func _lohn(h: Haupt, k: String) -> void:
 	if fertig(k): return
 	var l: Dictionary = q[k].lohn; var d := st(k); var stu := int(S.d.stufe); d.s = -1; d.hat = []; _raeum(h, k); if S.d.get("folge", "") == k: S.d["folge"] = ""
@@ -180,7 +180,7 @@ static func _lohn(h: Haupt, k: String) -> void:
 	for x in l.get("stoff", {}): S.nimm(x, int(l.stoff[x]))
 	if l.has("einzig") and not S.hat_einzig(l.einzig): S.gib_einzig(l.einzig, stu); S.sag("%s erhalten!" % Rpg.EINZIG[l.einzig].n, "gross")
 	else: S.sag("%s: erledigt" % q[k].n, "gross")
-	h.sichern()
+	h.sichern_bald()
 
 # ── Aufbau in der Welt ──
 static func _gegner(h: Haupt, liste: Array, p: Vector3, weit: float, marke := "") -> Array:

@@ -84,6 +84,12 @@ func _rundgang() -> void:
 		for x in n:
 			var f := Figur.neu(x); schau.add_child(f); f.position = p + Vector3((i % 9 - 4) * 1.1, 0, 5.0 + i / 9 * 1.6); f.position.y = W.H(f.position.x, f.position.z); f.spiel("steh"); f.schritt(0.1); l.append(f); i += 1
 			if i % 6 == 0: bal.value = 100.0 * i / n.size() * 0.5; await get_tree().process_frame
+		# alle Schriftzeichen der Meldungen einmal zeichnen: sonst rechnet sie das Handy erst im Moment des Sieges
+		var ab_ := "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789+-.,:!?/%()„“‘’ "
+		var sch := Control.new(); ui.add_child(sch); ui.move_child(sch, 0)
+		for g in ui.hud.GROSS: var l0: Label = ui.St.text(sch, ab_, g, Color.WHITE, "grenze-700", false); l0.add_theme_constant_override("outline_size", 10); l0.scale = Vector2.ONE * 0.2
+		for g in [[18, 4, ""], [20, 0, ""], [21, 0, ""], [18, 6, "alegreya-700"]]: var l0: Label = ui.St.text(sch, ab_, g[0], Color.WHITE, g[2], false); l0.add_theme_constant_override("outline_size", g[1]); l0.scale = Vector2.ONE * 0.2
+		l.append(sch)
 		var dn := 0; for k in Figur.dinge: var m := MeshInstance3D.new(); m.mesh = Figur.dinge[k]; schau.add_child(m); m.position = p + Vector3((dn % 12 - 6) * 0.7, 1.0, 4.0 + dn / 12 * 0.6); dn += 1
 		var vb := Node3D.new(); schau.add_child(vb); vb.position = p + Vector3(-5, 0, 4); Tod.vorwaermen(vb)
 		for k in _TREFF: k.call(l)
@@ -135,7 +141,13 @@ func beginne(neu: bool, gemacht := false) -> void:
 	Netz.los()
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+# Beute, Auftrag und Speichern verteilen sich auf mehrere Bilder, statt alle in den Moment des Sieges zu fallen
+var _gleich: Array[Callable] = []; var _gleicht := 0.0
+func gleich(c: Callable) -> void: _gleich.append(c)
+func _alles_gleich() -> void: while _gleich.size(): (_gleich.pop_front() as Callable).call()
+func sichern_bald() -> void: if _gleicht <= 0.0: _gleicht = 1.2
 func sichern() -> void:
+	_gleicht = 0.0; _alles_gleich()
 	var p := oben; S.d.pos = [p.x, p.z, held.yaw]; S.d.stunde = u.stunde; S.speichern()
 func _notification(w: int) -> void:
 	if held == null or not bereit: return
@@ -431,36 +443,37 @@ func _gnade_wahl(w, frei: bool) -> void:
 
 # ── Tod und Beute ──
 func _boss_tat(art: String) -> void:
-	for q in S.ZID: if S.g.auftrag[q].boss[0] == art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); sichern()
+	for q in S.ZID: if S.g.auftrag[q].boss[0] == art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); sichern_bald()
 func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
 	Neben.tot(self, w)
 	if not vom_held: return
 	if not w.a.has("tier"): S.wut_plus(1.0 if w.boss() else 0.5 if w.elite else 0.2)
-	_beute(w); S.erlegt(w.art); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
+	var mitte := w.position + Vector3(0, 1, 0); _beute(w); gleich(S.erlegt.bind(w.art)); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
 	if w.a.has("tier"):
 		if w.a.has("zahm") and zeuge(w.position) != null: S.verbrechen(z, 12, "Viehdiebstahl")
 		if w.a.has("zahm"): if w.art == "huhn": _huehner()
 		return
-	S.gold(roundi(randi_range(3, 9) * (1.0 + 0.09 * w.stufe) * (2.5 if w.elite else 1.0) * (1.0 + 0.01 * int(S.att.glueck)) * (12 if w.boss() else 1) * (1.5 if S.hat("klee") else 1.0)))
+	gleich(S.gold.bind(roundi(randi_range(3, 9) * (1.0 + 0.09 * w.stufe) * (2.5 if w.elite else 1.0) * (1.0 + 0.01 * int(S.att.glueck)) * (12 if w.boss() else 1) * (1.5 if S.hat("klee") else 1.0))))
 	if w.art in ["gauner", "brand"]: S.haupt_plus("E")
-	if w.art == "skelett": S.neben_plus("wache"); fx("seele", w.position + Vector3(0, 1, 0))
+	if w.art == "skelett": S.neben_plus("wache"); gleich(fx.bind("seele", mitte))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
-	_boss_tat(w.art)
-	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); sichern()
+	gleich(_boss_tat.bind(w.art))
+	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); sichern_bald()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
 func _beute(w: Wesen) -> void:
-	var u_ := w.stufe - int(S.d.stufe); var x: float = int(w.a.get("xp", 2)) * (1.0 + 0.10 * (w.stufe - 1)) * (2.4 if w.elite else 1.0) * (0.12 if u_ <= -8 else 0.45 if u_ <= -5 else 1.0 + 0.06 * clampi(u_, 0, 5)) * (1.0 + Gilde.bonus("xp")); S.erfahrung(maxi(1, roundi(x)), true)
+	var u_ := w.stufe - int(S.d.stufe); var x: float = int(w.a.get("xp", 2)) * (1.0 + 0.10 * (w.stufe - 1)) * (2.4 if w.elite else 1.0) * (0.12 if u_ <= -8 else 0.45 if u_ <= -5 else 1.0 + 0.06 * clampi(u_, 0, 5)) * (1.0 + Gilde.bonus("xp")); gleich(S.erfahrung.bind(maxi(1, roundi(x)), true))
 	if S.rang("blutdurst") > 0 and not w.a.has("tier"): S.d.hp = minf(S.max_hp(), S.d.hp + S.max_hp() * 0.03 * S.rang("blutdurst"))
-	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]) * (1.0 + 0.01 * int(S.att.glueck)): S.nimm(k, 1 if not w.boss() else 3)
+	for k in w.a.get("beute", {}): if randf() < float(w.a.beute[k]) * (1.0 + 0.01 * int(S.att.glueck)): gleich(S.nimm.bind(k, 1 if not w.boss() else 3))
 	if w.a.has("tier") or not w.a.has("xp"): return
-	var gl := int(S.att.glueck); if randf() < 0.10: S.nimm(_erz(w.stufe), 1)
-	if w.boss(): S.gib_item(Rpg.zufall(w.stufe, gl, 2)); if randf() < 0.5: S.gib_item(Rpg.zufall(w.stufe, gl, 1))
-	elif randf() < (0.6 if w.elite else 0.07 + 0.002 * gl): S.gib_item(Rpg.zufall(w.stufe, gl, 1 if w.elite else 0))
-	if w.boss() and w.stufe >= 16: S.nimm("rune", 1)
-	if w.boss() and randf() < 0.03 + 0.006 * w.stufe: S.nimm("drache", 1)
+	var gl := int(S.att.glueck); if randf() < 0.10: gleich(S.nimm.bind(_erz(w.stufe), 1))
+	if w.boss(): gleich(_ding.bind(w.stufe, gl, 2)); if randf() < 0.5: gleich(_ding.bind(w.stufe, gl, 1))
+	elif randf() < (0.6 if w.elite else 0.07 + 0.002 * gl): gleich(_ding.bind(w.stufe, gl, 1 if w.elite else 0))
+	if w.boss() and w.stufe >= 16: gleich(S.nimm.bind("rune", 1))
+	if w.boss() and randf() < 0.03 + 0.006 * w.stufe: gleich(S.nimm.bind("drache", 1))
+func _ding(st: int, gl: int, q: int) -> void: S.gib_item(Rpg.zufall(st, gl, q))
 func _erz(st: int) -> String:
 	var x := st + randi_range(-5, 3); return "stern" if x > 32 else "schwarz" if x > 21 else "silber" if x > 11 else "eisen"
 func beschwoer(w: Wesen) -> void:
@@ -928,6 +941,8 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
+	if _gleich.size(): (_gleich.pop_front() as Callable).call()
+	elif _gleicht > 0.0: _gleicht -= dt; if _gleicht <= 0.0: sichern()
 	vorbei.schritt(dt)
 	held.schritt(dt, e); _durch_tuer(dt, e); Navi.schritt(held.position); Sprengfels.takt(self, dt); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
 	else: zerst.truemmer(dt)

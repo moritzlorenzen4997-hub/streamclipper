@@ -43,8 +43,9 @@ var dreh := 0.0             # Körperdrehung beim Rundumschlag
 
 func _init(haupt: Haupt) -> void:
 	h = haupt; fig = Figur.neu("alt/held"); add_child(fig); kam = Camera3D.new(); kam.fov = 64; kam.near = 0.1; kam.far = 6500; h.add_child(kam)
+	var fein := func(q: int) -> void: for m in fig.netze: m.lod_bias = [0.06, 0.09, 0.25][q]
+	fein.call(h.u.qual); h.u.detail.connect(fein)
 	for m in fig.netze:
-		m.lod_bias = 0.7
 		if m.name == "Umhang":
 			umhang = ShaderMaterial.new(); umhang.shader = load("res://shader/umhang.gdshader"); umhang.set_shader_parameter("bild", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture); m.material_override = umhang
 		elif m.name == "Klinge": klinge = m; var k: StandardMaterial3D = m.mesh.surface_get_material(0).duplicate(); k.emission_enabled = true; k.emission = Color(0.30, 0.05, 0.55); k.emission_energy_multiplier = 0.7; m.set_surface_override_material(0, k)
