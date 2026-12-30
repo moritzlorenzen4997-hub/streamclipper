@@ -11,7 +11,8 @@ varying float bo; varying vec2 bu;
 varying float aus; varying vec3 kr; varying float vari;
 float ha(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 varying float trist; varying float schnee;
-void vertex() { kr = (VERTEX - krone.xyz) / krone.w; bo = stamm.x > 0.0 ? smoothstep(stamm.y * 1.25, stamm.y * 0.95, VERTEX.y) * smoothstep(stamm.x * 1.9, stamm.x * 1.5, length(VERTEX.xz)) : 0.0; float sk = length(MODEL_MATRIX[1].xyz); bu = vec2(atan(VERTEX.z, VERTEX.x) * 0.31831, VERTEX.y * sk * 0.42); vec2 wo = MODEL_MATRIX[3].xz; trist = smoothstep(20.0, -60.0, wo.x) * smoothstep(20.0, -60.0, wo.y) * (1.0 - frost(wo.y)); schnee = frost(wo.y);
+uniform float schnitt = -1000.0; // gefällt: der Stamm endet hier
+void vertex() { VERTEX.y = max(VERTEX.y, schnitt); kr = (VERTEX - krone.xyz) / krone.w; bo = stamm.x > 0.0 ? smoothstep(stamm.y * 1.25, stamm.y * 0.95, VERTEX.y) * smoothstep(stamm.x * 1.9, stamm.x * 1.5, length(VERTEX.xz)) : 0.0; float sk = length(MODEL_MATRIX[1].xyz); bu = vec2(atan(VERTEX.z, VERTEX.x) * 0.31831, VERTEX.y * sk * 0.42); vec2 wo = MODEL_MATRIX[3].xz; trist = smoothstep(20.0, -60.0, wo.x) * smoothstep(20.0, -60.0, wo.y) * (1.0 - frost(wo.y)); schnee = frost(wo.y);
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, CAMERA_POSITION_WORLD.xz); aus = smoothstep(weit - 12.0, weit, d); vari = ha(floor(o.xz));
 	if (aus >= 0.999) { VERTEX = vec3(0.0); } else {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float h = max(0.0, w.y - o.y); float t = TIME * windf.z;

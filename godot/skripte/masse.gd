@@ -1,10 +1,11 @@
 class_name Masse
 # Gibt Bruchstücken Körper: offene Schalen bekommen Wandstärke, Schnittkanten eine raue Bruchfläche und jeder Stoff seinen Kern.
+# Kern: 12 gespaltenes Holz 13 gebrochener Stein 14 Mauerkern 15 Lehm mit Stroh (tools/bruchstoffe.py)
 # Bildnummern wie in tools/blender/stoffe.py: 0 balken 1 putz 2 reet 3 stein 4 bretter 5 schindel 6 glas 7 leinen 8 ziegel 9 schiefer 10 quader 11 altes Holz
 # Bild -> [Stärke in m, Bild des Kerns, Tönung des Kerns, Rauheit der Kante in m]
-const KERN := {0: [0.14, 4, Color(0.86, 0.74, 0.62), 0.05], 1: [0.24, 1, Color(0.62, 0.52, 0.42), 0.09], 2: [0.30, 2, Color(0.72, 0.67, 0.55), 0.12], 3: [0.42, 3, Color(0.80, 0.76, 0.70), 0.14], 4: [0.07, 4, Color(0.86, 0.76, 0.66), 0.06], 5: [0.11, 4, Color(0.95, 0.74, 0.52), 0.07], 7: [0.0, 7, Color.WHITE, 0.0], 6: [0.03, 6, Color(0.6, 0.7, 0.7), 0.01], 8: [0.13, 8, Color(0.95, 0.70, 0.55), 0.07], 9: [0.14, 3, Color(0.62, 0.62, 0.66), 0.08], 10: [0.55, 3, Color(0.85, 0.82, 0.76), 0.18], 11: [0.10, 4, Color(0.80, 0.62, 0.44), 0.06]}
+const KERN := {0: [0.14, 12, Color(0.92, 0.84, 0.74), 0.06], 1: [0.24, 15, Color(1.0, 0.96, 0.90), 0.09], 2: [0.30, 2, Color(0.72, 0.67, 0.55), 0.12], 3: [0.42, 14, Color(0.96, 0.92, 0.86), 0.15], 4: [0.07, 12, Color(1.0, 0.94, 0.86), 0.07], 5: [0.11, 12, Color(1.0, 0.86, 0.72), 0.07], 7: [0.0, 7, Color.WHITE, 0.0], 6: [0.03, 6, Color(0.6, 0.7, 0.7), 0.01], 8: [0.13, 8, Color(0.95, 0.70, 0.55), 0.07], 9: [0.14, 13, Color(0.72, 0.76, 0.84), 0.07], 10: [0.42, 14, Color(0.96, 0.94, 0.90), 0.14], 11: [0.13, 12, Color(0.74, 0.68, 0.62), 0.07]}
 # Dinge ohne Bildnummer: [Stärke als Anteil der Größe, Bild des Kerns, Tönung, Rauheit]
-const DINGE := {"holz": [0.05, 4, Color(0.98, 0.84, 0.68), 0.030], "stein": [0.22, 3, Color(0.86, 0.83, 0.78), 0.05], "ton": [0.035, 1, Color(0.78, 0.44, 0.28), 0.012], "knochen": [0.05, 1, Color(0.95, 0.90, 0.78), 0.01], "stroh": [0.20, 2, Color(1.0, 0.86, 0.55), 0.05], "sack": [0.09, 7, Color(0.80, 0.68, 0.50), 0.02], "metall": [0.04, 3, Color(0.35, 0.34, 0.34), 0.01]}
+const DINGE := {"holz": [0.05, 12, Color(1.0, 0.95, 0.88), 0.045], "stein": [0.22, 13, Color(0.96, 0.93, 0.88), 0.05], "ton": [0.035, 1, Color(0.78, 0.44, 0.28), 0.012], "knochen": [0.05, 1, Color(0.95, 0.90, 0.78), 0.01], "stroh": [0.20, 2, Color(1.0, 0.86, 0.55), 0.05], "sack": [0.09, 7, Color(0.80, 0.68, 0.50), 0.02], "metall": [0.04, 3, Color(0.35, 0.34, 0.34), 0.01]}
 
 static func _ort(p: Vector3) -> Vector3i: return Vector3i((p * 256.0).round())
 # Zusammenhängende Schalen finden: je Dreieck [Nummer der Schale], je Schale ob offen und wie groß
@@ -76,7 +77,7 @@ static func kern(tris: Array, s: float, art: String, gross: float) -> Array:
 static var _klein := {}
 static func brocken(art: String, i: int) -> ArrayMesh:
 	var k := art + str(i); if _klein.has(k): return _klein[k]
-	var r := RandomNumberGenerator.new(); r.seed = hash(k); var o: Array = {"stein": [3, Color(0.84, 0.80, 0.74)], "lehm": [1, Color(0.66, 0.56, 0.46)], "holz": [4, Color(0.86, 0.74, 0.62)], "stroh": [2, Color(0.84, 0.77, 0.60)], "ziegel": [8, Color(0.95, 0.72, 0.58)]}[art]
+	var r := RandomNumberGenerator.new(); r.seed = hash(k); var o: Array = {"stein": [13, Color(0.92, 0.88, 0.82)], "lehm": [15, Color(1.0, 0.95, 0.88)], "holz": [12, Color(1.0, 0.92, 0.82)], "stroh": [2, Color(0.84, 0.77, 0.60)], "ziegel": [8, Color(0.95, 0.72, 0.58)]}[art]
 	var g: Vector3 = {"holz": Vector3(0.5, 0.05, 0.09), "stroh": Vector3(0.4, 0.05, 0.22), "ziegel": Vector3(0.12, 0.025, 0.16)}.get(art, Vector3(0.17, 0.12, 0.15)); var p := []
 	for z in [-1, 1]: for y in [-1, 1]: for x in [-1, 1]: p.append(Vector3(x * r.randf_range(0.55, 1.0), y * r.randf_range(0.55, 1.0), z * r.randf_range(0.55, 1.0)) * g)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)

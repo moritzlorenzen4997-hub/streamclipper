@@ -16,6 +16,8 @@ var _blink := 2.0
 var redet := false
 var hand: BoneAttachment3D
 var mensch := false
+var tuch: MeshInstance3D       # Umhang, weht mit dem Tempo
+var _tz := 0.0
 # Schrittlänge passend zum Weg: natürliches Tempo je Gangart (tools/gang_messen.gd), damit Füße nicht über den Boden rutschen
 static var gangarten := {}
 var _gang := {}
@@ -159,6 +161,7 @@ func schritt(dt: float, d := 0.0) -> void:
 	_acc += dt; var takt := 0.0 if d < 16.0 else 0.05 if d < 32.0 else 0.11 if d < 60.0 else 0.25
 	if takt < 0.25 and d > 0.0 and _acc < 0.25 and not _im_bild(): return
 	if _acc < takt: return
+	if tuch and is_instance_valid(tuch) and d < 45.0: _tz = lerpf(_tz, -clampf(_gv * 0.11, 0.0, 0.62), 1.0 - exp(-_acc * 5.0)); tuch.set_instance_shader_parameter("zug", Color(sin(Time.get_ticks_msec() * 0.0013 + get_instance_id() % 7) * 0.03, 0, _tz, 1))
 	if not _rk.is_empty():
 		for k in _rk: sk.set_bone_pose_rotation(k[0], k[1])
 		_rk.clear()
@@ -171,7 +174,8 @@ func schritt(dt: float, d := 0.0) -> void:
 			ap.speed_scale = clampf(_gv / (float(_gang[akt]) * gr), 0.45, 1.75)
 	else: _go = global_position; _gv = -1.0
 	if not _hieb.is_empty(): _rhythmus(_acc)
-	ap.advance(_acc); hub(_acc); if _tuch_da: _tuch(_acc)
+	ap.advance(_acc); if d > 0.0 and d < 17.0 and _gv > 0.4: _tritte()
+	hub(_acc); if _tuch_da: _tuch(_acc)
 	if _rv != Vector2.ZERO or _ruck != Vector2.ZERO: _feder(_acc)
 	fleck.visible = fleck_an and not has_meta("gm") and d < 45.0
 	if fleck.visible: var o := fleck.get_parent_node_3d().global_position; fleck.global_position = Vector3(o.x, W.H(o.x, o.z) + 0.06, o.z); var n := Vector3.UP if W.kerker else W.nrm(o.x, o.z); fleck.global_basis = Basis(Quaternion(Vector3.UP, n))
@@ -181,6 +185,20 @@ func schritt(dt: float, d := 0.0) -> void:
 		kopf.set_blend_shape_value(0, move_toward(kopf.get_blend_shape_value(0), maxf(0.0, sin(t * 17.0) * 0.5 + sin(t * 27.0 + 1.0) * 0.4 + 0.25) if redet else 0.0, _acc * 12.0))
 	_acc = 0.0
 
+var _fk := []; var _fy := []; var _fu := [true, true]
+func _tritte() -> void:
+	if _fk.is_empty():
+		for p in [["foot_L", "foot_R"], ["b13", "b16"]]: if sk.find_bone(p[0]) >= 0: _fk = [sk.find_bone(p[0]), sk.find_bone(p[1])]; break
+		if _fk.is_empty(): _fk = [-1]
+	if _fk[0] < 0: _huf(); return
+	for i in 2:
+		var o := sk.get_bone_global_pose(_fk[i]).origin; var g := sk.get_bone_global_pose(_fk[1 - i]).origin; var tief := o.y < g.y - 0.03
+		if tief and not _fu[i]: var p := sk.global_transform * o; Ton.schritt(Ton.untergrund(p), _gv > 2.6, p, clampf(float(get_meta("gross", 1.0)), 0.8, 2.2))
+		if tief: _fu[i] = true
+		elif o.y > g.y + 0.03: _fu[i] = false
+var _hu := 0.0
+func _huf() -> void:      # Tiere: leise nach Weg
+	_hu += _gv * 0.016; if _hu > 0.55 * maxf(0.7, float(get_meta("gross", 1.0))): _hu = 0.0; if _gv > 1.2: Ton.schritt(Ton.untergrund(global_position), false, global_position, 0.7)
 static func ding(modell: String) -> Mesh:
 	if not dinge.has(modell): var s: Node = load("res://assets/dinge/" + modell + ".gltf").instantiate(); dinge[modell] = s.find_children("*", "MeshInstance3D", true, false)[0].mesh; s.free()
 	return dinge[modell]

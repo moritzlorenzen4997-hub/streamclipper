@@ -20,7 +20,6 @@ var fluch := 0.0
 var brand := 0.0
 var letzter := 0.0
 var wackel := 0.0
-var schritt_t := 0.0
 var umhang: ShaderMaterial
 var flamme: ShaderMaterial
 var flm: Node3D
@@ -43,7 +42,7 @@ var dreh := 0.0             # Körperdrehung beim Rundumschlag
 
 func _init(haupt: Haupt) -> void:
 	h = haupt; fig = Figur.neu("alt/held"); add_child(fig); kam = Camera3D.new(); kam.fov = 64; kam.near = 0.1; kam.far = 6500; h.add_child(kam)
-	var fein := func(q: int) -> void: for m in fig.netze: m.lod_bias = [0.06, 0.09, 0.25][q]
+	var fein := func(q: int) -> void: for m in fig.netze: m.lod_bias = [0.10, 0.22, 0.6][q] if m.name == "Umhang" else [0.06, 0.09, 0.25][q]
 	fein.call(h.u.qual); h.u.detail.connect(fein)
 	for m in fig.netze:
 		if m.name == "Umhang":
@@ -198,8 +197,6 @@ func schritt(dt: float, e: Dictionary) -> void:
 	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15)
 	var echt := (position - alt).length() / maxf(dt, 0.001); if st not in ["schlag", "magie"]: dreh = 0.0
 	fig.rotation.y = yaw + dreh
-	schritt_t += minf(echt, 9.0) * dt
-	if schritt_t > 1.55 and st == "frei": schritt_t = 0.0; Ton.schritt("wasser" if tief > 0.02 else "stein" if h.kerker or W.mask(position.x, position.z, 1) > 0.4 else "erde" if W.mask(position.x, position.z, 0) > 0.4 else "gras", laufart == "renn"); if tief > 0.02: h.fx("platsch", Vector3(position.x, W.wasser(position.x, position.z) + 0.05, position.z))
 	fig.schritt(dt, 0.0); _beine(dt, tempo if echt > tempo * 0.4 else 0.0); _arme(dt)
 	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); _flieh = lerpf(_flieh, clampf(absf(angle_difference(_yalt, fig.rotation.y)) / maxf(dt, 0.001) * 0.035, 0.0, 0.42), minf(1.0, dt * 7.0)); _yalt = fig.rotation.y; umhang.set_shader_parameter("flieh", _flieh); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
 	flamme.set_shader_parameter("kraft", (0.75 if S.waffe().m == "" else 0.5) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
@@ -277,7 +274,7 @@ func _beine(dt: float, v: float) -> void:
 			if f.fest and Vector2(f.p.x - w.x, f.p.z - w.z).length() < 0.20: w = f.p
 			else: w = f.w.lerp(w, minf(1.0, dt * 14.0)); f.fest = Vector2(f.w.x - w.x, f.w.z - w.z).length() < 0.012; hebt = 0.0 if f.fest else 0.035; f.p = w
 		elif ph < beta:
-			if not f.fest: f.fest = true; f.p = position + spur_ + vor * (halb - ph * L)
+			if not f.fest: f.fest = true; f.p = position + spur_ + vor * (halb - ph * L); _tritt(f.p, v)
 			w = f.p; var q := ph / beta; neig = -0.28 * (1.0 - smoothstep(0.0, 0.18, q)) + 0.75 * smoothstep(0.62, 1.0, q); hebt = 0.10 * smoothstep(0.62, 1.0, q)
 			if Vector2(w.x - position.x, w.z - position.z).length() > 0.72: f.fest = false; w = position + spur_ + vor * clampf(vor.dot(w - position), -0.6, 0.6)
 		else:
@@ -294,6 +291,21 @@ func _beine(dt: float, v: float) -> void:
 		var n := Vector3.UP if W.kerker else W.nrm(ziele[i][3].x, ziele[i][3].z); var lok := (inv.basis * n).normalized(); var fb := Basis(Quaternion(Vector3.UP, lok.slerp(Vector3.UP, clampf(ziele[i][2] * 6.0, 0.0, 1.0)).normalized())) * Basis(Vector3.RIGHT, ziele[i][1])
 		_glied("b0", ["b11", "b12", "b13"] if i == 0 else ["b14", "b15", "b16"], ziele[i][0], Vector3(0.10 * (1 if i == 0 else -1), 0, 1), fb, _bw, 0.42, 0.41)
 var _senk := 0.0
+# Der Fuß setzt auf: Klang nach Untergrund, dazu Staub, Schnee oder Spritzer
+func _tritt(p: Vector3, v: float) -> void:
+	var g := Ton.untergrund(p); Ton.schritt(g, v > 4.0)
+	if g == "wasser": h.fx("platsch", Vector3(p.x, W.wasser(p.x, p.z) + 0.05, p.z))
+	elif v > 4.0 and not W.kerker: _wirbel(p, g)
+var _staub := []; var _staubn := 0
+const STAUB := {"erde": Color(0.46, 0.38, 0.28, 0.34), "kies": Color(0.50, 0.46, 0.40, 0.34), "stein": Color(0.5, 0.48, 0.45, 0.12), "schnee": Color(0.95, 0.97, 1.0, 0.5), "gras": Color(0.40, 0.42, 0.26, 0.10)}
+func _wirbel(p: Vector3, g: String) -> void:
+	if _staub.is_empty():
+		for i in 4:
+			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 0.9; c.amount = 5; c.lifetime = 0.75; c.direction = Vector3.UP; c.spread = 65.0; c.initial_velocity_min = 0.25; c.initial_velocity_max = 0.9; c.gravity = Vector3(0, -0.5, 0); c.damping_min = 0.8; c.damping_max = 1.4; c.angle_max = 360.0; c.scale_amount_min = 0.5; c.scale_amount_max = 1.2
+			var k := Curve.new(); k.add_point(Vector2(0, 0.35)); k.add_point(Vector2(1, 1.0)); c.scale_amount_curve = k; var gr := Gradient.new(); gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); c.color_ramp = gr
+			var q := QuadMesh.new(); q.size = Vector2(0.42, 0.42); var m := StandardMaterial3D.new(); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = h.wetter._qualm(); m.vertex_color_use_as_albedo = true; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; q.material = m; c.mesh = q; c.cast_shadow = 0; c.layers = 4; c.local_coords = false; h.add_child(c); _staub.append(c)
+	if not STAUB.has(g) or h.u.regen > 0.3 and g != "schnee": return
+	var c: CPUParticles3D = _staub[_staubn % 4]; _staubn += 1; c.color = STAUB[g]; c.position = p + Vector3(0, 0.05, 0); c.restart()
 
 var seite := 1.0
 var leiche: Tod = null

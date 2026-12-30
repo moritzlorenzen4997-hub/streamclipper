@@ -2,7 +2,7 @@ shader_type spatial;
 // Innenräume: alles Feste in einem Netz. UV2.x = Bildnummer, UV2.y = Leuchten (>0 eigenes, <0 Tageslicht im Fenster), COLOR.a = Umgebungsschatten
 render_mode cull_back;
 uniform sampler2DArray farbe : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray relief : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 fenster = vec3(0.6, 0.7, 0.9);
 varying flat float bild; varying flat float glut;
 void vertex() { bild = floor(UV2.x + 0.5); glut = UV2.y; }

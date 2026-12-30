@@ -1,7 +1,7 @@
 class_name Wesen extends Node3D
 # Gegner und Tiere
 const ART := {
-	"gauner": {"n": "Gauner", "m": ["menschen/m_gauner1", "menschen/m_gauner2", "menschen/m_gauner3", "menschen/m_gauner4"], "hp": 48, "d": 9, "v": 4.0, "r": 2.1, "au": 0.95, "xp": 15, "mensch": 1, "waffe": ["w_schwert", "w_axt", "w_keule", "w_dolch"], "schild": 0.4, "beute": {"leder": 0.3, "eisen": 0.35, "kohle": 0.2}},
+	"gauner": {"n": "Gauner", "m": ["menschen/m_gauner1", "menschen/m_gauner2", "menschen/m_gauner3", "menschen/m_gauner4", "menschen/m_bauer1", "menschen/m_bauer4", "menschen/m_bauer5", "menschen/m_bauer7", "menschen/m_schmied"], "hp": 48, "d": 9, "v": 4.0, "r": 2.1, "au": 0.95, "xp": 15, "mensch": 1, "waffe": ["w_schwert", "w_axt", "w_keule", "w_dolch"], "schild": 0.4, "beute": {"leder": 0.3, "eisen": 0.35, "kohle": 0.2}},
 	"brand": {"n": "Brandwerfer", "zone": "feuer", "kugel": "feuer", "m": ["menschen/m_gauner4", "menschen/m_gauner3"], "hp": 38, "d": 11, "v": 3.4, "r": 2.0, "au": 0.95, "xp": 17, "mensch": 1, "waffe": ["w_stab"], "wurf": 1, "beute": {"kohle": 0.7, "glut": 0.12}},
 	"skelett": {"n": "Skelett", "zone": "asche", "m": ["alt/skelett", "alt/skelett2", "alt/skelett3"], "hp": 42, "d": 10, "v": 3.0, "r": 2.2, "au": 0.9, "xp": 15, "fluch": 0.3, "beute": {"essenz": 0.3, "eisen": 0.25}},
 	"ranke": {"n": "Rankenmonster", "zone": "gift", "seil": "ranke", "m": ["alt/ranke"], "hp": 55, "d": 11, "v": 0.0, "r": 3.2, "au": 1.0, "xp": 16, "wurf": 1, "h": 1.6, "gr": 1.25, "beute": {"ranke": 0.9, "blume": 0.4}},
@@ -76,6 +76,7 @@ var leiche: Tod = null      # treibt die Figur nach dem Tod
 var starr := 0.0            # Trefferstopp
 var taumel := 0.36
 var modell := ""
+static var _letzt := {}      # nie zweimal hintereinander dieselbe Kleidung
 var _von = null
 var _wucht := 0.0
 var stufe := 1
@@ -101,7 +102,7 @@ var konter := false          # nach einer Parade folgt sofort der Gegenstoß
 func koerper_() -> String: return "knochen" if "skelett" in modell else "stein" if "golem" in modell else "ranke" if "ranke" in modell else "asche" if "gloeckner" in modell else "mensch" if a.has("mensch") else "tier"
 
 func _init(haupt: Haupt, k: String, p: Vector3) -> void:
-	h = haupt; art = k; tak = Taktik.new(self); a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[randi() % a.m.size()]; fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
+	h = haupt; art = k; tak = Taktik.new(self); a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[(_letzt.get(k, randi()) + 1 + randi() % maxi(1, a.m.size() - 1)) % a.m.size()]; _letzt[k] = a.m.find(modell); fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
 	mhp = float(a.hp) * (1.7 if boss() else 1.0); hp = mhp; setz_stufe(int(h.kerker.th.get("st", 1)) + randi_range(-2, 0) if h.kerker and "th" in h.kerker else W.stufe(p.x, p.z) + (randi_range(-1, 1) if not boss() else 1)); cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): waffe_ = a.waffe[randi() % a.waffe.size()]; fig.gib(waffe_)
 	if a.has("ton"): _toene()
@@ -113,6 +114,7 @@ func _init(haupt: Haupt, k: String, p: Vector3) -> void:
 				var q = m.mesh.surface_get_material(s)
 				if q is BaseMaterial3D and k in ["golem", "koloss", "skelett", "ranke", "rankenmutter", "gloeckner", "alter"]: q.vertex_color_use_as_albedo = true
 				if q is BaseMaterial3D and q.resource_name == "M_glut": q.emission_energy_multiplier = 2.4
+	Tracht.gegner(fig, k, modell, W.ORD[W.zone(p.x, p.z)] if h.kerker == null else String(h.kerker.th.get("z", W.ORD[W.zone(h.oben.x, h.oben.z)])), stufe, elite, boss(), h.u)
 	fig.spiel(_steh())
 
 # Eigene Färbung, damit Endgegner aus demselben Modell verschieden aussehen

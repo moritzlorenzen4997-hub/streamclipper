@@ -280,3 +280,5 @@ func schritt(dt: float) -> void:
 		if a > 0.7:
 			if not f.hit and p.distance_to(welt(f.c.x, f.c.y)) < 1.5: f.hit = true; h.held.schaden(14.0, p); Ton.spiel("klirr")
 		else: f.hit = false
+
+func tritt(_p: Vector3) -> String: return {"pflaster": "stein", "dunkel": "stein", "asche": "kies", "wald": "erde", "erde": "erde", "matsch": "erde", "sand": "erde", "wiese": "gras", "schnee": "schnee"}.get(th.get("boden", ""), "stein")

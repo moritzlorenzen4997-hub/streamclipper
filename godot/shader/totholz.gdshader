@@ -6,7 +6,8 @@ uniform sampler2D bild : source_color, filter_linear_mipmap, repeat_enable; unif
 uniform float weit = 100.0; uniform float laub = 0.0; global uniform vec4 windf;
 varying float aus; varying float vari; varying float trist; varying float schnee; varying vec3 ob;
 float ha(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void vertex() {
+uniform float schnitt = -1000.0; // gefällt: der Stamm endet hier
+void vertex() { VERTEX.y = max(VERTEX.y, schnitt);
 	vec3 o = MODEL_MATRIX[3].xyz; trist = smoothstep(20.0, -60.0, o.x) * smoothstep(20.0, -60.0, o.z) * (1.0 - frost(o.z)); schnee = frost(o.z); vari = ha(floor(o.xz)); aus = smoothstep(weit - 12.0, weit, distance(o.xz, CAMERA_POSITION_WORLD.xz));
 	if (aus >= 0.999) { VERTEX = vec3(0.0); } else {
 	float h = max(0.0, (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - o.y); float t = TIME * windf.z; float r = length(VERTEX.xz);

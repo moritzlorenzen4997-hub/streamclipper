@@ -41,7 +41,7 @@ static func _bau(q: Vector2i) -> void:
 		var da := {}
 		for z in [Vector2(0, 0), Vector2(8, 0), Vector2(0, 8), Vector2(8, 8), Vector2(11.9, 11.9), Vector2(11.9, 0), Vector2(0, 11.9)]:
 			for k in W.hind(Vector2i(floori((o.x + z.x) / 8.0), floori((o.z + z.y) / 8.0))):
-				var kid := Vector2(k[0], k[1]); if da.has(kid): continue
+				var kid := Vector2(k[0], k[1]); if da.has(kid) or k[2] <= 0.0: continue      # abgeschaltetes Hindernis
 				da[kid] = true; var ho: float = k[5]; var y := W.HL(k[0], k[1]); var hy := minf(ho, 8.0) * 0.5 + 0.5
 				if k[3] == 0:
 					var s := P.cylinder_shape_create(); P.shape_set_data(s, {"radius": k[2], "height": hy * 2.0}); P.body_add_shape(id, s, Transform3D(Basis(), Vector3(k[0], y + hy - 1.0, k[1]) - o)); fo.append(s)

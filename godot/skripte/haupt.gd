@@ -92,7 +92,7 @@ func _rundgang() -> void:
 		for g in [[18, 4, ""], [20, 0, ""], [21, 0, ""], [18, 6, "alegreya-700"]]: var l0: Label = ui.St.text(sch, ab_, g[0], Color.WHITE, g[2], false); l0.add_theme_constant_override("outline_size", g[1]); l0.scale = Vector2.ONE * 0.2
 		l.append(sch)
 		var dn := 0; for k in Figur.dinge: var m := MeshInstance3D.new(); m.mesh = Figur.dinge[k]; schau.add_child(m); m.position = p + Vector3((dn % 12 - 6) * 0.7, 1.0, 4.0 + dn / 12 * 0.6); dn += 1
-		var vb := Node3D.new(); schau.add_child(vb); vb.position = p + Vector3(-5, 0, 4); Tod.vorwaermen(vb)
+		var vb := Node3D.new(); schau.add_child(vb); vb.position = p + Vector3(-5, 0, 4); Tod.vorwaermen(vb); var vt := Node3D.new(); schau.add_child(vt); vt.position = p + Vector3(0, 1.6, 9); Tracht.vorwaermen(vt, u)
 		for k in _TREFF: k.call(l)
 		for a in ["blut", "funken", "saft", "staub", "heil", "platsch", "seele", "schatten", "feuer"]: fx(a, p + Vector3(0, 1, 3))
 		for d in [{"art": "truhe", "id": "x"}, {"art": "brett", "id": "x"}, {"art": "eingang", "id": "hoehle"}, {"art": "eingang", "id": "grab"}, {"art": "eingang", "id": "krypta"}, {"art": "eingang", "id": "mine"}, {"art": "mond", "id": "x"}, {"art": "pflanze", "id": "x"}, {"art": "ei", "id": "kreis"}]: d["p"] = p + Vector3(-3, 0, 6); _baue(d); l.append(d.n3)
@@ -137,7 +137,7 @@ func beginne(neu: bool, gemacht := false) -> void:
 	var p: Array = S.d.pos; var z = W.dorf("E")
 	if p.size() == 3: held.setz(Vector3(p[0], 0, p[1]), p[2])
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
-	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben)
+	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben); Lager.stelle(self)
 	if S.d.hund or S.neben("funke") == 2: _hund(held.position)
 	Netz.los()
 	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
@@ -150,6 +150,19 @@ func sichern_bald() -> void: if _gleicht <= 0.0: _gleicht = 1.2
 func sichern() -> void:
 	_gleicht = 0.0; _alles_gleich()
 	var p := oben; S.d.pos = [p.x, p.z, held.yaw]; S.d.stunde = u.stunde; S.speichern()
+# Nach jedem geschafften Auftrag: eigener Speicherpunkt. Mehrere im selben Moment zählen einmal
+var _punkt := 0.0
+func checkpoint() -> void: if _punkt <= 0.0: _punkt = 1.6
+func _punkt_takt(dt: float) -> void:
+	if _punkt <= 0.0: return
+	_punkt -= dt; if _punkt > 0.0: return
+	if zustand in ["titel", "tot"] or held.st == "tod": return
+	sichern_vor(); S.punkt(); S.sag("Checkpoint gesichert")
+func sichern_vor() -> void: _gleicht = 0.0; _alles_gleich(); S.d.pos = [oben.x, oben.z, held.yaw]; S.d.stunde = u.stunde
+func punkt_laden() -> void:
+	ui.zu(); if kerker: _raus()
+	if not S.punkt_laden(): S.sag("Noch kein Checkpoint."); return
+	ui.blende(); beginne(false); S.sag("Letzter Checkpoint", "gross")
 func _notification(w: int) -> void:
 	if held == null or not bereit: return
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -168,7 +181,9 @@ func held_tot() -> void:
 	if kerker: _raus()
 	var b = null; var bd := 1e9
 	for z in W.info.zonen + [{"id": "H", "v": [0, 0], "dorf": "Kreuzweg"}]: var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); if d < bd: bd = d; b = z
-	_leere(); ui.blende(); held.setz(_platz(Vector3(b.v[0] + 8, 0, b.v[1] + 20))); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", "Kreuzweg"), v]); sichern()
+	# Aufwachen am letzten Checkpoint oder im nächsten Ort, je nachdem, was näher liegt
+	var wo := Vector3(b.v[0] + 8, 0, b.v[1] + 20); var pk = S.d.get("punkt"); var cp: bool = pk != null and Vector2(pk[0][0] - held.position.x, pk[0][1] - held.position.z).length() < bd; if cp: wo = Vector3(pk[0][0], 0, pk[0][1])
+	_leere(); ui.blende(); held.setz(_platz(wo)); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag(("Du wachst am letzten Checkpoint auf. %d Gold fehlen." % v) if cp else "Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", "Kreuzweg"), v]); sichern()
 func splitter() -> int:
 	var n := 0; for z in S.ZID: if int(S.d.q[z]) >= 4: n += 1
 	return n
@@ -425,7 +440,7 @@ func haupt_schritt(z: String, gierig := false) -> void:
 		if gierig: S.ruf(-3); S.gold(20)
 		else: S.ruf(2)
 		Ton.spiel("quest"); S.sag(S.g.auftrag[z].name, "gross")
-	elif int(d.q[z]) == 3: d.q[z] = 4; S.gold(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von %d" % [splitter(), S.ZID.size()], "gross"); if S.g.auftrag[z].has("weiter"): S.sag(S.g.auftrag[z].weiter, "auftrag")
+	elif int(d.q[z]) == 3: checkpoint(); d.q[z] = 4; S.gold(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von %d" % [splitter(), S.ZID.size()], "gross"); if S.g.auftrag[z].has("weiter"): S.sag(S.g.auftrag[z].weiter, "auftrag")
 	sichern()
 func _neben_rede(k: String, s: int, a) -> void:
 	if s == 0 and a != null and int(a) == 1: S.d.s[k] = 1; S.d["folge"] = k; Ton.spiel("quest"); S.sag(S.g.neben[k].n, "gross")
@@ -434,6 +449,7 @@ func _neben_rede(k: String, s: int, a) -> void:
 		S.gold(45); S.ruf(6); S.erfahrung(50); Ton.spiel("level"); var t = S.g.neben[k].get("tal")
 		if t: S.d.tal.append(t); S.sag("Talisman: %s" % S.g.talisman[t][0], "gross")
 		if k == "funke": S.d.hund = true; _hund(held.position); S.sag("Funke folgt dir jetzt", "gross")
+		checkpoint()
 	sichern()
 func gnade(w: Wesen) -> void:
 	await get_tree().create_timer(0.7).timeout
@@ -449,7 +465,7 @@ func _gnade_wahl(w, frei: bool) -> void:
 
 # ── Tod und Beute ──
 func _boss_tat(art: String) -> void:
-	for q in S.ZID: if S.g.auftrag[q].boss[0] == art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); sichern_bald()
+	for q in S.ZID: if S.g.auftrag[q].boss[0] == art and int(S.d.q[q]) == 2: S.d.q[q] = 3; Ton.spiel("level"); S.sag(S.g.auftrag[q].ret, "auftrag"); S.sag({"E": "Die Bande ist zerschlagen", "B": "Die Wurzeln schweigen", "D": "Die Glocke schweigt", "S": "Der Koloss ist Stein", "F": "Die Krone ist zerbrochen"}[q], "gross"); checkpoint()
 func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	var z: String = W.ORD[W.zone(oben.x, oben.z)]
 	if w.platz != null: S.d.get_or_add("weg", {})[w.platz] = int(S.d.tag) + 1
@@ -466,7 +482,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if w.art == "skelett": S.neben_plus("wache"); gleich(fx.bind("seele", mitte))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
 	gleich(_boss_tat.bind(w.art))
-	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); sichern_bald()
+	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); checkpoint()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
 func _beute(w: Wesen) -> void:
@@ -699,6 +715,7 @@ func handle(d: Dictionary) -> void:
 		"ausgang": _raus()
 		"tuer": Innen.klopf(self, d)
 		"innen": kerker.nutze(d)
+		"lager": d.n3.nutze()
 		"mond": s.bluete.append(d.id); _weg(d); fx("heil", d.p); S.haupt_plus("B"); if randf() < 0.6: var w := setze("ranke", _platz(d.p + Vector3(4, 0, 2))); w.st = "jagd"; w.zorn = 9
 		"laterne": if not d.id in s.lampen: s.lampen.append(d.id); d.l.queue_free(); d.n3.queue_free(); d.erase("n3"); fx("seele", d.p + Vector3(0, 2, 0)); Ton.spiel("bell", 0.5); S.haupt_plus("D"); for i in 2: var w := setze("skelett", _platz(d.p + Vector3(6 - i * 11, 0, 5))); w.st = "jagd"; w.zorn = 14
 		"sturm": if not d.id in s.steine: s.steine.append(d.id); d.n3.queue_free(); d.erase("n3"); u.blitz = 1.0; Ton.spiel("thunder"); held.wackel = 1.0; S.haupt_plus("S")
@@ -947,12 +964,14 @@ func _orte() -> void:
 
 # ── Takt ──
 func _process(dt: float) -> void:
+	_punkt_takt(dt)
 	dt = _glatt(dt); zeit += dt; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false, "aktion": false, "pause": false, "karte": false}
 	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; held.schritt(dt, leer); u.schritt(dt, held.position); Ton.lage({"titel": true}, dt); stimmung.schritt(dt); return
 	held.kdist = 4.0; if zustand == "menue": u.schritt(0.0, held.position); return
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
+	if e.get("lager", false): Lager.bau(self)
 	if kerker == null and _evort.distance_squared_to(held.position) > 625.0: _ev_takt()      # nach einem Sprung sofort wissen, was hier steht
 	if _gleich.size(): (_gleich.pop_front() as Callable).call()
 	elif _gleicht > 0.0: _gleicht -= dt; if _gleicht <= 0.0: sichern()
@@ -1012,7 +1031,7 @@ func setz_takt(n: int) -> void: _taktn = clampi(n, 0, takte().size() - 1); Engin
 var _taktn := 0
 func _trifft(g: Dictionary, p: Vector3) -> bool:
 	if p.y < W.H(p.x, p.z) + 0.05 or (kerker != null and kerker.wand(p)): return true
-	if g.t > 0.05 and W.fest(p): return true
+	if g.t > 0.05 and W.fest(p, true): return true
 	if g.h:
 		for w in wesen:
 			if absf(w.position.x - p.x) > 3.0 or absf(w.position.z - p.z) > 3.0 or not w.lebt(): continue
@@ -1045,6 +1064,7 @@ func _flieg(dt: float) -> void:
 	for r in ringe.duplicate():
 		r.t += dt; if r.t >= r.d: ringe.erase(r); if r.e.is_valid(): r.e.call()
 func _klang(dt: float) -> void:
+	Ton.raumart("frei" if kerker == null else "hoehle" if not kerker is Innen else "halle" if kerker.typ in ["burg", "burgoben", "tempel", "halle", "gruft", "kapelle"] else "haus")
 	if kerker is Innen: kerker.klang(dt); return
 	var nah := 0.0; for l in u._nah: nah = maxf(nah, 1.0 - l[0] / 90.0)
 	_ufer_t -= dt

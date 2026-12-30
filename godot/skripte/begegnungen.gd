@@ -234,8 +234,9 @@ func _takt(dt: float) -> void:
 	for f in faelle.duplicate():
 		var fern: float = f.p.distance_to(p); if f.frei: for b in f.b: if is_instance_valid(b): fern = minf(fern, b.position.distance_to(p))
 		if fern > (115.0 if not f.x.has("weit") else float(f.x.weit)): _raeum(f); faelle.erase(f)
+	for i in range(reisende.size() - 1, -1, -1): if not is_instance_valid(reisende[i]): reisende.remove_at(i)
 	for r in reisende.duplicate():
-		if not is_instance_valid(r) or r.is_queued_for_deletion() or h.leute.get(r.id) != r: reisende.erase(r); continue
+		if r.is_queued_for_deletion() or h.leute.get(r.id) != r: reisende.erase(r); continue
 		var d: float = r.position.distance_to(p)
 		if d > 135.0 or (r.modus == "ab" and d > 60.0): _mensch_weg(r); reisende.erase(r); continue
 		if r.licht: r.licht.visible = r.lebt() and h.u.tag() < 0.35

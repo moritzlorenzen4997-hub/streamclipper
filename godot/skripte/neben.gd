@@ -180,7 +180,7 @@ static func _lohn(h: Haupt, k: String) -> void:
 	for x in l.get("stoff", {}): S.nimm(x, int(l.stoff[x]))
 	if l.has("einzig") and not S.hat_einzig(l.einzig): S.gib_einzig(l.einzig, stu); S.sag("%s erhalten!" % Rpg.EINZIG[l.einzig].n, "gross")
 	else: S.sag("%s: erledigt" % q[k].n, "gross")
-	h.sichern_bald()
+	h.checkpoint()
 
 # ── Aufbau in der Welt ──
 static func _gegner(h: Haupt, liste: Array, p: Vector3, weit: float, marke := "") -> Array:

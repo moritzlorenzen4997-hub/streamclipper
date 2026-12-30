@@ -288,8 +288,16 @@ func dorf(id: String) -> Dictionary:
 	return {}
 
 # Steckt der Punkt in einem Hindernis? Für Pfeile und Zauber (auch runde Stämme)
-func fest(p: Vector3) -> bool:
+# staemme: auch Baumstämme zählen (für Geschosse; Blicke und Wegsuche gehen daran vorbei)
+func fest(p: Vector3, staemme := false) -> bool:
 	if kerker: return kerker.wand(p)
+	if staemme:
+		var fi := _feld(Vector2i(int(floor(p.x / FELD)), int(floor(p.z / FELD))))
+		if fi >= 0:
+			for i in range(stamm_ab[fi], stamm_ab[fi + 1]):
+				var r := stamm[i * 3 + 2]; if r <= 0.0: continue
+				var ax := p.x - stamm[i * 3]; var az := p.z - stamm[i * 3 + 1]; var y := p.y - HL(stamm[i * 3], stamm[i * 3 + 1]); if y > clampf(r * 16.0, 2.5, 9.0): continue
+				var m := maxf(0.22, r * (1.15 if y < 1.0 else 1.0)) + 0.12; if ax * ax + az * az < m * m: return true
 	if not Sprengfels.da.is_empty() and Sprengfels.innen(p): return true
 	var l = gitter.get(Vector2i(int(floor(p.x / 8.0)), int(floor(p.z / 8.0))))
 	if l == null: return false

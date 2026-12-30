@@ -43,6 +43,7 @@ func _init(haupt: Haupt, e: Dictionary) -> void:
 	h = haupt; b = e; id = e.id; fig = Figur.neu("menschen/" + e.m, e.get("gr", 1.0)); add_child(fig); wache = e.get("beruf", "") == "wache"; geist = e.has("geist"); mhp = 130.0 if wache else 45.0; hp = mhp
 	if geist: fig.geist()
 	if wache: fig.gib("w_langschwert"); fig.gib("schild_%d" % (absi(hash(id)) % 8), "shield")
+	if not geist: Tracht.bewohner(fig, String(e.m), String(id), String(e.get("tal", e.get("z", W.ORD[W.zone(h.held.position.x, h.held.position.z)] if h.held else "E"))), wache, h.u)
 	yaw = randf() * TAU; plan(true)
 
 func lebt() -> bool: return not tot and not drin and not geist

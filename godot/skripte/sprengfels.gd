@@ -123,7 +123,7 @@ func _spreng(p: Vector3, r: float) -> bool:
 	for k in range(maxi(0, a.z), mini(2, b.z) + 1): for j in range(maxi(0, a.y), mini(1, b.y) + 1): for i in range(maxi(0, a.x), mini(2, b.x) + 1): _offen[Vector3i(i, j, k)] = true
 	if r < 1.0: for k in _offen.keys(): _offen.erase(k); _netz(k)
 	var l: Array = S.d.get_or_add("fels", {}).get_or_add(str(nr), []); var q := p - m; l.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), snappedf(q.z, 0.1), snappedf(r, 0.05)]); if l.size() > 90: l.pop_front()
-	h.fx("staub", p); if r >= 1.0: h.wetter._an(h.wetter._naechst("s", h.wetter.staub), p); h.wetter.truemmer(p, 0.0, Color(0.30, 0.28, 0.26)); Ton.bei("stein_zerfall", p, 1.0)
+	h.fx("staub", p); if r >= 1.0: h.wetter._an(h.wetter._naechst("s", h.wetter.staub), p); h.wetter.truemmer(p, 0.0, Color(0.30, 0.28, 0.26)); Ton.bei("bruch_stein", p, 1.0)
 	for i in mini(7, int(r * 2.5)): _brocken(p + Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)) * r * 0.5, randf_range(0.10, 0.12 + 0.09 * r), p)
 	if randf() < 0.12 * r: S.nimm(["eisen", "kohle", "silber"][mini(2, int(randf() * 2.3))], 1)
 	_statik = 0.25; Navi.neu(m); return true
@@ -141,7 +141,7 @@ static func hieb(p: Vector3, v: Vector3, n: float) -> bool:
 	if best == null:
 		var eng := 0.6; for y in [0.75, 1.45]: for i in range(1, 7): var a: Vector3 = p + Vector3(0, y, 0) + v * i * 0.25; var w: float = bei(p)._wert(a); if w < eng: eng = w; best = a
 	if best == null or not spreng(best, 0.72 + 0.12 * n): return false
-	bei(p).h.fx("funken", best - v * 0.3); Ton.bei("steinschlag", best, 0.7); return true
+	bei(p).h.fx("funken", best - v * 0.3); Ton.bei("hack_stein", best, 0.7); return true
 static var _steine := []
 func _brocken(p: Vector3, g: float, von: Vector3) -> void:
 	if _steine.is_empty():
@@ -167,6 +167,6 @@ func _halt() -> void:
 		var i := (e % a) * 2; var j := ((e / a) % b) * 2; var k := (e / (a * b)) * 2; n += 1
 		for z in 2: for y in 2: for x in 2: f[((k + z) * NY + j + y) * NX + i + x] = 1.0; buf.set_voxel_f(2.0, i + x, j + y, k + z, 1)
 		_offen[Vector3i(i, j, k) / 16] = true; if n % 3 == 1 and n < 40: _brocken(o + Vector3(i, j, k) * C, randf_range(0.25, 0.5), o + Vector3(i, j + 3, k) * C)
-	if n: Ton.bei("stein_zerfall", m, 1.0)
+	if n: Ton.bei("bruch_stein", m, 1.0)
 	for k in _offen.keys(): if k.x > 2 or k.y > 1 or k.z > 2: _offen.erase(k)
 static func raeumen() -> void: for n in da.values(): n.queue_free()

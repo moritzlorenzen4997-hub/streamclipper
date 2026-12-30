@@ -86,5 +86,5 @@ func schritt(dt: float) -> void:
 			var k: Koerper = e.ko
 			# Ruhende Nachbarn wecken, sobald etwas auf sie zurutscht; den Zusammenstoß rechnet Jolt
 			for f in nah: if f.ko == null and f.ab.origin.distance_squared_to(m) < pow(e.r + f.r + 0.25, 2.0): _wach(f)
-			k.schau(dt); if k.stoss > 1.6: Ton.spiel("holzstoss", clampf(k.stoss * 0.10, 0.1, 0.6))
+			k.schau(dt); if k.stoss > 1.6: Ton.spiel("klapper_holz", clampf(k.stoss * 0.10, 0.1, 0.6))
 			var n = h.u.knoten.get(e.nr); if n: n.transform = _lage(e)

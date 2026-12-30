@@ -1,5 +1,5 @@
 extends Node
-# Klänge, Musik, Umgebung und Gerätestimme. Alle Dateien erzeugt tools/klang.py.
+# Klänge, Musik, Umgebung und Gerätestimme. Dateien aus tools/klang.py und tools/aufnahmen.py (echte Aufnahmen).
 # Je Bild Ton.lage(...) rufen; geregelt wird hier in _process, höchstens alle 0,05 s.
 const PFAD := "res://assets/ton/"
 const UMG := ["wind", "regen", "feuer", "voegel", "grillen", "hoehle", "amb_wald", "amb_wiese", "amb_dunkel", "amb_sturm", "amb_dorf", "amb_nacht", "tornado", "lava", "wasser", "unheil", "herz"]
@@ -12,8 +12,11 @@ const EINZEL := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "
 const ERSATZ := {"thunder": ["donner_nah1", "donner_nah2"], "rumble": ["beben"], "step": ["schritt_erde1", "schritt_erde2", "schritt_erde3"]}
 const ALTLIED := {"musik0": "E", "musik1": "B", "musik2": "D", "musik3": "S"}
 const GEBIETE := ["E", "B", "D", "S", "H", "K"]
-const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf"]
-const VARIANTEN := {"gras": 3, "stein": 3, "erde": 3, "wasser": 2}
+const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf", "einsturz", "baum_reisst", "baum_auf"]
+const VARIANTEN := {"gras": 6, "stein": 4, "erde": 6, "holz": 4, "kies": 6, "schnee": 6}
+# Klänge mit mehreren Aufnahmen: nie zweimal dieselbe hintereinander
+const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6}
+const OBERFLAECHE := ["ui", "quest", "level", "gold"]      # Meldungen: gehen nicht durch Hall und Dämpfung
 const HOECHSTENS := 5            # gleichzeitig hörbare Umgebungsschleifen
 # Gelegentliche Geräusche je Umgebung
 const ZUFALL := {
@@ -55,20 +58,43 @@ var _wo := {"gebiet": "E", "tag": 1.0, "kerker": false, "dorf": false, "wasser":
 var _schritt_alt := {}
 var _laut_sortiert: Array = []
 
+# Mischpult: jede Gruppe mit eigenem Regler. Effekte haben Hall (Raum) und Dämpfung, die Umgebung nur Dämpfung.
+var hall: AudioEffectReverb
+var dumpf := {}                  # Bus -> Tiefpass
+var redet := false               # Gespräch: anderes tritt etwas zurück
+var _raumart := "frei"; var _nass := 0.0; var _cut := 20000.0; var _leiser := 1.0
+const RAUM := {"frei": [0.0, 0.2, 1.0], "haus": [0.13, 0.28, 0.75], "halle": [0.22, 0.62, 0.55], "hoehle": [0.30, 0.82, 0.35]}   # Anteil, Größe, Dämpfung der Höhen
+func _pult() -> void:
+	var A := AudioServer
+	for n in ["Effekte", "Umgebung", "Musik", "Oberfläche"]: A.add_bus(); A.set_bus_name(A.bus_count - 1, n); A.set_bus_send(A.bus_count - 1, "Master")
+	for n in ["Effekte", "Umgebung"]: var t := AudioEffectLowPassFilter.new(); t.cutoff_hz = 20000.0; t.resonance = 0.4; dumpf[n] = t; A.add_bus_effect(A.get_bus_index(n), t); A.set_bus_effect_enabled(A.get_bus_index(n), 0, false)
+	hall = AudioEffectReverb.new(); hall.wet = 0.0; hall.dry = 1.0; hall.hipass = 0.15; hall.predelay_msec = 22.0; A.add_bus_effect(A.get_bus_index("Effekte"), hall); A.set_bus_effect_enabled(A.get_bus_index("Effekte"), 1, false)
+	var g := AudioEffectHardLimiter.new(); g.ceiling_db = -0.8; g.pre_gain_db = 1.0; A.add_bus_effect(0, g)
+func raumart(a: String) -> void: _raumart = a
+func _pult_takt(dt: float) -> void:
+	var A := AudioServer; var r: Array = RAUM[_raumart]; var e := A.get_bus_index("Effekte"); var m := A.get_bus_index("Umgebung"); var f := 1.0 - exp(-dt * 3.0); var o: Dictionary = S.d.opt
+	_nass = lerpf(_nass, r[0], f); A.set_bus_effect_enabled(e, 1, _nass > 0.006)
+	if _nass > 0.006: hall.wet = _nass; hall.room_size = lerpf(hall.room_size, r[1], f); hall.damping = lerpf(hall.damping, r[2], f)
+	# Drinnen klingt draußen dumpf, durch die Wand hindurch
+	_cut = lerpf(_cut, 750.0 if _raumart in ["haus", "halle"] else 20000.0, f); dumpf.Umgebung.cutoff_hz = _cut; A.set_bus_effect_enabled(m, 0, _cut < 15000.0)
+	_leiser = move_toward(_leiser, 0.5 if redet else 1.0, dt * 2.0)
+	A.set_bus_volume_db(m, linear_to_db(maxf(0.0001, float(o.get("umg", 1.0)) * _leiser))); A.set_bus_volume_db(A.get_bus_index("Musik"), linear_to_db(_leiser)); A.set_bus_volume_db(e, linear_to_db(0.7 + 0.3 * _leiser)); A.set_bus_volume_db(A.get_bus_index("Oberfläche"), linear_to_db(maxf(0.0001, float(o.get("ui", 1.0)))))
+
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	for k in 10: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
-	for k in 10: var p := AudioStreamPlayer3D.new(); p.unit_size = 7; p.max_distance = 60; add_child(p); raum.append(p)
-	for n in UMG: var p := AudioStreamPlayer.new(); p.volume_db = -70; add_child(p); umg[n] = p; ziel[n] = 0.0; ist[n] = 0.0
+	process_mode = Node.PROCESS_MODE_ALWAYS; _pult()
+	for k in 12: var p := AudioStreamPlayer.new(); p.bus = "Effekte"; add_child(p); pool.append(p)
+	for k in 16: var p := AudioStreamPlayer3D.new(); p.unit_size = 7; p.max_distance = 60; p.bus = "Effekte"; p.panning_strength = 0.8; p.attenuation_filter_cutoff_hz = 9000.0; p.attenuation_filter_db = -14.0; add_child(p); raum.append(p)
+	for n in UMG: var p := AudioStreamPlayer.new(); p.bus = "Umgebung"; p.volume_db = -70; add_child(p); umg[n] = p; ziel[n] = 0.0; ist[n] = 0.0
 	for k in 2: fach.append(_fach())
 	kfach = _fach()
-	stich = AudioStreamPlayer.new(); add_child(stich)
+	stich = AudioStreamPlayer.new(); stich.bus = "Musik"; add_child(stich)
 func _fach() -> Dictionary:
-	var p := AudioStreamPlayer.new(); p.volume_db = -60; add_child(p); return {"p": p, "n": "", "v": 0.0, "mel": 0.0}
+	var p := AudioStreamPlayer.new(); p.bus = "Musik"; p.volume_db = -60; add_child(p); return {"p": p, "n": "", "v": 0.0, "mel": 0.0}
 
 # ── Laden ──
 func lade(n: String, schleife := false) -> AudioStream:
 	if ERSATZ.has(n): var l: Array = ERSATZ[n]; n = l[randi() % l.size()]
+	elif MEHR.has(n): n += str(_andere(n, MEHR[n]))
 	if not strom.has(n):
 		var pf := PFAD + n + ".ogg"
 		strom[n] = load(pf) if ResourceLoader.exists(pf) else null
@@ -85,6 +111,8 @@ func _stueck(n: String) -> AudioStreamSynchronized:
 	return strom[key]
 func vorladen() -> void:
 	for n in EINZEL: lade(n)
+	for n in MEHR: for k in MEHR[n]: lade(n + str(k + 1))
+	for n in VARIANTEN: for k in VARIANTEN[n]: for z in "gr": lade("schritt_%s_%s%d" % [n, z, k + 1])
 	for n in UMG: lade(n, true)
 	for n in GEBIETE: _stueck(n)
 	_stueck("kampf")
@@ -99,17 +127,38 @@ func _frei(l: Array) -> Node:
 func spiel(n: String, v := 1.0, tonh := 0.0) -> void:
 	var s := lade(n)
 	if s == null or laut() <= 0.001: return
-	var p: AudioStreamPlayer = _frei(pool); p.stream = s; p.volume_db = linear_to_db(maxf(0.0001, v * 0.7 * laut())); p.pitch_scale = 1.0 + tonh + randf_range(-0.05, 0.05); p.play()
+	var p: AudioStreamPlayer = _frei(pool); p.bus = "Oberfläche" if n in OBERFLAECHE else "Effekte"; p.stream = s; p.volume_db = linear_to_db(maxf(0.0001, v * 0.7 * laut())); p.pitch_scale = 1.0 + tonh + randf_range(-0.05, 0.05); p.play()
 func bei(n: String, o: Vector3, v := 1.0, tonh := 0.0) -> void:
 	var s := lade(n)
 	if s == null or laut() <= 0.001: return
-	var weit := n in WEIT or n == "thunder"
-	var p: AudioStreamPlayer3D = _frei(raum); p.stream = s; p.unit_size = 28.0 if weit else 7.0; p.max_distance = 220.0 if weit else 60.0; p.global_position = o; p.volume_db = linear_to_db(maxf(0.0001, v * laut())); p.pitch_scale = 1.0 + tonh + randf_range(-0.06, 0.06); p.play()
-func schritt(boden: String, lauf: bool) -> void:
-	if not VARIANTEN.has(boden): boden = "erde"
-	var c: int = VARIANTEN[boden]; var alt: int = _schritt_alt.get(boden, -1); var k := randi() % (c if alt < 0 else c - 1)
-	if alt >= 0 and k >= alt: k += 1
-	_schritt_alt[boden] = k; spiel("schritt_%s%d" % [boden, k + 1], 1.2 if lauf else 0.9, 0.04 if lauf else -0.03)
+	var weit := n in WEIT or n == "thunder"; var kam := get_viewport().get_camera_3d()
+	if kam and kam.global_position.distance_squared_to(o) > (48400.0 if weit else 3600.0): return
+	# Hinter einer Mauer: leiser und ohne Höhen
+	var zu := not weit and v > 0.25 and kam != null and _verdeckt(kam.global_position, o); if zu: v *= 0.6
+	var p: AudioStreamPlayer3D = _frei(raum); p.attenuation_filter_cutoff_hz = 1100.0 if zu else 9000.0; p.attenuation_filter_db = -26.0 if zu else -14.0; p.stream = s; p.unit_size = 28.0 if weit else 7.0; p.max_distance = 220.0 if weit else 60.0; p.global_position = o; p.volume_db = linear_to_db(maxf(0.0001, v * laut())); p.pitch_scale = 1.0 + tonh + randf_range(-0.06, 0.06); p.play()
+func _andere(n: String, c: int) -> int:
+	var alt: int = _schritt_alt.get(n, -1); var k := randi() % (c if alt < 0 else c - 1); if alt >= 0 and k >= alt: k += 1
+	_schritt_alt[n] = k; return k + 1
+func _verdeckt(a: Vector3, b: Vector3) -> bool:
+	var l := a.distance_to(b); if l < 4.0 or l > 45.0: return false
+	var n := mini(14, int(l / 0.8)); var t := 0; b.y = maxf(b.y, W.H(b.x, b.z) + 0.8)
+	for q in range(1, n): if W.fest(a.lerp(b, float(q) / n)): t += 1; if t > 1 or n < 6: return true
+	return false
+# Untergrund unter einem Fuß
+func untergrund(p: Vector3) -> String:
+	if W.kerker: return W.kerker.tritt(p) if W.kerker.has_method("tritt") else "stein"
+	if W.wasser(p.x, p.z) - W.HL(p.x, p.z) > 0.03: return "wasser"
+	if W.mask(p.x, p.z, 1) > 0.4: return "stein"
+	if p.z < W.FROST: return "schnee"
+	if W.mask(p.x, p.z, 0) > 0.4: return "kies" if W.mask(p.x, p.z, 0) > 0.75 else "erde"
+	return "gras"
+# Ein Fuß setzt auf. ort = null: der eigene Held; sonst räumlich an seiner Stelle
+func schritt(boden: String, lauf: bool, ort = null, schwer := 1.0) -> void:
+	var n: String = ("schritt_wasser%d" % _andere("wasser", 2)) if boden == "wasser" else "schritt_%s_%s%d" % [boden, "r" if lauf else "g", _andere(boden, VARIANTEN.get(boden, 6))]
+	var h := (0.03 if lauf else -0.02) - (schwer - 1.0) * 0.16
+	if ort == null:
+		spiel(n, 0.85 if lauf else 0.55, h); if randf() < (0.75 if lauf else 0.45): spiel("zeug", randf_range(0.10, 0.17) * (1.5 if lauf else 1.0))
+	else: bei(n, ort, (0.6 if lauf else 0.36) * schwer, h)
 func stinger(n: String) -> void:
 	var s := lade("stinger_" + n if ResourceLoader.exists(PFAD + "stinger_" + n + ".ogg") else n)
 	if s == null or laut() <= 0.001: return
@@ -156,7 +205,7 @@ func _neu_an() -> void: phase = "an"; phase_t = 0.0
 func _process(dt: float) -> void:
 	_takt += dt
 	if _takt < 0.05 or not S.d.has("opt"): return
-	var d := minf(_takt, 0.25); _takt = 0.0
+	var d := minf(_takt, 0.25); _takt = 0.0; _pult_takt(d)
 	_umgebung(d); _musik(d)
 	if _frisch > 0.0: _frisch -= d; _zufall(d)
 func _umgebung(dt: float) -> void:
@@ -165,7 +214,7 @@ func _umgebung(dt: float) -> void:
 	for n in UMG: if ziel[n] > 0.01: _laut_sortiert.append(ziel[n])
 	var schwelle := 0.01
 	if _laut_sortiert.size() > HOECHSTENS: _laut_sortiert.sort(); schwelle = _laut_sortiert[-HOECHSTENS]
-	var a := laut(); var f := minf(1.0, dt * 1.4)
+	var a := maxf(0.001, laut()); var f := minf(1.0, dt * 1.4)
 	for n in UMG:
 		var z: float = ziel[n] * a if ziel[n] >= schwelle else 0.0
 		var p: AudioStreamPlayer = umg[n]
@@ -242,4 +291,4 @@ func sprich(t: String, wer: Dictionary) -> void:
 	if stimmen.is_empty(): for v in DisplayServer.tts_get_voices(): if str(v.language).begins_with("de"): stimmen.append(v.id)
 	if stimmen.is_empty(): return
 	DisplayServer.tts_stop(); var q := RegEx.create_from_string("\\*[^*]*\\*").sub(t, "", true)
-	if q.strip_edges() != "": DisplayServer.tts_speak(q, stimmen[int(wer.get("seed", 0)) % stimmen.size()], int(80 * laut()), wer.get("hoehe", 1.0), wer.get("tempo", 1.0))
+	if q.strip_edges() != "": DisplayServer.tts_speak(q, stimmen[int(wer.get("seed", 0)) % stimmen.size()], int(90 * float(S.d.opt.get("stimml", 1.0))), wer.get("hoehe", 1.0), wer.get("tempo", 1.0))

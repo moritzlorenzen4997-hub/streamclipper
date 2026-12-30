@@ -71,8 +71,8 @@ func _ready() -> void:
 	mini = ColorRect.new(); mini.mouse_filter = MOUSE_FILTER_IGNORE; mini.size = Vector2(MR, MR) * 2.0; var mm := ShaderMaterial.new(); mm.shader = load("res://shader/ui_minikarte.gdshader"); mm.set_shader_parameter("karte", ui.karte); mini.material = mm; kopf.add_child(mini); mini_z = _teil(kopf, _m_mini); mini.visible = false; mini_z.visible = false
 	boss = _teil(kopf, _m_boss); boss.visible = false
 	knuepp = _teil(kopf, _m_knuepp); knuepp.visible = false
-	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
-	kn.rolle.bild = "i_rolle"; kn.trank.bild = "st_trank"; kn.pause.bild = "i_menue"; kn.karte.bild = "i_karte"; kn.held.bild = "i_beutel"
+	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause", "lager"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
+	kn.rolle.bild = "i_rolle"; kn.trank.bild = "st_trank"; kn.pause.bild = "i_menue"; kn.karte.bild = "i_karte"; kn.held.bild = "i_beutel"; kn.lager.bild = "i_flamme"
 	pustering = _teil(kn.rolle, _m_pustering); wutring = _teil(kn.schlag, _m_wutring); kombo = _teil(kn.schlag, _m_kombo); kombo.visible = false
 	akt_p = PanelContainer.new(); akt_p.add_theme_stylebox_override("panel", St.Rahmen.new("karte9", 20, Vector4(14, 4, 14, 5))); akt_p.mouse_filter = MOUSE_FILTER_IGNORE; kopf.add_child(akt_p); akt_l = St.text(akt_p, "", 19, St.PAPIER, "", false); akt_p.visible = false
 	fps = _schild(kopf, 16, St.PAPIER)
@@ -94,12 +94,13 @@ func _lege() -> void:
 var _lagen := {}
 func _knopflage() -> void:
 	var g := size; var a := Vector2(g.x - 112 - re * 0.8, g.y - 104)
-	_lagen = {"schlag": [a, 62.0], "rolle": [a + Vector2(-131, 41), 40.0], "magie": [a + Vector2(-126, -48), 40.0], "zauber1": [a + Vector2(-70, -117), 37.0], "zauber2": [a + Vector2(14, -133), 37.0], "trank": [a + Vector2(-207, -100), 34.0], "element": [a + Vector2(-150, -130), 23.0], "aktion": [a + Vector2(-236, 14), 44.0], "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0]}
+	_lagen = {"schlag": [a, 62.0], "rolle": [a + Vector2(-131, 41), 40.0], "magie": [a + Vector2(-126, -48), 40.0], "zauber1": [a + Vector2(-70, -117), 37.0], "zauber2": [a + Vector2(14, -133), 37.0], "trank": [a + Vector2(-207, -100), 34.0], "element": [a + Vector2(-150, -130), 23.0], "aktion": [a + Vector2(-236, 14), 44.0], "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0], "lager": [Vector2(g.x - 236 - re * 0.8, 42), 27.0]}
 	for n in _lagen: kn[n].position = _lagen[n][0]; kn[n].r = _lagen[n][1]; kn[n].queue_redraw()
 func knoepfe() -> Dictionary:
 	if _lagen.is_empty(): _knopflage()
 	var o := _lagen.duplicate(); if not h.aktion: o.erase("aktion")
 	if not _elem(): o.erase("element")
+	if not _lager(): o.erase("lager")
 	return o
 
 # ── Zeichnen der Teile ──
@@ -301,15 +302,16 @@ func _m_mini(c: Control) -> void:
 		St.mal(c, "schein", q, 38, Color(1, 0.72, 0.25)); St.mal(c, "i_auftrag", q, 22, Color(1.4, 1.2, 0.9))
 	c.draw_set_transform(Vector2.ZERO, wrapf(float(_alt.get("yaw", 0.0)) - h.held.yaw, -PI, PI), Vector2.ONE); St.mal(c, "i_pfeil", Vector2.ZERO, 25, Color(1.1, 0.95, 1.7)); c.draw_set_transform(Vector2.ZERO)
 var _offen := []
+func _lager() -> bool: return h.kerker == null and h.ruhig and (h.u.stunde > 18.5 or h.u.stunde < 6.0)     # abends und nachts
 func _elem() -> bool: return "bolzen" in S.d.zauber and not S.d.elem.is_empty()
 func _knoepfe_takt(dt: float) -> void:
 	for n in kn:
-		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null) and (n != "element" or _elem()); if not k.visible: continue
+		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null) and (n != "element" or _elem()) and (n != "lager" or _lager()); if not k.visible: continue
 		var an: bool = n in ui.halten.values(); if an != k.an: k.an = an; k.queue_redraw()
 	var ak = h.aktion; var at: String = ak.get("txt", "") if ak != null else ""
 	if _wert("akt", at):
 		akt_p.visible = at != ""; akt_l.text = at if ui.touch else "E   " + at; akt_p.reset_size()
-		if ak != null: var ab: String = {"mensch": "i_mund", "truhe": "i_truhe", "eingang": "i_tuer", "ausgang": "i_tuer", "tuer": "i_tuer", "brett": "i_buch", "altar": "i_flamme", "laterne": "i_flamme"}.get(ak.art, "i_hand"); kn.aktion.bild = ab; kn.aktion.hell = 0.75; kn.aktion.queue_redraw()
+		if ak != null: var ab: String = {"mensch": "i_mund", "truhe": "i_truhe", "eingang": "i_tuer", "ausgang": "i_tuer", "tuer": "i_tuer", "brett": "i_buch", "altar": "i_flamme", "laterne": "i_flamme", "lager": "i_flamme"}.get(ak.art, "i_hand"); kn.aktion.bild = ab; kn.aktion.hell = 0.75; kn.aktion.queue_redraw()
 	if akt_p.visible: var q: Vector2 = _lagen.aktion[0]; akt_p.position = Vector2(q.x - 52 - akt_p.size.x, q.y - akt_p.size.y * 0.5) if ui.touch else Vector2((size.x - akt_p.size.x) * 0.5, size.y - 84)
 	knuepp.visible = ui.stick >= 0 and ui.touch
 	if knuepp.visible: knuepp.position = ui.stick0; if _wert("stick", ui.stickp): knuepp.queue_redraw()

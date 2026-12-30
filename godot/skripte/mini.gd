@@ -48,7 +48,7 @@ static func _fertig(h, d: Dictionary, extra := {}) -> void:
 	var gut := extra.duplicate(); if gut.is_empty(): gut = {("eisen" if st < 10 else "silber" if st < 28 else "essenz"): 2}
 	for k in gut: S.nimm(k, gut[k])
 	if l.size() % 10 == 0: S.gib_item(Rpg.zufall(maxi(st, int(S.d.stufe)), int(S.att.glueck) + 12, 2)); S.sag("Zehn kleine Aufgaben mehr geschafft. Das Tal legt etwas Seltenes dazu.", "fund")
-	h.sichern()
+	h.checkpoint()
 static func _spaeter(d: Dictionary, t: String) -> void: S.d.get_or_add("weg", {})["mini_" + d.id] = int(S.d.tag) + 1; _sp = {}; S.sag(t)
 static func _feind(h, art: String, p: Vector3) -> void: var w = h.setze(art, h._platz(p)); w.st = "jagd"; w.zorn = 14.0
 

@@ -74,7 +74,7 @@ func _input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_LEFT: gedrueckt["schlag"] = true
 		elif e.button_index == MOUSE_BUTTON_RIGHT: gedrueckt["magie"] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		var k = {KEY_SPACE: "rolle", KEY_E: "aktion", KEY_Q: "magie", KEY_1: "magie", KEY_2: "zauber1", KEY_3: "zauber2", KEY_R: "trank", KEY_M: "karte", KEY_ESCAPE: "pause", KEY_J: "schlag", KEY_I: "held", KEY_TAB: "held", KEY_F: "element"}.get(e.keycode); if k: gedrueckt[k] = true
+		var k = {KEY_SPACE: "rolle", KEY_E: "aktion", KEY_Q: "magie", KEY_1: "magie", KEY_2: "zauber1", KEY_3: "zauber2", KEY_R: "trank", KEY_M: "karte", KEY_ESCAPE: "pause", KEY_J: "schlag", KEY_I: "held", KEY_TAB: "held", KEY_F: "element", KEY_L: "lager"}.get(e.keycode); if k: gedrueckt[k] = true
 # zauber: -1 oder Platz 0..2; halten: Angriffsknopf wird festgehalten (Bogen spannen)
 func eingabe() -> Dictionary:
 	var v := Vector2.ZERO
@@ -83,7 +83,7 @@ func eingabe() -> Dictionary:
 	if v.length() > 1.0: v = v.normalized()
 	if stick >= 0 and v.length() < 0.15: v = Vector2.ZERO
 	var o := {"lauf": v, "blick": blick, "renn": not Input.is_key_pressed(KEY_SHIFT), "zauber": -1}
-	for k in ["schlag", "rolle", "magie", "trank", "aktion", "pause", "karte"]: o[k] = gedrueckt.get(k, false)
+	for k in ["schlag", "rolle", "magie", "trank", "aktion", "pause", "karte", "lager"]: o[k] = gedrueckt.get(k, false)
 	for i in 3:
 		if not gedrueckt.get(["magie", "zauber1", "zauber2"][i], false): continue
 		if Rpg.KOENNEN.has(str(S.d.zauber[i])): o.zauber = i
@@ -118,7 +118,7 @@ func _dialog() -> void:
 	_dn = St.titel(v, "", 29); _dt = St.text(v, "", 24); _dw = St.spalte(v, 5)
 	dlg.visible = false; dlg.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: weiter())
 func rede(n: String, z: Array, ende := Callable(), wer := {}) -> void:
-	h.zustand = "rede"; los(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _dn.text = n; _zeilen = z.duplicate(); _ende = ende; dlg.visible = true; dlg.set_meta("wer", wer); _zeile()
+	h.zustand = "rede"; Ton.redet = true; los(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _dn.text = n; _zeilen = z.duplicate(); _ende = ende; dlg.visible = true; dlg.set_meta("wer", wer); _zeile()
 func _zeile() -> void:
 	St.leeren(_dw); var z = _zeilen.pop_front(); var wahl := false
 	if z is String: _dt.text = z
@@ -134,7 +134,7 @@ func weiter() -> void:
 	if _zeilen.is_empty(): _dwahl(null)
 	else: _zeile()
 func _dwahl(a) -> void:
-	dlg.visible = false; Ton.still(); Ton.spiel("ui"); h.zustand = "spiel"; los(); if not touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	dlg.visible = false; Ton.redet = false; Ton.still(); Ton.spiel("ui"); h.zustand = "spiel"; los(); if not touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if a is Callable: a.call()
 	elif _ende.is_valid(): _ende.call(a)
 func waehle(i: int) -> void:
@@ -188,15 +188,17 @@ func pause() -> void:
 	for a in [["Held", tasche, "i_held"], ["Aufträge", buch, "i_buch"], ["Karte", kartenbild, "i_karte"], ["Fähigkeiten", koennen, "i_flamme"], ["Gilde", func(): load("res://skripte/gilde_ui.gd").new(h).start(), "i_mund"]]: var b := St.taste(z, a[0], a[1], true, a[2]); b.size_flags_horizontal = SIZE_EXPAND_FILL
 	_reihe(v, "Zurück zum Titelbild. Dein Spielstand wird vorher gesichert." + (" Drinnen geht es danach vor der Tür weiter." if h.kerker else ""), "Hauptmenü", func(): h.hauptmenue())
 	_reihe(v, "Hängst du irgendwo fest? Das setzt dich ein paar Schritte daneben ab. Leben und Aufträge bleiben, wie sie sind.", "Befreien", func(): zu(); h.befreien())
+	if h.kerker == null: _reihe(v, "Kleines Feuer aufbauen und bis zum Morgen schlafen. Kostet %d Holz, du hast %d." % [Lager.HOLZ, S.hab("holz")], "Lagerfeuer", func(): zu(); Lager.bau(h))
 	St.titel(v, "Einstellungen", 28); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 6); v.add_child(g)
 	var zeile := func(t: String) -> HBoxContainer: var r := St.reihe(g); r.size_flags_horizontal = SIZE_EXPAND_FILL; text(r, t, 20).size_flags_vertical = SIZE_SHRINK_CENTER; return r
 	var q: int = h.u.qual; var b1 := St.taste(zeile.call("Grafik"), ["Niedrig", "Mittel", "Hoch"][q], func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause()); b1.custom_minimum_size.x = 170
 	var ra := int(d.opt.get("rate", 0)); var b2 := St.taste(zeile.call("Bildrate"), {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; pause()); b2.custom_minimum_size.x = 170
-	for o in [["ton", "Geräusche"], ["musik", "Musik"]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = d.opt[o[0]]; s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x); r.add_child(s)
+	for o in [["ton", "Geräusche"], ["umg", "Umgebung"], ["musik", "Musik"], ["ui", "Meldungen"], ["stimml", "Vorlesestimme"]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = d.opt.get(o[0], 1.0); s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x); r.add_child(s)
 	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Dialoge vorlesen"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
 	if d.opt.fps: text(v, h.hakbericht(), 16, St.MATT)
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
-	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.68, 0.62, 0.55))
+	if FileAccess.file_exists(S.PUNKT): _reihe(v, "Zurück zum letzten Checkpoint (nach jedem geschafften Auftrag). Was danach war, geht verloren.", "Checkpoint laden", func(): h.punkt_laden())
+	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung sowie viele Geräusche: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.68, 0.62, 0.55))
 func schalter(p: Node, an: bool, f: Callable) -> Button:
 	var b := Button.new(); b.toggle_mode = true; b.button_pressed = an; b.text = "An" if an else "Aus"; b.custom_minimum_size = Vector2(96, 46); b.mouse_filter = MOUSE_FILTER_PASS; b.toggled.connect(func(x): b.text = "An" if x else "Aus"; Ton.spiel("ui"); f.call(x)); p.add_child(b); return b
 func _held(r: String) -> void: load("res://skripte/ui_held.gd").new(self).auf(r)

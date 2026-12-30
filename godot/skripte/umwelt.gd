@@ -44,7 +44,7 @@ func modell(n: String) -> Mesh:
 	return netz[n]
 
 func aufbau(q: int) -> void:
-	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _ferne, _halme, _bewuchs, _gebaeude, _lampen, _wetter, _spiegel_bau, _kontakt_bau]:
+	qual = q; for f in [_rausch, _himmel, _gelaende, _wasser, _ferne, _halme, _bewuchs, _gebaeude, _lampen, _wetter, _spiegel_bau, _kontakt_bau, _spur_bau]:
 		var t := Time.get_ticks_msec(); f.call(); if OS.has_feature("editor"): print(f.get_method(), " ", Time.get_ticks_msec() - t)
 	setz_qual(q)
 
@@ -56,6 +56,7 @@ func setz_qual(q: int) -> void:
 	v.scaling_3d_scale = clampf([560.0, 760.0, 1080.0][q] / maxf(1.0, get_window().size.y), 0.35, 1.0); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sonne.shadow_enabled = q > 0; sonne.directional_shadow_max_distance = [0, 42, 80][q]
 	umg.ssao_enabled = q > 1; Figur.fleck_an = q == 0; umg.glow_enabled = q > 0; if strahl: strahl.visible = false; strahl.material_override.set_shader_parameter("schritte", [0, 9, 20][q])
+	if spur: spur.material_override.set_shader_parameter("schritte", [0, 5, 12][q]); spur.material_override.set_shader_parameter("rundum", [0, 4, 8][q]); spur.material_override.set_shader_parameter("weit", [0.0, 24.0, 40.0][q]); spieg.material_override.set_shader_parameter("schritte", [0, 11, 20][q])
 	for x in schein: x.material_override = m_lampe if q > 0 else null; (x.mesh as QuadMesh).size = Vector2(6.8, 6.8) if q > 0 else Vector2(2.6, 2.6)
 	if spv: spv.render_target_update_mode = SubViewport.UPDATE_DISABLED; m_wasser.set_shader_parameter("spiegel_an", 0.0); spv.mesh_lod_threshold = [8.0, 6.0, 3.0][q]
 	nahweit = [20.0, 30.0, 44.0][q]; for x in get_tree().get_nodes_in_group("bau_nah"): x.visibility_range_end = nahweit
@@ -171,6 +172,18 @@ func _spiegel(dt: float, kerk: bool) -> void:
 	var y: float = W.wasser(k.origin.x, k.origin.z); var f := -k.basis.z; f.y = -f.y; spk.fov = kam.fov; spk.global_transform = Transform3D(Basis.looking_at(f, Vector3.UP), Vector3(k.origin.x, 2.0 * y - k.origin.y, k.origin.z))
 	for e in ["ambient_light_color", "ambient_light_energy", "fog_light_color", "fog_density", "fog_sun_scatter", "background_mode"]: spu.set(e, umg.get(e))
 	spv.render_target_update_mode = SubViewport.UPDATE_ONCE
+# Raytracing im Bildraum: Kontaktschatten und Ecken (ab Mittel), Spiegelung auf nassem Boden bei Regen und in feuchten Gewölben
+var spur: MeshInstance3D; var spieg: MeshInstance3D; var naesse := 0.0
+func _spur_bau() -> void:
+	for x in [["spurlicht", -100], ["spurspiegel", -99]]:
+		var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); mi.mesh = q; var m := ShaderMaterial.new(); m.shader = load("res://shader/%s.gdshader" % x[0]); m.render_priority = x[1]; mi.material_override = m; mi.layers = 2; mi.cast_shadow = 0; mi.extra_cull_margin = 16000.0; mi.visible = false; add_child(mi)
+		if x[0] == "spurlicht": spur = mi
+		else: spieg = mi; m.set_shader_parameter("rausch", rausch)
+func _spuren(dt: float, dir: Vector3, t: float, trueb: float, eis: float, kerk: bool) -> void:
+	naesse = move_toward(naesse, clampf(regen * 1.5, 0.0, 1.0) * (1.0 - eis), dt * (0.12 if regen > 0.1 else 0.012)); var gew: bool = kerk and not W.kerker is Innen
+	spur.visible = qual > 0; spieg.visible = qual > 0 and ((naesse > 0.05 and not kerk) or gew)
+	if spur.visible: spur.position = kam.global_position; var m: ShaderMaterial = spur.material_override; m.set_shader_parameter("licht", kam.global_basis.inverse() * dir); m.set_shader_parameter("sonne", 0.0 if kerk else lerpf(0.45, 1.0, t) * (1.0 - trueb * 0.7)); m.set_shader_parameter("ecken", 0.75 if kerk else 1.0)
+	if spieg.visible: spieg.position = kam.global_position; var m: ShaderMaterial = spieg.material_override; var c: Color = umg.fog_light_color; m.set_shader_parameter("nass", 0.62 if gew else naesse); m.set_shader_parameter("innen", 1.0 if gew else 0.0); c = c * (0.10 if gew else 1.0); m.set_shader_parameter("himmel_f", Vector3(c.r, c.g, c.b))
 func _strahlen(dir: Vector3, farbe: Color, st: float) -> void:
 	var vor: float = (-kam.global_basis.z).dot(dir); strahl.visible = qual > 0 and st > 0.01 and vor > 0.15; if not strahl.visible: return
 	var gr := get_viewport().get_visible_rect().size; var m: ShaderMaterial = strahl.material_override; strahl.position = kam.global_position; m.set_shader_parameter("sonne", kam.unproject_position(kam.global_position + dir * 100.0) / gr); m.set_shader_parameter("farbe", Vector3(farbe.r, farbe.g, farbe.b)); m.set_shader_parameter("kraft", st * smoothstep(0.15, 0.55, vor))
@@ -486,7 +499,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	Bauwerk.wetter(maxf(maxf(smoothstep(0.42, 0.10, t), daem * 0.75), bl), regen * (1.0 - g[4]), 1.0 if bl > 0.3 else 0.0)
 	if not kerk: _streu(wg); _lade(1.3); _bau_lade(0.5)
 	_licht(p, 1.0 - t, g[2], kerk)
-	if kam: _spiegel(dt, kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))
+	if kam: _spiegel(dt, kerk); _spuren(dt, dir, t, trueb, g[4], kerk); _strahlen(dir, sf.lerp(mond, 1.0 - smoothstep(0.03, 0.3, t)), 0.0 if kerk else lerpf(0.22, 0.75 + 0.5 * daem, t) * (1.0 - trueb * 0.6 * t))
 	var sch := g[4] as float > 0.5   # in der Frostkrone fällt Schnee statt Regen, ein wenig immer
 	regenp.emitting = regen > 0.15 and not kerk and not sch; regenp.global_position = wg + Vector3(0, 8, 0)
 	schneep.emitting = sch and not kerk; schneep.global_position = wg + Vector3(0, 7, 0); schneep.speed_scale = 1.0 + regen * 1.4; schneep.amount_ratio = clampf(0.45 + regen, 0.0, 1.0)

@@ -263,10 +263,12 @@ func _stueck(s: Stueck, dt: float) -> void:
 func _waffen(nach: float) -> void:
 	if art == "held": return
 	for b in fig.sk.get_children():
+		if b.has_meta("augen"): b.queue_free(); continue      # das Glühen erlischt
+		if b.has_meta("fest"): continue
 		if not (b is BoneAttachment3D) or b.is_queued_for_deletion() or b.get_child_count() == 0 or not (b.get_child(0) is MeshInstance3D): continue
 		var s := Stueck.new(); s.n = b.get_child(0); s.ab = nach + randf() * 0.12; var a: AABB = (s.n as MeshInstance3D).mesh.get_aabb(); s.mitte = a.get_center(); s.hb = a.size * 0.5; s.klang = "klirr"; stuecke.append(s)
 func _loes(s: Stueck) -> void:
-	s.los = true; var g := s.n.global_transform; var sk := g.basis.get_scale(); s.hb *= sk; s.vers = Transform3D(Basis.from_scale(sk), -s.mitte * sk); s.q = g.basis.get_rotation_quaternion(); s.p = g * s.mitte; s.n.reparent(self, false); netze.append(s.n)
+	s.n.visible = true; s.los = true; var g := s.n.global_transform; var sk := g.basis.get_scale(); s.hb *= sk; s.vers = Transform3D(Basis.from_scale(sk), -s.mitte * sk); s.q = g.basis.get_rotation_quaternion(); s.p = g * s.mitte; s.n.reparent(self, false); netze.append(s.n)
 	var se := Vector3(r.z, 0, -r.x) * randf_range(-1.4, 1.4); s.v = r * randf_range(0.6, 1.8) * (1.0 + 1.6 * wucht) + se + Vector3(0, randf_range(1.2, 2.6) * (1.0 + 0.8 * wucht), 0); s.w = Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 5.0
 func _lege(s: Stueck) -> void: if s.los and s.n and not ruhig: s.n.global_transform = Transform3D(Basis(s.q), s.p) * s.vers
 

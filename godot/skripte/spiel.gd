@@ -24,20 +24,31 @@ func speichern() -> void:
 	warte(); _schreiber = Thread.new(); _schreiber.start(_schreib)
 var _sperre := Mutex.new()
 var _text := ""
+var _ptext := ""             # wartender Checkpoint
 var _schreibt := false
 func _schreib() -> void:
 	while true:
-		_sperre.lock(); var t := _text; _text = ""; if t == "": _schreibt = false
+		_sperre.lock(); var t := _text; _text = ""; var pt := _ptext; _ptext = ""; if t == "" and pt == "": _schreibt = false
 		_sperre.unlock()
-		if t == "": return
-		var f := FileAccess.open(DATEI + ".neu", FileAccess.WRITE)
-		if f: f.store_string(t); f.close(); DirAccess.rename_absolute(DATEI + ".neu", DATEI)
+		if t == "" and pt == "": return
+		if pt != "": _datei(PUNKT, pt)
+		if t != "": _datei(DATEI, t)
+func _datei(n: String, t: String) -> void:
+	var f := FileAccess.open(n + ".neu", FileAccess.WRITE)
+	if f: f.store_string(t); f.close(); DirAccess.rename_absolute(n + ".neu", n)
+# Checkpoint: eigener Stand nach jedem geschafften Auftrag, den das laufende Speichern nicht überschreibt
+const PUNKT := "user://checkpoint.json"
+func punkt() -> void:
+	d["punkt"] = [d.pos.duplicate(), int(d.tag)]; _sperre.lock(); _ptext = JSON.stringify(d); _sperre.unlock(); speichern()
+func punkt_laden() -> bool:
+	if not FileAccess.file_exists(PUNKT): return false
+	laden(PUNKT); speichern(); return true
 func warte() -> void: if _schreiber: _schreiber.wait_to_finish(); _schreiber = null
 func _exit_tree() -> void: warte()
-func laden() -> void:
+func laden(datei := DATEI) -> void:
 	warte()
-	if not gibt(): return
-	var x = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
+	if not FileAccess.file_exists(datei): return
+	var x = JSON.parse_string(FileAccess.get_file_as_string(datei))
 	if x is Dictionary:
 		neu()
 		var alt: bool = not x.has("inv"); if alt: d.inv = []; d.an = {}

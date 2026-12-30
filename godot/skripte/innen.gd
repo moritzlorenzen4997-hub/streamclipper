@@ -133,7 +133,7 @@ static func klopf(h: Haupt, d: Dictionary) -> void:
 			else:
 				Ton.spiel("klirr", 0.9); S.sag("Der Dietrich bricht ab. Sehr laut.", "boese")
 				if h.leute.values().any(func(b): return b.lebt() and b.position.distance_to(h.held.position) < 24.0): S.verbrechen(d.tal, 15, "Einbruch")],
-			["Weitergehen", func(): pass]]]); return
+			["Weitergehen (ein Lagerfeuer im Freien bringt dich bis zum Morgen)", func(): pass]]]); return
 	h._rein("", d)
 
 func _init(haupt: Haupt, d: Dictionary, art := "") -> void:
@@ -678,7 +678,7 @@ func nutze(d: Dictionary) -> void:
 func _lohn_auf(q: Dictionary) -> void:
 	if int(q.gold) > 0: S.gold(int(q.gold))
 	if q.has("essenz"): S.nimm("essenz", int(q.essenz))
-	S.erfahrung(45); S.ruf(5); S.sag("%s erledigt" % q.n, "gross"); h.sichern()
+	S.erfahrung(45); S.ruf(5); S.sag("%s erledigt" % q.n, "gross"); h.checkpoint()
 func _spende() -> void:
 	S.gold(-10); Ton.spiel("gold", 0.5)
 	if int(gem.get("spende", -1)) == int(S.d.tag): S.sag("Noch eine Spende. Irgendwo macht sich jemand Sorgen um dich."); return
@@ -916,3 +916,5 @@ func _zelle() -> void:
 			var z = _zeuge(b.position); Ton.spiel("klirr", 0.7); S.sag("Er rennt, stolpert, bedankt sich, rennt weiter."); S.d.tot[b.id] = int(S.d.tag) + 12; h.ui.rufe.clear(); h.leute.erase(b.id); b.queue_free(); S.nimm("silber", 2); S.erfahrung(25)
 			if z != null: S.verbrechen(zone, 60, "Gefangenenbefreiung"); z.angst()
 		else: Ton.spiel("klirr", 1.0); S.sag("Das Schloss lacht. Metallisch.")], ["Was hast du getan?", func(): h.ui.rede(b.b.n, ["Den Wein des Burgherrn gestreckt. Er hat es nach drei Jahren gemerkt. DREI JAHRE."])], ["Bleib sitzen.", func(): pass]]])
+
+func tritt(_p: Vector3) -> String: return "holz" if rb != null and rb.bb == Moebel.DIELEN else "stein"
