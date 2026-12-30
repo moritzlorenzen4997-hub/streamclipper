@@ -769,6 +769,7 @@ func reise(o: Dictionary) -> void:
 	if hund: hund.position = held.position
 func _rein(k: String, tuer := {}) -> void:
 	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
+	for d in fest: d.erase("da_")
 	dinge.clear(); kerker = Kerker.new(self, k) if tuer.is_empty() else Innen.new(self, tuer); add_child(kerker); W.kerker = kerker; Glanz.ebene(kerker)
 	# Die Bewohner entstehen, bevor der Dungeon seine Höhe meldet: jetzt auf seinen Boden stellen
 	for w in wesen: if w.get_meta("k", false): w.position.y = W.H(w.position.x, w.position.z); w.heim = w.position; w.ziel = w.position
@@ -814,11 +815,11 @@ func _ereignis_ende(id: String) -> void:
 func _ueberfall_pruef() -> void:
 	for d in fest: if d.art == "ereignis" and d.was == "ueberfall" and _stueck.has(d.id) and int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag) and not wesen.any(func(w): return w.lebt() and w.get_meta("ueberfall", "") == d.id):
 		_ereignis_ende(d.id); S.gold(45); S.ruf(6); S.erfahrung(35); ui.ruf(_stueck[d.id][-1], "Du hast mich gerettet! Nimm das."); _stueck[d.id][-1].spiel("jubel"); S.sag("Überfall vereitelt", "gross")
-var _evteil := 0
+var _evteil := 0; var _evort := Vector3(1e6, 0, 0)
 func _ev_takt() -> void:
 	# Wörterbücher zu vergleichen ist teuer, darum trägt jede Fundstelle ein Kennzeichen; geprüft wird reihum in vier Teilen
-	_evteil = (_evteil + 1) % 4
-	for i in range(_evteil, fest.size(), 4):
+	_evteil = (_evteil + 1) % 4; var weit := _evort.distance_to(held.position) > 25.0; _evort = held.position      # nach einem Sprung alles auf einmal
+	for i in range(0 if weit else _evteil, fest.size(), 1 if weit else 4):
 		var d: Dictionary = fest[i]; var n: float = d.p.distance_to(held.position); var hier: bool = d.has("da_"); if n > 100.0 and not hier and d.art != "ereignis": continue
 		var da := _da(d)
 		if d.art == "ereignis":
@@ -830,7 +831,7 @@ func _ev_takt() -> void:
 		if n < 80 and da and not hier: d["da_"] = true; dinge.append(d)
 		elif (n > 100 or not da) and hier: _weg(d)
 	for l in _stueck.values(): for x in l: if x is Figur: x.schritt(0.0, 0.0)
-	var neu := 0; for d in dinge: if neu < 2 and not d.has("n3") and _da(d): _baue(d); neu += 1
+	var neu := 0; for d in dinge: if (neu < 2 or weit) and not d.has("n3") and _da(d): _baue(d); neu += 1
 
 # ── Geister im Dunkeltal ──
 func _spuk(dt: float) -> void:
@@ -952,6 +953,7 @@ func _process(dt: float) -> void:
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
+	if kerker == null and _evort.distance_squared_to(held.position) > 625.0: _ev_takt()      # nach einem Sprung sofort wissen, was hier steht
 	if _gleich.size(): (_gleich.pop_front() as Callable).call()
 	elif _gleicht > 0.0: _gleicht -= dt; if _gleicht <= 0.0: sichern()
 	vorbei.schritt(dt)

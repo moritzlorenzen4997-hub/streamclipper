@@ -53,6 +53,7 @@ static func betrete(haupt) -> Arena:
 	if haupt.kerker: haupt._raus()
 	haupt.ui.blende(); haupt.oben = haupt.held.position; haupt.sichern(); haupt._leere()
 	for d in haupt.fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
+	for d in haupt.fest: d.erase("da_")
 	haupt.dinge.clear(); var a := Arena.new(haupt); haupt.kerker = a; haupt.add_child(a); W.kerker = a; haupt.held.setz(a.start, PI); a._dinge(); if haupt.hund: haupt.hund.position = a.start + Vector3(2, 0, 0)
 	Ton.spiel("tuer"); S.sag(a.th.n, "gross"); S.sag(a.th.text); Netz.wach(); return a
 func _dinge() -> void:
