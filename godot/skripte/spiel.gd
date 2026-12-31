@@ -86,7 +86,7 @@ func laden(quelle := "") -> void:
 
 # Spielstände vor dem Rollenspielausbau: Waffen und Rüstung in Gegenstände umwandeln, Punkte nachreichen
 func _umzug(x: Dictionary) -> void:
-	var st := int(x.stufe); d.punkte = 2 * (st - 1) + 4; d.fp = st; d.figur = {"n": "Wanderer", "her": "alt", "umhang": 0, "flamme": 0, "gr": 1.0}
+	var st := int(x.stufe); d.punkte = st - 1 + int(st / 5.0) + 4; d.fp = st; d.figur = {"n": "Wanderer", "her": "alt", "umhang": 0, "flamme": 0, "gr": 1.0}
 	for k in x.get("waffen", {}):
 		var i: Dictionary = Rpg.einzig(k, st) if Rpg.EINZIG.has(k) else Rpg.neu("waffe", k, st, 1); if k == "schatten": i.n = "Schattenklinge"; i["id"] = "schatten"
 		i.plus = int(x.waffen[k]); d.inv.append(i); if x.get("waffe", "schatten") == k: d.an["waffe"] = i.u
@@ -171,8 +171,9 @@ func werte_auf(u) -> bool:
 	d.gold = int(d.gold) - lohn
 	for k in r: nimm(k, -int(r[k]), true)
 	i.plus = int(i.plus) + 1; rechne(); return true
+func att_geht(k: String) -> bool: return int(d.punkte) > 0 and int(d.att[k]) < Rpg.att_max(int(d.stufe))
 func att_plus(k: String) -> bool:
-	if int(d.punkte) < 1: return false
+	if not att_geht(k): return false
 	d.punkte = int(d.punkte) - 1; d.att[k] = int(d.att[k]) + 1; rechne(); return true
 func lernbar(k: String) -> bool: return int(d.fp) >= Rpg.rang_preis(rang(k) + 1) and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max) and int(d.stufe) >= Rpg.rang_ab(k, rang(k) + 1) and splitter() >= int(Rpg.SPLITTER.get(k, 0))
 func lerne(k: String) -> bool:
@@ -195,7 +196,7 @@ func wut_plus(n: float) -> void:
 	if d.wut >= 1.0: return
 	d.wut = minf(1.0, float(d.wut) + n); if d.wut > 0.985: d.wut = 1.0; Ton.spiel("cast", 0.8, -0.3); sag("Die Wut ist voll. Der dritte Schlag entfesselt den Tornado.")
 func wut_leer() -> void: d.wut = 0.0
-func max_hp() -> float: return 80.0 + 10.0 * int(d.stufe) + 7.0 * att.zaeh + att.hp
+func max_hp() -> float: return 78.0 + 12.0 * int(d.stufe) + 7.0 * att.zaeh + att.hp
 func max_mp() -> float: return 50.0 + 2.0 * int(d.stufe) + 4.0 * att.geist + att.mp
 func krit() -> float: return 0.04 + 0.006 * att.geschick + 0.02 * rang("auge") + 0.002 * att.glueck + (0.15 if wirkt("krit") else 0.0)
 # Anteil des Schadens, den die Rüstung schluckt
@@ -221,7 +222,7 @@ func zauberkraft() -> float: return 15.0 * Rpg.faktor(maxi(int(_waffe.st), int(d
 # roh: schon auf die Stufe des Gegners umgerechnet
 func erfahrung(n: int, roh := false) -> void:
 	d.xp = int(d.xp) + (n if roh else roundi(n * (1.0 + 0.07 * (int(d.stufe) - 1)) * (1.0 + Gilde.bonus("xp"))))
-	while int(d.xp) >= bedarf() and int(d.stufe) < Rpg.MAXSTUFE: d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; Rpg.held = int(d.stufe); d.punkte = int(d.punkte) + 2; d.fp = int(d.fp) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross"); sag("2 Attributpunkte und 1 Fähigkeitspunkt zu vergeben")
+	while int(d.xp) >= bedarf() and int(d.stufe) < Rpg.MAXSTUFE: d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; Rpg.held = int(d.stufe); var ap := Rpg.att_punkte(int(d.stufe)); d.punkte = int(d.punkte) + ap; d.fp = int(d.fp) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross"); sag("%s und 1 Fähigkeitspunkt zu vergeben" % ("1 Attributpunkt" if ap == 1 else "%d Attributpunkte" % ap))
 	geaendert.emit()
 func bedarf() -> int: return 70 + 28 * int(d.stufe)
 func ruf(n: int) -> void: d.ruf = clampi(int(d.ruf) + n, -100, 100); geaendert.emit()

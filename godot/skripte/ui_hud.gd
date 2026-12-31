@@ -126,7 +126,7 @@ func _m_links(c: Control) -> void:
 	c.draw_rect(Rect2(98, 74, 152, 9), Color(0.80, 0.60, 0.30), false, 1.4); St.mal(c, "i_flamme", Vector2(259, 78), 19, Color(1.4, 1.1, 1.5) if wu >= 1.0 else Color(0.6, 0.55, 0.6))
 	St.mal(c, "st_muenze", Vector2(118, 99), 26); var b := _s(c, Vector2(135, 106), str(int(S.d.gold)), 20, St.GOLD, "alegreya-700"); var n: int = _alt.get("sterne", 0)
 	for i in n: St.mal(c, "i_stern", Vector2(157 + b + i * 20, 99), 21, Color(1.5, 0.45, 0.30))
-	if int(S.d.punkte) > 0 or S.was_lernbar(): draw_set_t(c, m + Vector2(37, 36))
+	if Rpg.ATT.keys().any(S.att_geht) or S.was_lernbar(): draw_set_t(c, m + Vector2(37, 36))
 func draw_xp(c: Control, m: Vector2) -> void:
 	var a := clampf(float(S.d.xp) / S.bedarf(), 0.0, 1.0)
 	if a > 0.004: c.draw_arc(m, 38.7, -PI / 2, -PI / 2 + a * TAU, maxi(4, int(a * 48)), Color(0.55, 0.36, 0.08), 4.6, true); c.draw_arc(m, 38.7, -PI / 2, -PI / 2 + a * TAU, maxi(4, int(a * 48)), Color(1.0, 0.80, 0.34), 2.6, true)

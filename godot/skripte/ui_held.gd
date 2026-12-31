@@ -27,10 +27,11 @@ func _held() -> void:
 	St.titel(l, d.figur.get("n", "Wanderer"), 29).clip_text = true; var her: Dictionary = Rpg.HERKUNFT.get(d.figur.get("her", ""), {"n": "Kapuzenmann unklarer Herkunft"}); St.text(l, "%s, Stufe %d" % [her.n, d.stufe], 19, St.MATT)
 	var pb := ProgressBar.new(); pb.show_percentage = false; pb.max_value = S.bedarf(); pb.value = int(d.xp); pb.custom_minimum_size.y = 16; l.add_child(pb); St.text(l, "%d von %d Erfahrung" % [d.xp, S.bedarf()], 16, St.MATT)
 	St.text(l, "%d Attributpunkte zu vergeben" % d.punkte if int(d.punkte) > 1 else "1 Attributpunkt zu vergeben" if int(d.punkte) == 1 else "Attribute", 19, St.GOLD if int(d.punkte) > 0 else St.PAPIER)
+	if int(d.punkte) > 0: St.text(l, "Auf Stufe %d geht ein Attribut bis %d" % [d.stufe, Rpg.att_max(int(d.stufe))], 16, St.MATT)
 	for k in Rpg.ATT:
 		var z := St.reihe(l, 8); St.zeichen(z, "a_" + k, 40); var n := St.text(z, Rpg.ATT[k][0], 21); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; n.mouse_filter = Control.MOUSE_FILTER_STOP; n.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _info(r, Rpg.ATT[k][0], Rpg.ATT[k][1], "a_" + k))
 		var ex: int = int(S.att[k]) - int(d.att[k]); var v := St.text(z, str(int(S.att[k])), 25, St.GUT if ex > 0 else St.PAPIER, "alegreya-700", false); v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if int(d.punkte) > 0: var b := St.taste(z, "+", func(): if S.att_plus(k): Ton.spiel("ui"); St.leeren(i); _held()); b.custom_minimum_size = Vector2(50, 44); b.add_theme_font_size_override("font_size", 25)
+		if int(d.punkte) > 0: var b := St.taste(z, "+", func(): if S.att_plus(k): Ton.spiel("ui"); St.leeren(i); _held(), S.att_geht(k)); b.custom_minimum_size = Vector2(50, 44); b.add_theme_font_size_override("font_size", 25)
 	# Figur und Plätze
 	var f := Control.new(); f.size_flags_vertical = Control.SIZE_EXPAND_FILL; m.add_child(f); puppe = load("res://skripte/ui_puppe.gd").new(Vector2(330, 470)); f.add_child(puppe); puppe.zeig(d.figur, S.waffending().typ); var g := 84.0; var pl := {}
 	for p in ["waffe", "helm", "brust", "haende", "stiefel", "ring", "amulett"]:

@@ -1,6 +1,9 @@
 class_name Rpg
 # Rollenspielregeln: Attribute, Fähigkeiten, Gegenstände, Schmiedekunst. Nur Daten und reine Funktionen, der Spielstand liegt in S.
 const MAXSTUFE := 50
+# Je Stufe ein Attributpunkt, auf jeder fünften zwei. Wie hoch ein einzelnes Attribut darf, wächst mit der Stufe
+static func att_punkte(stufe: int) -> int: return 2 if stufe % 5 == 0 else 1
+static func att_max(stufe: int) -> int: return 8 + int(stufe / 2.0)
 const ATT := {
 	"kraft": ["Kraft", "Hiebe mit Schwert, Axt, Kolben und Speer treffen härter."],
 	"geschick": ["Geschick", "Bogenschüsse, kritische Treffer und etwas mehr Tempo."],
