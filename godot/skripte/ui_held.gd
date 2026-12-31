@@ -133,7 +133,7 @@ func _koenneninfo(r: VBoxContainer, k: String) -> void:
 	St.text(r, o.i, 20); if o.has("z") and k != "bolzen": St.text(r, "%d Schattenkraft, %s Sekunden Abklingzeit" % [o.mp, str(o.cd).trim_suffix(".0").replace(".", ",")], 18, Color(0.80, 0.66, 1.0))
 	if k == "bolzen": _elemente(r, k)
 	elif int(S.d.stufe) < int(o.ab): St.text(r, "Ab Stufe %d lernbar. Du bist Stufe %d." % [o.ab, S.d.stufe], 18, St.SCHLECHT)
-	if S.splitter() < int(Rpg.SPLITTER.get(k, 0)): var sp := int(Rpg.SPLITTER[k]); St.text(r, "Verlangt %d Herzsplitter. Du hast %d." % [sp, S.splitter()], 18, St.SCHLECHT)
+	if S.splitter() < int(Rpg.SPLITTER.get(k, 0)): var sp := int(Rpg.SPLITTER[k]); St.text(r, "Verlangt %d Herzsplitter, du hast %d. Die Splitter erwachen erst nach dem Dunkeltal." % [sp, S.splitter()], 18, St.SCHLECHT)
 	var a := Control.new(); a.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.add_child(a)
 	if ra < int(o.max) and ra > 0 and int(S.d.stufe) < Rpg.rang_ab(k, ra + 1): St.text(r, "Rang %d ab Stufe %d" % [ra + 1, Rpg.rang_ab(k, ra + 1)], 18, St.MATT)
 	elif ra < int(o.max):

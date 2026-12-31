@@ -179,11 +179,12 @@ func held_tot() -> void:
 	zustand = "tot"; await get_tree().create_timer(2.6).timeout
 	S.d.hp = S.max_hp() * 0.6; var v := int(int(S.d.gold) * 0.1); S.d.gold = int(S.d.gold) - v
 	if kerker: _raus()
-	var b = null; var bd := 1e9
-	for z in W.info.zonen + [{"id": "H", "v": [0, 0], "dorf": "Kreuzweg"}]: var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); if d < bd: bd = d; b = z
-	# Aufwachen am letzten Checkpoint oder im nächsten Ort, je nachdem, was näher liegt
-	var wo := Vector3(b.v[0] + 8, 0, b.v[1] + 20); var pk = S.d.get("punkt"); var cp: bool = pk != null and Vector2(pk[0][0] - held.position.x, pk[0][1] - held.position.z).length() < bd; if cp: wo = Vector3(pk[0][0], 0, pk[0][1])
-	_leere(); ui.blende(); held.setz(_platz(wo)); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag(("Du wachst am letzten Checkpoint auf. %d Gold fehlen." % v) if cp else "Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", "Kreuzweg"), v]); sichern()
+	# Aufwachen im nächsten Dorf, das der Held schon besucht hat. Eichenbrück kennt er immer
+	var b := W.dorf("E"); var bd := 1e9
+	for z in W.info.zonen + W.info.get("weiler", []) + W.info.get("staedte", []):
+		var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); if d < bd and (z.id in S.d.orte or z.id == "E"): bd = d; b = z
+	var wo: Array = b.markt if b.has("markt") else [b.v[0] + 8, b.v[1] + 20] if b.r > 40 and not b.id == "wHS" else b.v
+	_leere(); ui.blende(); held.setz(_platz(Vector3(wo[0], 0, wo[1]))); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", b.get("name", "")), v]); sichern()
 func splitter() -> int:
 	var n := 0; for z in S.ZID: if int(S.d.q[z]) >= 4: n += 1
 	return n
@@ -193,7 +194,7 @@ func _platz(p: Vector3, r := 0.6) -> Vector3:
 	for i in 60: var a := i * 2.4; var d := sqrt(float(i)) * 1.1; var q := Vector3(p.x + cos(a) * d, 0, p.z + sin(a) * d); if W.frei(q.x, q.z, r) and W.steil(q.x, q.z) > 0.8: q.y = W.H(q.x, q.z); return q
 	return Vector3(p.x, W.H(p.x, p.z), p.z)
 func setze(k: String, p: Vector3, im_kerker := false) -> Wesen:
-	var w := Wesen.new(self, k, p); if randf() < 0.05 and w.a.has("xp") and w.stufe > 2: w.setz_stufe(w.stufe + 2, true)
+	var w := Wesen.new(self, k, p); if randf() < 0.05 + 0.0025 * mini(w.stufe, 30) and w.a.has("xp") and w.stufe > 2: w.setz_stufe(w.stufe + 2, true)
 	add_child(w); wesen.append(w); w.set_meta("k", im_kerker); return w
 func ding(d: Dictionary) -> Dictionary: dinge.append(d); return d
 func naechster(p: Vector3, r: float, yaw: float, dot: float):
@@ -497,7 +498,7 @@ func _beute(w: Wesen) -> void:
 		if randf() < 0.35: gleich(S.finde_relikt.bind(w.stufe))
 	elif randf() < (0.35 if w.elite else (0.035 if w.a.has("mensch") or w.art == "skelett" else 0.0) + 0.001 * gl): gleich(_ding.bind(w.stufe, gl, 1 if w.elite else 0, 0))
 	if w.boss() and w.stufe >= 16: gleich(S.nimm.bind("rune", 1))
-	if w.boss() and randf() < 0.03 + 0.006 * w.stufe: gleich(S.nimm.bind("drache", 1))
+	if w.boss() and w.stufe >= 24 and randf() < 0.03 + 0.006 * w.stufe: gleich(S.nimm.bind("drache", 1))
 func _ding(st: int, gl: int, q: int, mehr := 0) -> void: S.gib_item(Rpg.zufall(st, gl, q, mehr))
 func _erz(st: int) -> String:
 	var x := st + randi_range(-5, 3); return "stern" if x > 32 else "schwarz" if x > 21 else "silber" if x > 11 else "eisen"
@@ -638,7 +639,7 @@ func _streue() -> void:
 			if dorf in ["E", "B"]: for n in 3: _plane(["huhn", "schaf", "kuh", "huhn", "schwein", "ziege", "pferd"][r.randi() % 7], p + Vector3(r.randf_range(-9, 9), 0, r.randf_range(-9, 9)), {"z": k})
 			continue
 		var wuerfel := r.randf(); var art := ""; var anz := 1
-		if wuerfel < 0.52: var l: Array = [["gauner", "wolf", "eber", "gauner", "baer", "brand"], ["ranke", "ranke", "eber", "wolf", "baer"], ["skelett", "skelett", "wolf", "skelett"], ["golem", "brand", "skelett", "wolf", "golem"], ["wolf", "skelett", "baer", "wolf", "skelett"]][zo]; art = l[r.randi() % l.size()]; anz = {"gauner": r.randi_range(1, 3), "wolf": r.randi_range(2, 3), "skelett": r.randi_range(1, 3), "ranke": r.randi_range(1, 2), "eber": r.randi_range(1, 2)}.get(art, 1)
+		if wuerfel < 0.52: var l: Array = [["gauner", "wolf", "eber", "gauner", "baer", "brand"], ["ranke", "ranke", "eber", "wolf", "baer"], ["skelett", "skelett", "wolf", "skelett"], ["golem", "brand", "skelett", "wolf", "golem"], ["wolf", "skelett", "baer", "wolf", "skelett"]][zo]; art = l[r.randi() % l.size()]; anz = {"gauner": r.randi_range(1, 3), "wolf": r.randi_range(2, 3), "skelett": r.randi_range(1, 3), "ranke": r.randi_range(1, 2), "eber": r.randi_range(1, 2)}.get(art, 1); if W.stufe(m.x, m.y) >= 10 and r.randf() < 0.4: anz += 1
 		elif wuerfel < 0.85: art = [["reh", "hase", "fuchs", "reh"], ["reh", "hase", "hase"], ["fuchs", "hase"], ["ziege", "fuchs"], ["reh", "hase"]][zo][r.randi() % 2]; anz = r.randi_range(1, 3) if art in ["reh", "hase"] else 1
 		for n in anz: var pl := "f%d_%d_%d" % [k.x, k.y, n]; if art != "" and int(weg.get(pl, 0)) <= int(S.d.tag): _plane(art, p + Vector3(r.randf_range(-6, 6), 0, r.randf_range(-6, 6)), {"z": k, "platz": pl})
 	for o in W.info.poi:

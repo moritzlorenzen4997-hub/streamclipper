@@ -75,6 +75,7 @@ var att := {}                # Attribute samt Ausrüstung (rechne() hält sie ak
 var _an := {}                # Platz -> Gegenstand
 var _ruest := 0.0
 func rechne() -> void:
+	Rpg.held = int(d.stufe)
 	att = {"hp": 0, "mp": 0}; _an = {}; _ruest = 0.0
 	for k in Rpg.ATT: att[k] = int(d.att.get(k, 3))
 	for p in d.an:
@@ -120,7 +121,7 @@ func relikte() -> Array:
 	var o := []; for k in Rpg.RELIKT: if d.stoff.has(k) or d.inv.any(func(i): return k in i.get("rel", [])): o.append(k)
 	return o
 func finde_relikt(st: int) -> bool:
-	var k := Rpg.relikt_fuer(st, relikte()); if k == "": return false
+	var k := Rpg.relikt_fuer(mini(st, int(d.stufe)), relikte()); if k == "": return false
 	nimm(k, 1, true); sag("Magischer Fund: %s" % STOFF[k][0], "gross"); sag("Beim Schmied lässt er sich in eine Waffe einsetzen.", "fund"); return true
 func ablegen(platz: String) -> void: if platz != "waffe": d.an.erase(platz); rechne()
 func getragen(u) -> bool: return d.an.values().any(func(x): return int(x) == int(u))
@@ -181,7 +182,7 @@ func zauberkraft() -> float: return 15.0 * Rpg.faktor(maxi(int(_waffe.st), int(d
 # roh: schon auf die Stufe des Gegners umgerechnet
 func erfahrung(n: int, roh := false) -> void:
 	d.xp = int(d.xp) + (n if roh else roundi(n * (1.0 + 0.07 * (int(d.stufe) - 1)) * (1.0 + Gilde.bonus("xp"))))
-	while int(d.xp) >= bedarf() and int(d.stufe) < Rpg.MAXSTUFE: d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; d.punkte = int(d.punkte) + 2; d.fp = int(d.fp) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross"); sag("2 Attributpunkte und 1 Fähigkeitspunkt zu vergeben")
+	while int(d.xp) >= bedarf() and int(d.stufe) < Rpg.MAXSTUFE: d.xp = int(d.xp) - bedarf(); d.stufe = int(d.stufe) + 1; Rpg.held = int(d.stufe); d.punkte = int(d.punkte) + 2; d.fp = int(d.fp) + 1; d.hp = max_hp(); d.mp = max_mp(); Ton.spiel("level"); sag("Stufe %d erreicht" % d.stufe, "gross"); sag("2 Attributpunkte und 1 Fähigkeitspunkt zu vergeben")
 	geaendert.emit()
 func bedarf() -> int: return 70 + 28 * int(d.stufe)
 func ruf(n: int) -> void: d.ruf = clampi(int(d.ruf) + n, -100, 100); geaendert.emit()

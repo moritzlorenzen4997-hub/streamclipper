@@ -91,15 +91,15 @@ const KOENNEN := {
 	"blutdurst": {"n": "Blutdurst", "ast": 0, "ab": 10, "max": 3, "i": "Besiegte Gegner heilen dich um 3 % je Rang."},
 	"hinrichten": {"n": "Schlusswort", "ast": 0, "ab": 16, "max": 3, "i": "Gegner unter einem Viertel Leben erleiden 15 % mehr je Rang."},
 	"wirbel": {"n": "Klingentanz", "ast": 0, "ab": 8, "max": 3, "z": 1, "mp": 22, "cd": 9.0, "i": "Zauber: drei schnelle Wirbel rundum."},
-	"erdschlag": {"n": "Erdspalter", "ast": 0, "ab": 20, "max": 3, "z": 1, "mp": 30, "cd": 14.0, "i": "Zauber: Der Boden bricht vor dir auf und wirft Gegner um."},
+	"erdschlag": {"n": "Erdspalter", "ast": 0, "ab": 27, "max": 3, "z": 1, "mp": 30, "cd": 14.0, "i": "Zauber: Der Boden bricht vor dir auf und wirft Gegner um."},
 	"bolzen": {"n": "Schattenbolzen", "ast": 1, "ab": 1, "max": 5, "stufen": [1, 2, 6, 10, 14], "z": 1, "mp": 16, "cd": 0.8, "i": "Der Zauberball verfolgt sein Ziel. Ab Rang 3 explodiert er, ab Rang 5 beschädigt er Häuser."},
 	"tiefe": {"n": "Tiefe Schatten", "ast": 1, "ab": 1, "max": 5, "i": "Zauberschaden +5 % je Rang."},
 	"nova": {"n": "Glutkranz", "ast": 1, "ab": 4, "max": 3, "z": 1, "mp": 26, "cd": 8.0, "i": "Zauber: ein Feuerring um dich herum, der alles anzündet."},
 	"frost": {"n": "Frosthauch", "ast": 1, "ab": 7, "max": 3, "z": 1, "mp": 24, "cd": 10.0, "i": "Zauber: Eis im Halbkreis vor dir, Gegner werden langsam."},
 	"quelle": {"n": "Dunkle Quelle", "ast": 1, "ab": 6, "max": 3, "i": "Schattenkraft kehrt je Rang 20 % schneller zurück."},
 	"blitz": {"n": "Kettenblitz", "ast": 1, "ab": 13, "max": 3, "z": 1, "mp": 32, "cd": 7.0, "i": "Zauber: springt von Gegner zu Gegner."},
-	"seelensog": {"n": "Seelensog", "ast": 1, "ab": 18, "max": 3, "z": 1, "mp": 34, "cd": 16.0, "i": "Zauber: zieht Leben aus allen in der Nähe."},
-	"meteor": {"n": "Sternenfall", "ast": 1, "ab": 26, "max": 3, "z": 1, "mp": 50, "cd": 24.0, "i": "Zauber: Brocken stürzen auf das Ziel. Bitte zurücktreten."},
+	"seelensog": {"n": "Seelensog", "ast": 1, "ab": 25, "max": 3, "z": 1, "mp": 34, "cd": 16.0, "i": "Zauber: zieht Leben aus allen in der Nähe."},
+	"meteor": {"n": "Sternenfall", "ast": 1, "ab": 34, "max": 3, "z": 1, "mp": 50, "cd": 24.0, "i": "Zauber: Brocken stürzen auf das Ziel. Bitte zurücktreten."},
 	"schritt": {"n": "Schattenschritt", "ast": 2, "ab": 3, "max": 3, "z": 1, "mp": 14, "cd": 5.0, "i": "Zauber: ein Satz durch die Schatten, dabei unverwundbar."},
 	"auge": {"n": "Scharfes Auge", "ast": 2, "ab": 1, "max": 5, "i": "Kritische Treffer +2 % je Rang."},
 	"pfeile": {"n": "Pfeilmacher", "ast": 2, "ab": 2, "max": 5, "i": "Bogen- und Speerschaden +5 % je Rang."},
@@ -107,7 +107,7 @@ const KOENNEN := {
 	"heilung": {"n": "Atem des Waldes", "ast": 2, "ab": 6, "max": 3, "z": 1, "mp": 30, "cd": 18.0, "i": "Zauber: heilt dich und deinen Hund."},
 	"handel": {"n": "Feilschen", "ast": 2, "ab": 5, "max": 3, "i": "Bessere Preise, 5 % je Rang."},
 	"meister": {"n": "Meisterschmied", "ast": 2, "ab": 9, "max": 3, "i": "Geschmiedetes wird je Rang häufiger selten und zwei Stufen besser."},
-	"hagel": {"n": "Pfeilhagel", "ast": 2, "ab": 15, "max": 3, "z": 1, "mp": 28, "cd": 13.0, "i": "Zauber: Schattenpfeile regnen auf das Zielgebiet."}}
+	"hagel": {"n": "Pfeilhagel", "ast": 2, "ab": 23, "max": 3, "z": 1, "mp": 28, "cd": 13.0, "i": "Zauber: Schattenpfeile regnen auf das Zielgebiet."}}
 # Elemente des Zauberballs, je drei Ränge
 const ELEMENT := {
 	"feuer": {"n": "Feuer", "ab": 2, "i": "Setzt Gegner in Brand. Ranken hassen es."},
@@ -118,7 +118,8 @@ const ELEMENT := {
 static func rang_ab(k: String, r: int) -> int: var l: Array = KOENNEN[k].get("stufen", []); return int(l[r - 1]) if r >= 1 and r <= l.size() else int(KOENNEN[k].ab) + maxi(0, r - 1) * (3 if int(KOENNEN[k].max) > 3 else 5)
 static func elem_ab(el: String, r: int) -> int: return int(ELEMENT[el].ab) + maxi(0, r - 1) * 6
 # Große Zauber verlangen Herzsplitter: Abschluss der Hauptaufträge
-const SPLITTER := {"hagel": 1, "erdschlag": 2, "seelensog": 2, "meteor": 3}
+# Die Splitter der ersten beiden Täler schlafen noch: erst der dritte (Dunkeltal) weckt sie
+const SPLITTER := {"hagel": 3, "erdschlag": 3, "seelensog": 3, "meteor": 4}
 const AST := ["Klinge", "Schatten", "Wildnis"]
 
 static func faktor(st: int) -> float: return 1.0 + 0.13 * (st - 1)
@@ -165,10 +166,14 @@ static func zeilen(i: Dictionary) -> Array:
 	for r in i.get("rel", []): o.append("%s: %s" % [STOFF[r][0], rel_text(r)])
 	return o
 
-# Seltenheit wächst mit dem Fortschritt: im ersten Tal gibt es nichts Episches. Bosse und Verstecke dürfen eine Stufe darüber liegen
-static func q_max(st: int) -> int: return 1 if st < 6 else 2 if st < 16 else 3 if st < 30 else 4
+# Seltenheit wächst mit dem Fortschritt. Bosse und Verstecke dürfen eine Stufe darüber liegen, Episches aber nie vor 16, Legendäres nie vor 30
+static func q_max(st: int) -> int: return 1 if st < 7 else 2 if st < 20 else 3 if st < 34 else 4
+static func q_deckel(st: int, mehr: int) -> int: return mini(q_max(st) + mehr, 2 if st < 16 else 3 if st < 30 else 4)
+# Stufe des Helden (setzt S.rechne). Funde richten sich höchstens nach ihr: was jemand findet, kann er auch tragen
+static var held := 1
+static func fund_st(st: int) -> int: return clampi(st, 1, held + 2)
 static func wuerfle(glueck := 0.0, st := 50) -> int:
-	var x := randf() * 100.0 / (1.0 + glueck * 0.015); var l := 1.0 if st >= 30 else 0.0; var e := l + (minf(5.0, 1.0 + 0.1 * st) if st >= 16 else 0.0); var s := e + (minf(14.0, 4.0 + 0.35 * st) if st >= 6 else 0.0)
+	var x := randf() * 100.0 / (1.0 + glueck * 0.015); var l := 1.0 if st >= 34 else 0.0; var e := l + (minf(5.0, 1.0 + 0.1 * st) if st >= 20 else 0.0); var s := e + (minf(14.0, 4.0 + 0.35 * st) if st >= 7 else 0.0)
 	return 4 if x < l else 3 if x < e else 2 if x < s else 1 if x < s + 27.0 else 0
 static func formen(st: int) -> Array: return WAFFE.keys().filter(func(k): return k != "schatten" and int(FORM_AB.get(k, 1)) <= st)
 static func neu(art: String, typ: String, st: int, q: int, e := "") -> Dictionary:
@@ -180,11 +185,11 @@ static func neu(art: String, typ: String, st: int, q: int, e := "") -> Dictionar
 	if e == "" and q >= 3 and art == "waffe": i.e = ["brand", "mana", "saug", "frost", "blitz", "krit"].pick_random()
 	return i
 static func zufall(st: int, glueck := 0.0, minq := 0, mehr := 0) -> Dictionary:
-	st = maxi(1, st + randi_range(-1, 1)); var q := mini(maxi(minq, wuerfle(glueck, st)), mini(4, q_max(st) + mehr))
+	st = fund_st(st + randi_range(-1, 1)); var q := mini(maxi(minq, wuerfle(glueck, st)), q_deckel(st, mehr))
 	if randf() < 0.42: return neu("waffe", formen(st).pick_random(), st, q)
 	var a: String = RUEST.keys().pick_random(); return neu(a, a, st, maxi(q, 1) if a in ["ring", "amulett"] else q)
 static func einzig(id: String, st: int) -> Dictionary:
-	var v: Dictionary = EINZIG[id]; var i := neu("waffe", v.typ, st, mini(int(v.get("q", 3)), q_max(st) + 1), v.e); i.n = v.n; i.w = {}; i["id"] = id
+	st = fund_st(st); var v: Dictionary = EINZIG[id]; var i := neu("waffe", v.typ, st, mini(int(v.get("q", 3)), q_deckel(st, 1)), v.e); i.n = v.n; i.w = {}; i["id"] = id
 	for k in v.w: i.w[k] = int(v.w[k]) + roundi(st * 0.18)
 	return i
 # Kosten einer Schmiedearbeit: Stoff -> Anzahl. ziel ist ein Schlüssel aus WAFFE oder RUEST
@@ -196,7 +201,7 @@ static func kosten(ziel: String, metall: String, zutat := "") -> Dictionary:
 # guete 0..1 aus dem Hammerspiel
 static func schmiede(ziel: String, metall: String, zutat: String, guete: float, stufe: int, rang: int) -> Dictionary:
 	var m: Array = METALL[metall]; var st := mini(int(m[0]), stufe + 1 + rang * 2); var q: int = m[1] + (1 if guete > 0.72 else 0) + (1 if randf() < 0.12 * rang + guete * 0.15 else 0) + (1 if zutat == "rune" else 2 if zutat == "drache" else 0)
-	var w := WAFFE.has(ziel); var i := neu("waffe" if w else ziel, ziel, st, mini(q, mini(4, q_max(st) + 1)), ZUTAT.get(zutat, "") if w else ""); i["eigen"] = 1; return i
+	var w := WAFFE.has(ziel); var i := neu("waffe" if w else ziel, ziel, st, mini(q, q_deckel(st, 1)), ZUTAT.get(zutat, "") if w else ""); i["eigen"] = 1; return i
 # Aufwerten eines vorhandenen Stücks bis +10
 static func aufwertung(i: Dictionary) -> Dictionary:
 	var p := int(i.get("plus", 0)); var st := int(i.st); var m := "eisen" if st <= 12 else "silber" if st <= 22 else "schwarz" if st <= 34 else "stern"; var o := {m: 1 + p, "kohle": 1 + p}

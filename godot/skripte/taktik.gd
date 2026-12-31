@@ -19,7 +19,7 @@ const FLINK := {"gauner": 0.42, "brand": 0.45, "skelett": 0.32, "wolf": 0.46, "r
 const CLIP := {"hieb": ["hieb", "hieb2", "hieb3", "angriff"], "sprung": ["zwei", "slam", "angriff2", "hieb3", "hieb"], "stoss": ["stoss", "hieb", "angriff"], "wirbel": ["zwei4", "hieb3", "hieb"], "welle": ["zwei", "slam", "angriff2", "hieb3", "hieb"], "fels": ["wurf", "magie", "hieb3"], "wurzel": ["magie", "hieb3"], "faecher": ["magie", "wurf2", "hieb2"], "ruf": ["magie", "bet", "jubel", "steh2", "steh"], "wucht": ["slam", "zwei", "magie", "angriff2", "hieb3", "hieb"]}
 # Mehr und vielfältigere Angriffe, dafür je Treffer weniger Schaden. Anfänger werden zusätzlich geschont
 # Ab dem zweiten Gebiet (Stufe 9 bis 14) schlagen Gegner spürbar härter zu
-static func hart() -> float: var s := int(S.d.stufe); return lerpf(0.46, 0.68, clampf((s - 3) / 17.0, 0.0, 1.0)) * (1.0 + 0.22 * clampf((s - 8) / 6.0, 0.0, 1.0))
+static func hart() -> float: var s := int(S.d.stufe); return lerpf(0.47, 0.70, clampf((s - 3) / 17.0, 0.0, 1.0)) * (1.0 + 0.22 * clampf((s - 8) / 6.0, 0.0, 1.0)) * (1.0 + 0.25 * clampf((s - 12) / 14.0, 0.0, 1.0))
 # Angriffe, gegen die keine Deckung hilft
 const WUCHT := ["sprung", "welle", "ansturm", "sog", "fang"]
 func wuchtig() -> bool: return zug in WUCHT
@@ -55,7 +55,7 @@ func _vor() -> Vector3: return Vector3(sin(w.yaw), 0, cos(w.yaw))
 func frei() -> bool:
 	if w.boss(): return true
 	var z := 0; for x in h.wesen: if x != w and x.st == "angriff" and x.position.distance_squared_to(w.position) < 200.0: z += 1
-	return z < (1 if int(S.d.stufe) < 8 else 2 if int(S.d.stufe) < 18 else 3)
+	var s := int(S.d.stufe); return z < (1 if s < 8 else 2 if s < 15 else 3 if s < 28 else 4)
 func waehle(dz: float) -> String:
 	var l: Dictionary = Endgegner.zuege(w); var su := 0.0; var o := []; var stil: Array = Zuege.STIL.get(w.waffe_, []) if not w.boss() else []
 	for k in l:

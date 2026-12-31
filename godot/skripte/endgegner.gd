@@ -32,10 +32,10 @@ const BOSS := {
 	"graumaul": {"rede": ["*Er wartet nicht auf dich. Er hat dich erwartet.*", "*Das Rudel antwortet.*"], "hilf": [["wolf"], 1, 20.0, 3], "ph": [{"biss": [3, 0, 0, 1], "sprung": [4, 3.5, 10, 1], "umlauf": [3, 1, 6, 1]}, {"biss": [3, 0, 0, 1], "durchlauf": [4, 3, 11, 1], "sprung": [3, 3.5, 11, 1], "ansturm": [2, 6, 15, 1]}]}}
 # Leben und Schaden zusätzlich zur Stufe: je weiter im Spiel, desto länger und härter der Kampf
 static func haerte(art: String, st: int) -> Vector2:
-	if art == "frostkoenig": return Vector2(1.35, 1.0)
-	if art == "koloss": return Vector2(1.45, 1.0)
+	if art == "frostkoenig": return Vector2(1.02, 0.68)
+	if art == "koloss": return Vector2(1.25, 0.82)
 	if art in ["rankenmutter", "gloeckner"]: return Vector2(1.6, 1.0)
-	return Vector2(1.45 + 0.02 * st, 0.95 + 0.012 * st) if BOSS.has(art) else Vector2.ONE
+	return Vector2(1.45 + 0.02 * st, 0.91 + 0.017 * st) if BOSS.has(art) else Vector2.ONE
 static func zuege(w) -> Dictionary:
 	if not BOSS.has(w.art): return Taktik.ZUEGE.get(w.art, {"hieb": [1, 0, 0, 1]})
 	var p: Array = BOSS[w.art].ph; return p[clampi(w.bphase, 0, p.size() - 1)]
