@@ -9,7 +9,7 @@ const KLEIN := {"well_1_a": ["stein", 9, false, "", 20], "well_1_b": ["stein", 9
 	"fence_stone_long": ["stein", 5, false, "", 8], "fence_stone_short": ["stein", 4, false, "", 6], "fence_stone_stub": ["stein", 3, false, "", 4], "fence_rock_long": ["stein", 5, false, "", 8], "stone_pile": ["stein", 4, false, "eisen", 0], "column_doric": ["stein", 7, false, "", 0], "column_doric_fallen": ["stein", 5, false, "", 0], "column_doric_fallen_b": ["stein", 5, false, "", 0], "gravestone": ["stein", 4, false, "grab", 10], "statue_aphrodite_small": ["stein", 5, false, "", 40], "statue_aphrodite_huge": ["stein", 9, false, "", 120], "statues_roman": ["stein", 7, false, "", 80],
 	"statues_ptol": ["stein", 7, false, "", 80], "ptol_statues_dog_base": ["stein", 5, false, "", 30], "obelisk": ["stein", 8, false, "", 60], "obelisk_b": ["stein", 7, false, "", 40], "block_granite": ["stein", 6, false, "", 0], "dead_bull_head": ["knochen", 1, true, "", 0], "celt_sword_heap_01": ["holz", 2, false, "eisen", 0], "unyoked_chariot_celt": ["holz", 4, false, "holz2", 25],
 	"zeug_shovel": ["holz", 1, false, "holz", 3], "zeug_pick": ["holz", 1, false, "eisen", 3], "zeug_axe": ["holz", 1, false, "eisen", 3], "storehouse_tools_heap": ["holz", 2, false, "eisen", 6], "palisade_rocks_gate": ["holz", 6, false, "holz2", 15], "shipwreck_sail_boat": ["holz", 6, false, "holz2", 0], "shipwreck_ram_bow": ["holz", 6, false, "holz2", 0]}
-const HAUS := ["mauer", "burg", "tempel", "mausoleum", "boot", "halle", "kaserne", "turm", "haus_", "taverne", "langhaus", "schmiede", "stall", "tent_", "lager", "holzturm", "werkstatt", "gehege", "markt", "hof"]
+const HAUS := ["mauer", "burg", "tempel", "mausoleum", "boot", "halle", "kaserne", "turm", "haus_", "taverne", "langhaus", "schmiede", "stall", "tent_", "lager", "holzturm", "werkstatt", "gehege", "markt", "hof", "ruine_"]
 const HAUSSTUFE := 12                       # ab dieser Stufe bringt der Held Häuser zum Einsturz; beschädigen kann er sie immer
 const NACH := {"o": 3, "h": 6, "b": 7}     # nach so vielen Tagen steht es wieder
 const PLATZ := 72                           # höchstens so viele fallende Stücke
@@ -465,6 +465,12 @@ func _ruine(nr: int) -> void:
 		_aufbau(nr, ts, l))
 
 # Explosion: zerbricht Kleines, fällt Bäume und beschädigt Häuser. kraft 1 = ein Meteor
+# Etwas Schweres rollt oder stürzt dagegen: nur Kleinzeug bricht, Häuser und Bäume bleiben
+func rempel(q: Vector3, r: float) -> void:
+	var f := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)); var z := 0
+	for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []).duplicate():
+		if z > 2 or art(nr) == "h" or h.u.weg.has(nr) or _abstand(nr, q) > r: continue
+		z += 1; schlage(nr, 6.0, q, 5.0, false)
 func knall(q: Vector3, r: float, kraft: float, vom_held: bool, haeuser := true) -> void:
 	if W.kerker: W.kerker.schlag_an(q, r, kraft * 6.0, r > 1.5, vom_held); return
 	Sprengfels.spreng(q, 0.9 if kraft < 0.28 else clampf(r * 0.8, 1.7, 3.2))

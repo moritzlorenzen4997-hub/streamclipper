@@ -363,7 +363,7 @@ const STAUB := {"erde": Color(0.46, 0.38, 0.28, 0.34), "kies": Color(0.50, 0.46,
 func _wirbel(p: Vector3, g: String) -> void:
 	if _staub.is_empty():
 		for i in 4:
-			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 0.9; c.amount = 5; c.lifetime = 0.75; c.direction = Vector3.UP; c.spread = 65.0; c.initial_velocity_min = 0.25; c.initial_velocity_max = 0.9; c.gravity = Vector3(0, -0.5, 0); c.damping_min = 0.8; c.damping_max = 1.4; c.angle_max = 360.0; c.scale_amount_min = 0.5; c.scale_amount_max = 1.2
+			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 1.0; c.amount = 5; c.lifetime = 0.75; c.direction = Vector3.UP; c.spread = 65.0; c.initial_velocity_min = 0.25; c.initial_velocity_max = 0.9; c.gravity = Vector3(0, -0.5, 0); c.damping_min = 0.8; c.damping_max = 1.4; c.angle_max = 360.0; c.scale_amount_min = 0.5; c.scale_amount_max = 1.2
 			var k := Curve.new(); k.add_point(Vector2(0, 0.35)); k.add_point(Vector2(1, 1.0)); c.scale_amount_curve = k; var gr := Gradient.new(); gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); c.color_ramp = gr
 			var q := QuadMesh.new(); q.size = Vector2(0.42, 0.42); var m := StandardMaterial3D.new(); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = h.wetter._qualm(); m.vertex_color_use_as_albedo = true; m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; q.material = m; c.mesh = q; c.cast_shadow = 0; c.layers = 4; c.local_coords = false; h.add_child(c); _staub.append(c)
 	if not STAUB.has(g) or h.u.regen > 0.3 and g != "schnee": return

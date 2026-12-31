@@ -25,6 +25,7 @@ var geschosse := []
 var ringe := []
 var hund: Hund = null
 var beg: Begegnungen = null
+var ereig: Ereignisse = null
 var spukt := 14.0
 var spuk = null
 var katas := 8.0
@@ -57,7 +58,7 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); grenze = Grenznebel.new(self); add_child(grenze); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); print("SK Erweiterungen: Effekseer ", not Efk.sender.is_empty(), ", Voxel ", Sprengfels.moeglich()); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); zuege = Zuege.new(self); add_child(zuege); Glanz.ebene(zuege); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.weg(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); ereig = Ereignisse.new(self); add_child(ereig); ereig.vorbereiten(); grenze = Grenznebel.new(self); add_child(grenze); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); print("SK Erweiterungen: Effekseer ", not Efk.sender.is_empty(), ", Voxel ", Sprengfels.moeglich()); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); zuege = Zuege.new(self); add_child(zuege); Glanz.ebene(zuege); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.weg(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
@@ -185,7 +186,7 @@ func _zeitlupe(_w, dauer: float) -> void:
 	Engine.time_scale = 0.3; await get_tree().create_timer(dauer * 0.5, true, false, true).timeout; Engine.time_scale = 1.0
 func held_tot() -> void:
 	zustand = "tot"; await get_tree().create_timer(2.6).timeout
-	if kerker is Riesenhoehle and kerker.lager_da(): _am_feuer("Du wachst an deinem Lagerfeuer auf."); return
+	if kerker is Riesenhoehle and kerker.bleibt(): _am_feuer("Du wachst an deinem Lagerfeuer auf." if kerker.lager_da() else "Du kommst in der Tiefe wieder zu dir."); return
 	S.d.hp = S.max_hp() * 0.6; var v := int(int(S.d.gold) * 0.1); S.d.gold = int(S.d.gold) - v
 	if kerker: _raus()
 	# Aufwachen im nächsten Dorf, das der Held schon besucht hat. Eichenbrück kennt er immer
@@ -280,7 +281,7 @@ func fx(art: String, p: Vector3) -> void:
 	if not _fx.has(art):
 		var o := {"blut": [Color(0.5, 0.02, 0.02), 10, 0.5, 3.0, 0.06, -9.0], "funken": [Color(1, 0.75, 0.3), 12, 0.4, 5.0, 0.04, -9.0], "saft": [Color(0.3, 0.6, 0.1), 12, 0.5, 3.0, 0.08, -9.0], "splitter": [Color(0.62, 0.45, 0.27), 14, 0.7, 4.5, 0.09, -9.0], "staub": [Color(0.5, 0.45, 0.4, 0.6), 18, 1.1, 2.6, 0.5, -0.6], "heil": [Color(0.5, 1, 0.5), 18, 1.0, 1.0, 0.08, 1.5], "platsch": [Color(0.8, 0.9, 1, 0.7), 8, 0.4, 2.0, 0.07, -9.0], "seele": [Color(0.5, 0.75, 1), 26, 1.6, 1.4, 0.09, 1.6], "schatten": [Color(0.65, 0.2, 1), 20, 0.6, 4.0, 0.12, 0.0], "feuer": [Color(1, 0.45, 0.1), 26, 0.8, 5.0, 0.22, -3.0]}[art] as Array; _fx[art] = [0, []]
 		for i in 3:
-			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 0.95; c.amount = o[1]; c.lifetime = o[2]; c.direction = Vector3.UP; c.spread = 75; c.initial_velocity_min = o[3] * 0.4; c.initial_velocity_max = o[3]; c.gravity = Vector3(0, o[5], 0); c.scale_amount_min = 0.5; c.scale_amount_max = 1.4; var q := QuadMesh.new(); q.size = Vector2(o[4], o[4]); var m := StandardMaterial3D.new(); m.shading_mode = 0; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = 1; m.albedo_color = o[0]; m.albedo_texture = u._punkt(); if art in ["funken", "heil", "seele", "schatten", "feuer"]: m.blend_mode = 1
+			var c := CPUParticles3D.new(); c.emitting = false; c.one_shot = true; c.explosiveness = 1.0; c.amount = o[1]; c.lifetime = o[2]; c.direction = Vector3.UP; c.spread = 75; c.initial_velocity_min = o[3] * 0.4; c.initial_velocity_max = o[3]; c.gravity = Vector3(0, o[5], 0); c.scale_amount_min = 0.5; c.scale_amount_max = 1.4; var q := QuadMesh.new(); q.size = Vector2(o[4], o[4]); var m := StandardMaterial3D.new(); m.shading_mode = 0; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = 1; m.albedo_color = o[0]; m.albedo_texture = u._punkt(); if art in ["funken", "heil", "seele", "schatten", "feuer"]: m.blend_mode = 1
 			q.material = m; c.mesh = q; c.scale_amount_curve = _kurve(); c.layers = 4; c.cast_shadow = 0; add_child(c); _fx[art][1].append(c)
 	var e: Array = _fx[art]; var c: CPUParticles3D = e[1][e[0] % 3]; e[0] += 1; c.position = p; c.restart()
 var _ku: Curve
@@ -689,6 +690,7 @@ func _weg(d: Dictionary) -> void:
 func _leere() -> void:
 	if zuege: zuege.raeumen()
 	if beg: beg.leeren()
+	if ereig: ereig.leeren()
 	Neben.leeren(self)
 	for w in wesen: w.queue_free()
 	wesen.clear(); _plan.clear(); for d in dinge.duplicate(): if not d in fest: _weg(d)
@@ -766,6 +768,7 @@ func handle(d: Dictionary) -> void:
 			if randf() < 0.05: S.nimm("silber")
 			Ton.spiel("amboss", 0.7)
 		"truhe": _oeffne_truhe(d)
+		"ereig": d.f.call()
 		"grab":
 			s.truhen.append(d.id); _weg(d); Ton.spiel("dig"); S.gold(randi_range(20, 60)); S.nimm("silber" if randf() < 0.5 else "essenz")
 			if not S.hat("klee") and s.truhen.size() > 6: s.tal.append("klee"); S.sag("Talisman: Vierblättriges Kleeblatt", "gross")
@@ -1042,7 +1045,7 @@ func _process(dt: float) -> void:
 	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
-	_flieg(dt); zuege.schritt(dt); zauber.schritt(dt); ball.schritt(dt); glanz.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); Neben.takt(self, dt); _spawn_takt(); _takt += dt; _sich += dt
+	_flieg(dt); zuege.schritt(dt); zauber.schritt(dt); ball.schritt(dt); glanz.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); ereig.schritt(dt); Neben.takt(self, dt); _spawn_takt(); _takt += dt; _sich += dt
 	# Die Rundgänge verteilen sich reihum auf einzelne Bilder, statt alle in dasselbe zu fallen
 	if _takt > 0.04:
 		_takt = 0.0; _reihe_ = (_reihe_ + 1) % 8; _runde(_reihe_)
@@ -1131,7 +1134,7 @@ func _klang(dt: float) -> void:
 				if W.HL(p.x + o.x, p.z + o.y) < W.wasser(p.x + o.x, p.z + o.y): _ufer += 0.34
 				_lava += W.mask(p.x + o.x, p.z + o.y, 3) * 0.3
 	var leben: float = float(S.d.hp) / S.max_hp()
-	Ton.lage({"stueck": kerker.musikstueck() if kerker != null and not kerker is Innen else "", "gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null and gebiet != "F" else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
+	Ton.lage({"stueck": kerker.musikstueck() if kerker != null and not kerker is Innen else ereig.musik() if kerker == null and ereig else "", "gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null and gebiet != "F" else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
 var _ufer := 0.0
 var _ufer_t := 0.0
 var _lava := 0.0

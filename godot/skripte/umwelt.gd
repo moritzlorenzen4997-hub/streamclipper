@@ -30,6 +30,7 @@ var laub_mat := {}
 var regen := 0.0
 var blitz := 0.0
 var nebelplus := 0.0
+var zusatznebel := 0.0          # Nebelwand der Ereignisse
 var qual := 1                  # 0 niedrig, 1 mittel, 2 hoch
 var ausgeblendet := false
 var regenp: GPUParticles3D
@@ -485,7 +486,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	umg.ambient_light_color = Color(0.30, 0.33, 0.58).lerp(Color(0.78, 0.83, 0.92).lerp(Color(0.95, 0.75, 0.62), daem * 0.6), t); umg.ambient_light_energy = lerpf(1.7, 0.72, t) * lerpf(1.0, 0.8, trueb * t) + blitz * 0.8
 	umg.ambient_light_energy *= lerpf(0.80, 0.98, t) * (1.0 + 0.45 * daem); himmelslicht.look_at_from_position(Vector3.ZERO, -Vector3(-dir.x * 0.75, 0.80, -dir.z * 0.75).normalized(), Vector3.UP); himmelslicht.light_color = umg.ambient_light_color.lerp(Color(0.62, 0.76, 1.0), 0.5 * t); himmelslicht.light_energy = lerpf(0.40, 0.66, t) * (1.0 + 0.5 * trueb * t); himmelslicht.visible = not kerk
 	himmelslicht.light_color = himmelslicht.light_color.lerp(Color(0.38, 0.54, 1.0), bl * 0.8); umg.ambient_light_color = umg.ambient_light_color.lerp(Color(0.36, 0.50, 0.95), bl * 0.75); umg.ambient_light_energy *= 1.0 + 0.25 * bl; sonne.light_energy *= (1.0 - 0.6 * bl) * (1.0 - 0.45 * alpengluehen())
-	umg.fog_light_color = hor.lerp(Color(0.40, 0.58, 0.88) * (0.15 + hor.get_luminance()), 0.42 * (1.0 - trueb) * maxf(t * (1.0 - daem), bl)).lerp(Color(0.30, 0.31, 0.47), 0.72 * ag); umg.fog_light_energy = 1.0; umg.fog_sun_scatter = (0.22 + 0.35 * daem) * t; umg.fog_density = mix4(g, [0.0019, 0.0021, 0.0110, 0.0036, 0.0013]) * (1.0 + 0.9 * daem * t) + regen * 0.002 + nebelplus; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
+	umg.fog_light_color = hor.lerp(Color(0.40, 0.58, 0.88) * (0.15 + hor.get_luminance()), 0.42 * (1.0 - trueb) * maxf(t * (1.0 - daem), bl)).lerp(Color(0.30, 0.31, 0.47), 0.72 * ag); umg.fog_light_color = umg.fog_light_color.lerp(Color(0.17, 0.19, 0.26).lerp(Color(0.62, 0.66, 0.70), t), minf(1.0, zusatznebel * 14.0)); umg.fog_light_energy = 1.0; umg.fog_sun_scatter = (0.22 + 0.35 * daem) * t; umg.fog_density = mix4(g, [0.0019, 0.0021, 0.0110, 0.0036, 0.0013]) * (1.0 + 0.9 * daem * t) + regen * 0.002 + nebelplus + zusatznebel; umg.fog_height = 5.0; umg.fog_height_density = mix4(g, [0.010, 0.008, 0.030, 0.012, 0.0]) * (0.35 + 0.65 * maxf(daem, 1.0 - t))
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [0.98, 0.98, 1.02, 1.04, 1.03]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.06 * g[4], t)
 	if kerk:
 		sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012); if W.kerker.stil: _kerkerluft(W.kerker)

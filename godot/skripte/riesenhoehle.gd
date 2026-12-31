@@ -11,9 +11,15 @@ const HOEHLEN := {
 		"wer": [[66, "falle", "Kind am Wegrand", "k_4", ["Spielst du mit mir?", "Ich zähle. Du versteckst dich.", "*Es zählt rückwärts. Mit deiner Stimme.*"]], [232, "geleit", "Laternenträger Wenzel", "m_alter", ["Meine Laterne ist aus. Mein Mut auch. In der Reihenfolge.", "Nimm mich mit bis zum nächsten Feuer, ja? Ich erzähle auch keine Witze."]], [448, "trank", "Kartenzeichnerin Berthild", "f_5", ["Auf meiner Karte ist hier ein Wirtshaus. Ich habe es selbst eingezeichnet. Aus Hoffnung.", "Ein Heiltrank wäre jetzt auch gut."]]],
 		"ei": [[128, -10, "klopftuer", "Bitte klopfen", "Einzelne Tür", "", ["Mitten in der Höhle steht eine Tür. Ohne Wand.", "Du klopfst. Von der anderen Seite klopft es zurück. Dann hörst du, wie jemand abschließt."]], [410, 11, "echo", "Das verspätete Echo", "In den Nebel rufen", "", ["Du rufst: »Hallo?«", "Lange nichts. Dann, sehr weit weg: »Ich hab dich schon beim ersten Mal gehört.«"]]]},
 	"himmelsbruch": {"n": "Himmelsbruch", "st": 40, "z": "F", "hin": "Frostkrone", "ein": Vector2(60, -722), "aus": Vector2(84, -850), "boden": "schnee", "boss": "himmelswaechter", "stoff": "drache", "text": "Durch die Decke fällt der Winter. Darunter wächst trotzdem ein Garten.",
-		"g": [["skelett", "skelett", "golem"], ["wolf", "wolf", "wolf"], ["golem", "golem"], ["jaeger", "jaeger"], ["skelett", "skelett", "brand"], ["baer", "wolf"], ["golem", "skelett", "skelett"]], "klein": [[284, "reifpranke"], [446, "zapfen"]], "rast": [112, 222, 406, 576], "nebel": Color(0.26, 0.44, 0.64), "dichte": 0.0066, "fels": Color(0.86, 0.96, 1.12), "moos": Color(1.0, 1.0, 1.0), "musik": "R",
-		"wer": [[72, "trank", "Bergführer Alois", "m_bauer1", ["Ich kenne hier jeden Stein. Der da ist mir auf den Fuß gefallen.", "Hast du einen Heiltrank übrig?"]], [246, "geleit", "Glaziologin Runhild", "f_1", ["Das Eis hier ist achttausend Jahre alt. Es hat mich trotzdem geduzt.", "Begleite mich zum nächsten Feuer. Ich notiere, du kämpfst."]], [430, "falle", "Erfrorener Ritter", "m_ritter", ["…", "*Er steht da, wie du dastehst.*", "*Er hebt die Hand, wie du sie hebst. Einen Moment zu früh.*"]]],
-		"ei": [[300, 14, "sonnenbank", "Die Bank im Licht", "Bank mit Aussicht", "", ["Auf der Lehne steht: »Für alle, die es bis hierher geschafft haben. Setz dich. Der Wächter wartet auch noch.«", "Du setzt dich. Es ist der beste Moment seit Wochen."]], [500, -9, "hoehlenmalerei", "Der Held an der Wand", "Höhlenmalerei betrachten", "", ["Uralte Striche: eine Figur mit Umhang, ein krummes Schwert, neun Hühner. Die Figur läuft weg.", "Daneben hat jemand geschrieben: »So wird es enden.«"]]]}}
+		"g": [["skelett", "skelett", "golem"], ["wolf", "wolf", "wolf"], ["golem", "golem"], ["jaeger", "jaeger"], ["skelett", "skelett", "brand"], ["baer", "wolf"], ["golem", "skelett", "skelett"]], "klein": [[355, "reifpranke"], [446, "zapfen"]], "rast": [112, 216, 406, 576], "nebel": Color(0.26, 0.44, 0.64), "dichte": 0.0066, "fels": Color(0.86, 0.96, 1.12), "moos": Color(1.0, 1.0, 1.0), "musik": "R",
+		"wer": [[72, "trank", "Bergführer Alois", "m_bauer1", ["Ich kenne hier jeden Stein. Der da ist mir auf den Fuß gefallen.", "Hast du einen Heiltrank übrig?"]], [348, "geleit", "Glaziologin Runhild", "f_1", ["Das Eis hier ist achttausend Jahre alt. Es hat mich trotzdem geduzt.", "Begleite mich zum nächsten Feuer. Ich notiere, du kämpfst."]], [430, "falle", "Erfrorener Ritter", "m_ritter", ["…", "*Er steht da, wie du dastehst.*", "*Er hebt die Hand, wie du sie hebst. Einen Moment zu früh.*"]]],
+		"ei": [[592, 12, "sonnenbank", "Die Bank im Licht", "Bank mit Aussicht", "", ["Auf der Lehne steht: »Für alle, die es bis hierher geschafft haben. Setz dich. Der Wächter wartet auch noch.«", "Du setzt dich. Es ist der beste Moment seit Wochen."]], [500, -9, "hoehlenmalerei", "Der Held an der Wand", "Höhlenmalerei betrachten", "", ["Uralte Striche: eine Figur mit Umhang, ein krummes Schwert, neun Hühner. Die Figur läuft weg.", "Daneben hat jemand geschrieben: »So wird es enden.«"]]]}}
+# Unter dem Moosdom: hierher führt nur der Sturz von der Brücke, hinaus nur das Seil am anderen Ende
+const GRUND := {"n": "Moosgrund", "st": 21, "z": "D", "hin": "Moosdom", "boden": "erde", "boss": "", "stoff": "essenz", "text": "Es ist still. Zu still für einen Ort, in den so viel gefallen ist.", "stil": "moosdom", "bis": 304.0,
+	"g": [["skelett", "skelett"], ["wolf"], ["ranke", "ranke"], ["skelett", "wolf"], ["golem"]], "klein": [], "rast": [36, 254], "nebel": Color(0.14, 0.32, 0.36), "dichte": 0.013, "fels": Color(0.92, 0.95, 0.92), "moos": Color(0.80, 0.92, 0.70), "musik": "G",
+	"wer": [[92, "trank", "Brückenbauer Ottokar", "m_bauer2", ["Die Brücke hielt vierhundert Jahre. Ich habe sie letzte Woche geprüft. Von unten, wie du siehst.", "Hast du einen Heiltrank? Ich falle nur beruflich."]]],
+	"ei": [[24, -5, "strichliste", "Die Strichliste", "Striche an der Wand", "", ["Siebenundvierzig Striche. Darüber steht: »Leute, die heute heruntergefallen sind.«", "Daneben liegt ein Stück Kreide. Du machst den achtundvierzigsten."]]]}
+static func daten(k: String) -> Dictionary: return GRUND if k == "moosgrund" else HOEHLEN[k]
 const X := 151
 const Z := 661
 var hd_: Dictionary
@@ -42,7 +48,7 @@ static func nach(z: String) -> String:
 	for k in HOEHLEN: if HOEHLEN[k].z == z: return k
 	return ""
 static func betrete(haupt, k: String, von_hinten := false) -> void:
-	var t: Dictionary = HOEHLEN[k]
+	var t: Dictionary = daten(k)
 	var schau: bool = haupt.zustand == "film"      # Rundflug: überall hinein
 	if not schau and von_hinten and not t.z in S.d.get("tore", []): S.sag("Von dieser Seite liegt Geröll vor dem Ausgang. Dahinter tropft es."); return
 	if not schau and int(S.d.stufe) < int(t.st) and not t.z in S.d.get("tore", []): haupt.ui.rede(t.n, ["Aus der Tiefe kommt ein Wind, der nach Zähnen riecht. Hier kommst du nicht lebend durch.", "Ab Stufe %d ist der Weg zu schaffen. Du bist Stufe %d. Nebenaufträge und Dungeons in der Gegend helfen dir weiter." % [t.st, S.d.stufe]]); return
@@ -53,8 +59,17 @@ static func betrete(haupt, k: String, von_hinten := false) -> void:
 	haupt.held.setz(a.start, PI if von_hinten else 0.0); if haupt.hund: haupt.hund.position = a.schieb(a.start + Vector3(1, 0, 1), 0.4)
 	Ton.spiel("tuer"); S.sag(t.n, "gross"); S.sag("Dein Lager am Feuer. Weiter geht's." if a._weiter else t.text)
 
-func _init(haupt, k: String, von_hinten := false) -> void:
-	hinten = von_hinten; hd_ = HOEHLEN[k]; super(haupt, "hoehle"); id = k; th = {"n": hd_.n, "st": hd_.st, "z": hd_.z, "g": [], "deko": [], "boden": hd_.boden, "stoff": hd_.stoff, "text": hd_.text, "boss": hd_.boss, "lohn": "", "licht": Color(0.3, 0.3, 0.3)}; licht = th.licht; schluessel = true
+# Von einer Höhle in die andere, ohne nach draußen zu kommen
+static func wechsle(haupt, k: String, z: float) -> Riesenhoehle:
+	var o: Vector3 = haupt.oben; haupt._leere(); for d in haupt.dinge.duplicate(): haupt._weg(d)
+	haupt.dinge.clear(); haupt.kerker.queue_free(); var a := Riesenhoehle.new(haupt, k, false, z); haupt.kerker = a; W.kerker = a; haupt.add_child(a); Glanz.ebene(a); a.einrichten(); haupt.held.setz(a.start, 0.0); haupt.oben = o; Navi.neu(a.start); Boden.neu(a.start)
+	if haupt.hund: haupt.hund.position = a.schieb(a.start + Vector3(1.2, 0, 1), 0.4)
+	return a
+
+var bis := 660.0                 # Länge
+var gst := ""
+func _init(haupt, k: String, von_hinten := false, z0 := -1.0) -> void:
+	hinten = von_hinten; hd_ = daten(k); bis = hd_.get("bis", 660.0); gst = hd_.get("stil", k); super(haupt, "hoehle"); id = k; th = {"n": hd_.n, "st": hd_.st, "z": hd_.z, "g": [], "deko": [], "boden": hd_.boden, "stoff": hd_.stoff, "text": hd_.text, "boss": hd_.boss, "lohn": "", "licht": Color(0.3, 0.3, 0.3)}; licht = th.licht; schluessel = true
 	plan = JSON.parse_string(FileAccess.get_file_as_string("res://assets/hoehlen/%s.json" % k)); var b := FileAccess.get_file_as_bytes("res://assets/hoehlen/%s.bin" % k); var n := X * Z * 4
 	hoehe = b.slice(16, 16 + n).to_float32_array(); luecke = b.slice(16 + n, 16 + 2 * n).to_float32_array(); frei_ = b.slice(16 + 2 * n, 16 + 3 * n).to_float32_array(); hell = b.slice(16 + 3 * n)
 	for s in plan.saeulen: saeul.append(s + [null, 0.0, 0.0])
@@ -62,6 +77,7 @@ func _init(haupt, k: String, von_hinten := false) -> void:
 	var rz := int(S.d.get("rast", {}).get(k, 0)); start = weg_(8.0)
 	if hinten: start = weg_(650.0)
 	elif rz > 0 and not hd_.z in S.d.get("tore", []): start = _seit(float(rz) + 3.0, 1.5); _weiter = true
+	if z0 >= 0.0: start = weg_(z0); _weiter = false
 	sicher = start
 func _bau() -> void: pass
 
@@ -118,7 +134,9 @@ func tritt(p: Vector3) -> String:
 	for s in saeul: if Vector2(p.x - s[0], p.z - s[2]).length() < s[3]: return "stein"
 	if tief(p.x, p.z): return "stein"
 	return "gras" if hd_.boden == "erde" and _helle(p) > 0.5 else hd_.boden
-func musikstueck() -> String: return hd_.musik if hd_.musik != "R" or _helle(h.held.position) > 0.55 or not boss_da == null else "G"
+func musikstueck() -> String:
+	if _fz > 0.0: return "J"
+	return hd_.musik if hd_.musik != "R" or _helle(h.held.position) > 0.55 or not boss_da == null else "G"
 func _helle(p: Vector3) -> float: var c := _licht(p); return (c.r + c.g + c.b) / 3.0
 func _licht(p: Vector3) -> Color:
 	var i := clampi(roundi(p.x / 2.0), 0, 75); var j := clampi(roundi(p.z / 2.0), 0, 330); var k := (j * 76 + i) * 3; var r := hell[k] / 255.0; var g := hell[k + 1] / 255.0; var b := hell[k + 2] / 255.0; return Color(r * r * 4.0, g * g * 4.0, b * b * 4.0)
@@ -130,7 +148,7 @@ func einrichten() -> void:
 	for n in sz.find_children("*", "MeshInstance3D", true, false):
 		n.material_override = m; n.cast_shadow = 0; var t: PackedStringArray = String(n.name).split("_")
 		if t[0] == "eis":
-			var em := ShaderMaterial.new(); em.shader = load("res://shader/seeeis.gdshader"); em.set_shader_parameter("normale", load("res://assets/boden/fels_n.webp")); em.set_shader_parameter("schnee", load("res://assets/boden/schnee.webp")); n.material_override = em
+			var em := ShaderMaterial.new(); em.shader = load("res://shader/seeeis.gdshader"); em.set_shader_parameter("normale", load("res://assets/boden/fels_n.webp")); em.set_shader_parameter("schnee", load("res://assets/boden/schnee.webp")); n.material_override = em; _em = em; if "himmelsbruch_eis" in S.d.get("hohl", []): front_(900.0); em.set_shader_parameter("zu", 1.0)
 		elif t[0] == "saeule":
 			var s: Array = saeul[int(t[1])]; s[5] = n
 			if s[4] == 1.0: n.position = Vector3(s[0], s[1], s[2])
@@ -179,7 +197,7 @@ func _pflanzen() -> void:
 			var st := []; for s in me.get_surface_count(): st.append(_laubstoff(me.surface_get_material(s), t, w, glut, wind)); if n[i] == "pilz": st[-1].set_shader_parameter("pilz", 1.0 if gr < 5.0 else gr)
 			_streu(l.filter(func(p): return int(p[3] * 100) % n.size() == i), me, st, gr, w)
 	mach.call("gras", ["baeume/gras3", "baeume/gras5"], 1.0, weit, ton, 0.0, 0.05, fr); mach.call("farn", ["baeume/farn"], 1.0, weit * 1.2, ton, 0.0, 0.04, fr); mach.call("blume", ["baeume/blume"], 1.0, weit * 1.1, Color(1.25, 1.2, 1.25), 0.05, 0.05, fr); mach.call("stein", ["baeume/fels3", "baeume/fels5"], 0.35, weit * 1.2, Color(hd_.fels), 0.0, 0.0)
-	mach.call("pilz", ["pilz"], 1.0, weit, Color(0.22, 0.62, 0.72) if id == "moosdom" else Color(0.85, 0.42, 0.16) if id == "nebelgrund" else Color(0.30, 0.45, 0.85), 0.55, 0.0)
+	mach.call("pilz", ["pilz"], 1.0, weit, Color(0.22, 0.62, 0.72) if gst == "moosdom" else Color(0.85, 0.42, 0.16) if id == "nebelgrund" else Color(0.30, 0.45, 0.85), 0.55, 0.0)
 	mach.call("baum", ["baeume/tanne_1", "baeume/tanne_2"] if kalt else ["pilz"] if id == "nebelgrund" else ["baeume/birke_1", "baeume/buche_0", "baeume/weide_0"], 1.0 if id != "nebelgrund" else 21.0, 420.0, ton if id != "nebelgrund" else Color(0.95, 0.42, 0.20), 0.0 if id != "nebelgrund" else 0.42, 0.012)
 	# Ranken: Schnüre mit Blättern, die von Decke und Wänden hängen (Länge 1, je Ranke gestreckt)
 	var st_ := SurfaceTool.new(); st_.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 4
@@ -207,12 +225,14 @@ func _bachnetz(st: SurfaceTool) -> ArrayMesh:
 func _schaechte() -> void:
 	var f: Array = plan.himmel
 	for l in plan.loch:
+		if l[1] > bis: continue
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var u := Vector3(l[0], l[4] - 2.0, l[1]); var o: Vector3 = Vector3(l[0], 84, l[1]) + Vector3(0.16, 0, -0.22) * (84.0 - l[4]) * 0.35; var n := 40
 		for s in [1.0, 0.62]:
 			for i in n:
 				var a := TAU * i / n; var b := TAU * (i + 1) / n; var p := func(w: float, oben: bool) -> Vector3: return (o if oben else u) + Vector3(cos(w) * l[2], 0, sin(w) * l[3]) * s * (0.80 if oben else 1.0)
 				for q in [[a, true], [b, true], [b, false], [a, true], [b, false], [a, false]]: st.set_normal(Vector3(cos(q[0]), 0, sin(q[0]))); st.set_uv(Vector2(1.0 if q[1] else 0.12, 0)); st.add_vertex(p.call(q[0], q[1]) - Vector3(l[0], 0, l[1]))
 		var m := ShaderMaterial.new(); m.shader = load("res://shader/schacht.gdshader"); m.set_shader_parameter("farbe", Vector3(f[0], f[1], f[2]) * 0.5); m.set_shader_parameter("kraft", 0.17); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m; mi.cast_shadow = 0; mi.position = Vector3(l[0], Y, l[1]); add_child(mi)
+	if id == "moosgrund": return
 	# Ausgang: helles Tageslicht am fernen Ende
 	var e := weg_(657.0); var q := QuadMesh.new(); q.size = Vector2(70, 60); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_color = Color(0.92, 0.97, 1.0); m.disable_fog = true; q.material = m; var mi := MeshInstance3D.new(); mi.mesh = q; mi.position = e + Vector3(0, 20, 4.5); add_child(mi); var ls: Node3D = h.u.leuchtpunkt(Color(0.85, 0.95, 1.0, 0.6), 34.0); ls.position = e + Vector3(0, 6, 0); add_child(ls)
 
@@ -220,17 +240,19 @@ func _lampe(p: Vector3, c: Color, st := 7.0, fl := 0.1, schein := 1.6) -> void:
 	fackeln.append(p); leucht[p] = [c, st, fl]; var s: Node3D = h.u.leuchtpunkt(Color(c, 0.6), schein); s.position = p; add_child(s); scheine.append(s)
 func _besetze() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash(id); var hohl: Array = S.d.get_or_add("hohl", [])
-	h.ding({"p": weg_(5.0), "art": "ausgang", "txt": "Zurück nach draußen", "k": 1, "r": 3.4, "ende": 0}); h.ding({"p": weg_(654.0), "art": "ausgang", "txt": "Hinaus ins Freie: " + hd_.hin, "k": 1, "r": 4.2, "ende": 1})
+	if id == "moosgrund": _grund_bau()
+	else: h.ding({"p": weg_(5.0), "art": "ausgang", "txt": "Zurück nach draußen", "k": 1, "r": 3.4, "ende": 0}); if id == "moosdom": _seile()
+	if id != "moosgrund": h.ding({"p": weg_(654.0), "art": "ausgang", "txt": "Hinaus ins Freie: " + hd_.hin, "k": 1, "r": 4.2, "ende": 1})
 	for z in hd_.rast:
 		var p := _seit(z, 3.2); _stell("dinge/campfire", p, 0.0, 0.7); _rastplatz(z, p); for i in 3: var q := schieb(p + Vector3(cos(i * 2.1 + 0.6), 0, sin(i * 2.1 + 0.6)) * 2.1, 0.4); q.y = boden(q.x, q.z); _stell("dinge/sack_1", q, i * 2.0, 1.2)
 	var gz := 42.0; var i := 0
-	while gz < 590.0:
-		var nah: bool = hd_.rast.any(func(q): return absf(q - gz) < 11.0) or not _platz_ok(gz) or hd_.klein.any(func(q): return absf(q[0] - gz) < 14.0)
+	while gz < bis - 70.0:
+		var nah: bool = hd_.rast.any(func(q): return absf(q - gz) < 11.0) or not _platz_ok(gz) or hd_.klein.any(func(q): return absf(q[0] - gz) < 14.0) or id == "himmelsbruch" and gz > 224.0 and gz < 346.0
 		if not nah: trupps.append({"z": gz, "l": hd_.g[i % hd_.g.size()], "da": false}); i += 1; gz += r.randf_range(24.0, 31.0)
 		else: gz += 6.0
 	# Leuchtpilze und Kristalle geben den dunklen Strecken Halt
 	var lz := 30.0
-	while lz < 640.0:
+	while lz < bis - 20.0:
 		if _platz_ok(lz):
 			var p := _seit(lz, r.randf_range(5.0, 9.0) * (1.0 if r.randf() < 0.5 else -1.0), 0.8); if _helle(p) < 0.62: var c := (Color(0.35, 0.85, 1.0) if id != "nebelgrund" else Color(1.0, 0.55, 0.25)) if r.randf() < 0.7 else Color(0.6, 0.5, 1.0); _pilzgruppe(p, c, r); _lampe(p + Vector3(0, 1.0, 0), c, 5.0, 0.1, 1.8)
 		lz += 17.0
@@ -238,19 +260,19 @@ func _besetze() -> void:
 		var q: Dictionary = plan.geheim[g]; var m := Vector3(q.raum[0], 0, q.raum[2]); m.y = grund(m.x, m.z); _lampe(m + Vector3(0, 2.4, 0), Color(1.0, 0.8, 0.45), 6.0, 0.2, 2.0); _pilzgruppe(m + Vector3(2.5, 0, 1.5), Color(1.0, 0.7, 0.3), r); var kid := "%s_kiste%d" % [id, g]
 		if not kid in S.d.truhen: summ(self, h.ding({"p": m, "art": "truhe", "id": kid, "txt": "Summende Truhe öffnen", "geheim": 1, "k": 1}))
 	for s in saeul: if s[4] == 2.0: var kid := "%s_saeule%d" % [id, int(s[2])]; if not kid in S.d.truhen: h.ding({"p": Vector3(s[0], Y + s[1], s[2]), "art": "truhe", "id": kid, "txt": "Truhe öffnen", "gold": 1, "k": 1})
-	for z in [138, 322, 560 if id == "moosdom" else 470]:
+	for z in {"moosdom": [138, 322, 536], "moosgrund": [120, 210]}.get(id, [138, 322, 470]):
 		var kid := "%s_weg%d" % [id, z]; if not kid in S.d.truhen: h.ding({"p": _seit(z, 11.0 if z % 4 == 2 else -11.0, 0.9), "art": "truhe", "id": kid, "txt": "Truhe öffnen", "k": 1})
 	for q in hd_.klein:
 		var kid := "%s_%s" % [id, q[1]]; if kid in hohl: continue
 		var w = h.setze(q[1], _seit(float(q[0]), 1.5), true); w.set_meta("hoehlenboss", kid)
-	if not id in S.d.kerker: boss_da = h.setze(hd_.boss, _seit(604.0, 0.0), true)
+	if hd_.boss != "" and not id in S.d.kerker: boss_da = h.setze(hd_.boss, _seit(604.0, 0.0), true)
 	for e in hd_.wer:
 		var k := "%s_wer%d" % [id, e[0]]; if k in hohl: continue
 		var f := Figur.neu("menschen/" + e[3]); add_child(f); var p := _seit(e[0], 5.0 if int(e[0]) % 4 == 0 else -5.0); f.position = p; f.rotation.y = PI; f.spiel("bet" if e[1] != "falle" else "steh"); if e[1] == "falle" and id == "nebelgrund": f.geist(Color(0.7, 0.8, 1.0)); f.geist_a(0.92)
 		var d: Dictionary = h.ding({"p": p, "art": "hohl", "id": k, "txt": e[2], "k": 1, "was": e, "f": f}); leute.append({"f": f, "d": d, "was": e, "st": "wartet", "yaw": PI})
 	for e in hd_.ei:
 		var p := _seit(e[0], e[1], 0.9); h.ding({"p": p, "art": "hohl", "id": "ei_" + e[2], "txt": e[4], "k": 1, "ei": e, "r": 3.0}); _zierde(e[2], p, e[5])
-	for q in ([[122, "huscht"], [214, "wand"], [272, "atem"], [366, "schwarm"], [476, "augen"], [540, "schlag"]] if id == "moosdom" else [[54, "augen"], [132, "huscht"], [216, "schwarm"], [284, "atem"], [388, "schlag"], [466, "wand"], [572, "huscht"]] if id == "nebelgrund" else [[84, "schlag"], [150, "schwarm"], [232, "wand"], [330, "schlag"], [418, "atem"], [452, "huscht"], [584, "schlag"]]): schrecken.append({"z": float(q[0]), "art": q[1]})
+	for q in ([[62, "atem"], [140, "wand"], [228, "huscht"]] if id == "moosgrund" else [[122, "huscht"], [214, "wand"], [272, "atem"], [366, "schwarm"], [476, "augen"], [540, "schlag"]] if id == "moosdom" else [[54, "augen"], [132, "huscht"], [216, "schwarm"], [284, "atem"], [388, "schlag"], [466, "wand"], [572, "huscht"]] if id == "nebelgrund" else [[84, "schlag"], [150, "schwarm"], [352, "wand"], [418, "atem"], [452, "huscht"], [584, "schlag"]]): schrecken.append({"z": float(q[0]), "art": q[1]})
 # Rastplatz: kalte Feuerstelle, Vorräte ringsum. Erst wer das Feuer entzündet, wacht nach dem Tod hier wieder auf
 var _brennt := {}
 func _rastplatz(z: float, p: Vector3) -> void:
@@ -312,7 +334,7 @@ func _steinwerk(name: String, t: Array, p: Vector3, rot: float, moos := 0.5, he 
 	a[Mesh.ARRAY_COLOR] = c; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = _stoff; mi.cast_shadow = 0; mi.position = p; mi.rotation.y = rot; mi.visibility_range_end = 260.0; add_child(mi); return mi
 func _laternen() -> void:
 	var holz := Color(0.22, 0.15, 0.10); var eisen := Color(0.10, 0.10, 0.12); var glas := Color(1.0, 0.78, 0.42) * 1.6; var t := []
-	match id:
+	match gst:
 		"moosdom": t = [["z", holz, Vector3(0.13, 2.35, 0.13), Vector3(0, 1.17, 0), Vector3(0, 0, 0.03)], ["k", holz * 1.15, Vector3(0.62, 0.09, 0.09), Vector3(0.24, 2.26, 0)], ["k", holz * 0.9, Vector3(0.42, 0.07, 0.07), Vector3(0.16, 2.05, 0), Vector3(0, 0, 0.75)], ["s", Color(0.34, 0.33, 0.30), Vector3(0.5, 0.3, 0.5), Vector3(0, 0.04, 0)]]
 		"nebelgrund": t = [["s", Color(0.30, 0.25, 0.20), Vector3(0.9, 0.42, 0.8), Vector3(0, 0.12, 0)], ["s", Color(0.34, 0.28, 0.22), Vector3(0.68, 0.36, 0.62), Vector3(0.04, 0.42, 0)], ["s", Color(0.30, 0.25, 0.20), Vector3(0.5, 0.3, 0.48), Vector3(-0.03, 0.68, 0)], ["z", eisen * 1.3, Vector3(0.06, 1.7, 0.06), Vector3(0, 1.45, 0)], ["k", eisen * 1.3, Vector3(0.5, 0.05, 0.05), Vector3(0.2, 2.27, 0)]]
 		_: t = [["k", Color(0.20, 0.24, 0.30), Vector3(0.36, 0.42, 0.36), Vector3(0, 0.2, 0), Vector3(0, 0.4, 0)], ["z", eisen * 1.6, Vector3(0.08, 2.0, 0.08), Vector3(0, 1.3, 0)], ["k", eisen * 1.6, Vector3(0.5, 0.05, 0.05), Vector3(0.2, 2.27, 0)], ["c", Color(0.7, 0.85, 1.0), Vector3(0.07, 0.24, 0.07), Vector3(0.06, 2.14, 0), Vector3(PI, 0, 0)]]
@@ -330,7 +352,7 @@ func _laternen() -> void:
 const TIEFE := {"moosdom": Color(0.16, 0.85, 0.80), "nebelgrund": Color(0.25, 0.80, 0.55), "himmelsbruch": Color(0.20, 0.62, 1.05)}
 # Wasserfälle und das leuchtende Wasser ganz unten
 func _faelle() -> void:
-	var tc: Color = TIEFE[id]
+	var tc: Color = TIEFE[gst]
 	for q in plan.faelle:
 		var l: float = q[1] - q[3]; var w: float = q[4]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var li := _licht(Vector3(q[0], 0, q[2])); var n := 7
 		for lage in 2:
@@ -347,9 +369,9 @@ const FUNDE := {
 	"nebelgrund": [["dinge/statue_aphrodite_huge", 168, -17, -33.0, 7.0, 1.2, Vector3(0.05, 0, -0.07), [], 146, "Die Versunkene", ["Eine Frau aus Stein, größer als jeder Turm. Das Wasser reicht ihr bis zu den Knien.", "Jemand hat ihr eine Laterne vor die Füße gestellt. Sie brennt noch."]], ["dinge/ptol_statues_dog_base", 602, 27, 16.0, 13.0, -1.5, Vector3.ZERO, [], 566, "Der große Hund", ["Ein steinerner Hund bewacht den Ausgang. Zwischen seinen Pfoten liegt ein Stock.", "Der Stock ist so lang wie ein Fischerboot."]], ["orte/mauertor_auf", 343, 21, -33.0, 2.4, 1.35, Vector3(0.0, 0, 0.12), [], 326, "Das Tor am Grund", ["Unter der Brücke steht ein Stadttor, offen.", "Dahinter führt eine Straße weiter. Dorthin, wo keine Straße sein kann."]]],
 	"himmelsbruch": [["orte/fboot", 296, -31, 9.0, 5.0, 0.55, Vector3(-0.16, 0, 0.20), [[-31, 296, 4.2], [-28, 301, 4.2], [-34, 291, 4.2], [-26, 306, 3.4], [-37, 286, 3.4]], 256, "Das Schiff im Eis", ["Der See hat es behalten, mit Mast und Ladung. Im Eis stehen noch die Wellen vom letzten Tag.", "An der Reling hängt ein Mantel. Er ist trocken."]], ["orte/burg", 540, 25, -33.0, 2.3, 0.5, Vector3(0.05, 0, -0.10), [], 516, "Die gefallene Burg", ["Unter dir liegt eine Burg. Sie muss durch die Decke gekommen sein, am Stück.", "Auf dem höchsten Zinnenkranz sitzt jemand und winkt. Nein. Doch nicht."]], ["dinge/statues_ptol", 190, -22, -33.0, 11.0, 1.5, Vector3(0, 0, 0.05), [], 168, "Der Frierende", ["Ein König aus Eis und Stein. Er hält die Arme um sich geschlungen.", "Von seiner Krone tropft es. Seit immer."]]]}
 func _funde() -> void:
-	for f in FUNDE[id]:
+	for f in FUNDE.get(id, []):
 		var me: Mesh = h.u.modell(f[0]); if me == null: continue
-		var p := weg_(float(f[1])) + Vector3(f[2], 0, 0); p.y = Y + f[3]; var mi := MeshInstance3D.new(); mi.mesh = me; mi.cast_shadow = 0; mi.position = p; mi.basis = Basis.from_euler(f[6]) * Basis(Vector3.UP, f[5]) * Basis.from_scale(Vector3.ONE * f[4]); add_child(mi); var c := _licht(p); var tc: Color = TIEFE[id]
+		var p := weg_(float(f[1])) + Vector3(f[2], 0, 0); p.y = Y + f[3]; var mi := MeshInstance3D.new(); mi.mesh = me; mi.cast_shadow = 0; mi.position = p; mi.basis = Basis.from_euler(f[6]) * Basis(Vector3.UP, f[5]) * Basis.from_scale(Vector3.ONE * f[4]); add_child(mi); var c := _licht(p); var tc: Color = TIEFE[gst]
 		for i in me.get_surface_count():
 			var a := me.surface_get_material(i); var t = null
 			if a is BaseMaterial3D: t = a.albedo_texture
@@ -362,7 +384,7 @@ var irr := []
 func _irrlichter() -> void:
 	for i in plan.geheim.size():
 		if "%s_g%d" % [id, i] in S.d.get("hohl", []): continue
-		var q: Array = plan.geheim[i].tuer[0]; var n: Node3D = h.u.leuchtpunkt(Color(TIEFE[id].lerp(Color.WHITE, 0.35), 0.95), 0.75); add_child(n); var w := weg_(float(q[2])); irr.append({"n": n, "a": Vector3(w.x, w.y + 1.7, w.z).lerp(Vector3(q[0], Y + q[1] + 0.6, q[2]), 0.25), "b": Vector3(q[0] + plan.geheim[i].s * 1.5, Y + q[1] + 0.4, q[2]), "e": 0.0, "weg": false})
+		var q: Array = plan.geheim[i].tuer[0]; var n: Node3D = h.u.leuchtpunkt(Color(TIEFE[gst].lerp(Color.WHITE, 0.35), 0.95), 0.75); add_child(n); var w := weg_(float(q[2])); irr.append({"n": n, "a": Vector3(w.x, w.y + 1.7, w.z).lerp(Vector3(q[0], Y + q[1] + 0.6, q[2]), 0.25), "b": Vector3(q[0] + plan.geheim[i].s * 1.5, Y + q[1] + 0.4, q[2]), "e": 0.0, "weg": false})
 func _irr(p: Vector3, dt: float) -> void:
 	for l in irr:
 		var n: Node3D = l.n; var d := absf(l.a.z - p.z); n.visible = d < 60.0 and l.e < 1.0; if not n.visible: if l.e >= 1.0 and d > 45.0: l.e = 0.0
@@ -387,7 +409,7 @@ func _stege() -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = Fundorte.netz("hoehlensteg_%s_%d" % [id, k], t); mi.material_override = st; mi.cast_shadow = 0; mi.position = o + Vector3(0, Y, 0); mi.visibility_range_end = 220.0; add_child(mi); var c := _licht(weg_((o.z + e.z) * 0.5)); mi.set_instance_shader_parameter("li", Vector3(c.r, c.g, c.b) + Vector3(0.32, 0.26, 0.2))
 func _heiligtum() -> void:
 	var c := Color.WHITE
-	for z in BOGEN[id]:
+	for z in BOGEN.get(id, []):
 		if not _platz_ok(z): continue
 		var p := weg_(z); var v := weg_(z + 2.0) - weg_(z - 2.0); var rot := atan2(v.x, v.z); var t := []; var r := RandomNumberGenerator.new(); r.seed = int(z)
 		match id:
@@ -406,7 +428,7 @@ func _heiligtum() -> void:
 		for s in [-1.0, 1.0]: var q := p + Vector3(s * 3.15, 0, 0).rotated(Vector3.UP, rot); _pfost(q.x, q.z, 0.85)
 		boegen.append({"z": float(z), "p": p, "rot": rot, "da": false})
 	var i := 0
-	for e in SCHREIN[id]:
+	for e in SCHREIN.get(id, []):
 		var p := _seit(float(e[0]), 6.2 * e[1], 1.6); if absf(p.x - weg_(e[0]).x) < 3.6: p = _seit(float(e[0]), -6.2 * e[1], 1.6)
 		var z := weg_(e[0]) - p; var rot := atan2(z.x, z.z); var t := [["k", c, Vector3(2.7, 0.34, 2.3), Vector3(0, 0.1, 0)], ["k", c, Vector3(2.1, 0.3, 1.7), Vector3(0, 0.38, -0.1)], ["k", c, Vector3(1.1, 0.75, 0.55), Vector3(0, 0.6, 0.55)], ["k", c, Vector3(1.3, 0.12, 0.7), Vector3(0, 1.02, 0.55)]]
 		for s in [-1.0, 1.0]: t += [["k", c, Vector3(0.34, 2.9, 0.4), Vector3(s * 0.98, 1.8, -0.5)]]
@@ -487,7 +509,9 @@ func _leer_(q: Vector3) -> bool: return tief(q.x, q.z) and abst(q.x, q.z) < 0.4
 # ── Ablauf ──
 func schritt(dt: float) -> void:
 	_t += dt; var hd = h.held; var p: Vector3 = hd.position; if luft: luft.position = p + Vector3(0, 3, 0)
-	_stuerz(dt); _bruecke(dt); _saeulen(dt); p = hd.position
+	_stuerz(dt); _bruecke(dt); if h.kerker != self or h.zustand == "film": return
+	_saeulen(dt); _see(dt); if h.zustand == "film": return
+	p = hd.position
 	if _st < 0.0 and not hd.fliegt() and _lies(luecke, p.x, p.z) > 0.6 and not tief(p.x, p.z): sicher = p
 	if fmod(_t, 0.3) < dt: _takt(p)
 	for l in leute: _figur(l, dt)
@@ -497,6 +521,7 @@ func schritt(dt: float) -> void:
 		if plan.fluss: for q in plan.fluss: var d := Vector2(q[0] - p.x, q[2] - p.z).length_squared(); if d < b and not tief(q[0], q[2]): b = d; _wasser.position = Vector3(q[0], Y + q[1], q[2])
 func _bild_takt(p: Vector3, dt: float) -> void:
 	_t += dt; if luft: luft.position = p + Vector3(0, 3, 0)
+	_flug(dt)
 	for l in leute: if is_instance_valid(l.f): l.f.schritt(dt)
 func _takt(p: Vector3) -> void:
 	still(self)
@@ -512,9 +537,11 @@ func _takt(p: Vector3) -> void:
 		schrecken.erase(s)
 		if p.z < s.z + 14.0 and (S.d.opt.schreck or s.art == "schlag"): _schreck(s.art, p)
 		break
-	if p.z > 656.0 and h.zustand == "spiel": ausgang({"ende": 1})
-func fortschritt() -> int: return clampi(roundi((h.held.position.z - 8.0) / 6.4), 0, 100)
+	if p.z > 656.0 and id != "moosgrund" and h.zustand == "spiel": ausgang({"ende": 1})
+func fortschritt() -> int: return clampi(roundi((h.held.position.z - 8.0) / (bis - 20.0) * 100.0), 0, 100)
 func aufgabe() -> String:
+	if id == "moosgrund": return "Such einen Weg zurück nach oben: %d %%" % fortschritt()
+	if _fz > 0.0: return "Das Eis bricht! Lauf ans andere Ufer!"
 	if hinten or hd_.z in S.d.get("tore", []): return "%d %% des Weges. Beide Ausgänge sind offen." % fortschritt()
 	if boss_da != null and is_instance_valid(boss_da) and h.held.position.z > 575.0: return "Besiege %s. Dahinter liegt der Ausgang." % boss_da.a.n
 	return "Schlag dich bis zum Tageslicht am anderen Ende durch: %d %%" % fortschritt()
@@ -563,9 +590,13 @@ func _bruecke(dt: float) -> void:
 	for i in n:
 		var s: Array = br[i]
 		if plan.kluft[int(s[5])][2] != "steg" and s[7] < -0.5 and s[7] > -1.5 and not h.held.fliegt() and absf(p.x - s[0]) < s[3] and absf(p.z - s[2]) < s[4] and (i >= 2 if not hinten else i <= n - 3):
+			if id == "moosdom" and not hinten:
+				if i < n / 2 - 1: continue
+				S.d.get_or_add("hohl", []).append("moosdom_bruecke"); for q in br: q[7] = 99.0
+				Hoehlenfilm.new(h).auf(self, "sturz", br); return
 			# der alte Weg gibt nach: von hinten nach vorn bricht Platte um Platte weg
 			for k in n: br[k][7] = -2.0 - 0.38 * (k if p.z >= br[0][2] and not hinten else n - 1 - k) - 0.55
-			S.d.get_or_add("hohl", []).append(id + "_bruecke"); Ton.spiel("einsturz", 1.0, -0.1); Ton.bei("knarren", p, 1.2); h.held.wackel = 1.2; Input.vibrate_handheld(400); S.sag("Die Brücke bricht! Lauf!", "boese"); break
+			S.d.get_or_add("hohl", []).append(id + "_bruecke"); Ton.spiel("bruecke_reisst", 1.0); Ton.spiel("einsturz", 0.6, -0.1); h.held.wackel = 1.2; Input.vibrate_handheld(400); S.sag("Die Brücke bricht! Lauf!", "boese"); break
 	for s in br:
 		if s[7] >= 50.0 or s[7] >= -1.5 and s[7] < 0.0: continue
 		if s[7] < 0.0:
@@ -602,6 +633,7 @@ func _truemmer(p: Vector3) -> void:
 func nutze(d: Dictionary) -> void:
 	if d.has("gott"): _bete(d); return
 	if d.has("feuer"): _entzuende(d); return
+	if d.has("seil"): _klettere(d); return
 	if d.has("blick"): h.ui.rede(d.blick[9], d.blick[10].duplicate()); return
 	if d.has("ei"): var e: Array = d.ei; h.ui.rede(e[4], e[6].duplicate(), func(_a = 0): h._ei(e[2], e[3])); return
 	var e: Array = d.was; var l: Dictionary = leute.filter(func(x): return x.get("d") == d)[0]
@@ -644,7 +676,7 @@ func _schreck(art: String, p: Vector3) -> void:
 		"huscht":  # etwas quert vor dir den Weg und ist weg
 			var a := _seit(p.z + 11.0, -8.0); var b := _seit(p.z + 12.5, 8.0); var f := Figur.neu("menschen/f_7"); f.geist(Color(0.12, 0.12, 0.18)); add_child(f); f.geist_a(0.95); f.position = a; f.rotation.y = atan2(b.x - a.x, b.z - a.z); f.spiel("renn", 1.6); Ton.bei("fluester", a, 1.0); var t := create_tween(); t.tween_method(func(q: float): var c := a.lerp(b, q); c.y = boden(c.x, c.z) if not tief(c.x, c.z) else a.y; f.position = c; f.schritt(0.016); f.geist_a(0.95 * smoothstep(1.0, 0.8, q)), 0.0, 1.0, 1.15); t.tween_callback(f.queue_free)
 		"schwarm":  # Fledermäuse brechen aus dem Dunkel
-			var c := CPUParticles3D.new(); c.amount = 70; c.lifetime = 2.6; c.one_shot = true; c.explosiveness = 0.75; c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 3.0; c.direction = -vor + Vector3(0, 0.12, 0); c.spread = 24; c.gravity = Vector3(0, 1.5, 0); c.initial_velocity_min = 9.0; c.initial_velocity_max = 15.0; c.scale_amount_min = 0.6; c.scale_amount_max = 1.3; c.mesh = _fledermaus(); c.position = p + vor * 16.0 + Vector3(0, 4.0, 0); add_child(c); c.emitting = true; Ton.bei("schwarm", p + vor * 5.0, 1.2); hd.wackel = maxf(hd.wackel, 0.4); get_tree().create_timer(4.0).timeout.connect(c.queue_free)
+			var c := CPUParticles3D.new(); c.amount = 70; c.lifetime = 2.6; c.one_shot = true; c.explosiveness = 1.0; c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 3.0; c.direction = -vor + Vector3(0, 0.12, 0); c.spread = 24; c.gravity = Vector3(0, 1.5, 0); c.initial_velocity_min = 9.0; c.initial_velocity_max = 15.0; c.scale_amount_min = 0.6; c.scale_amount_max = 1.3; c.mesh = _fledermaus(); c.position = p + vor * 16.0 + Vector3(0, 4.0, 0); add_child(c); c.emitting = true; Ton.bei("schwarm", p + vor * 5.0, 1.2); hd.wackel = maxf(hd.wackel, 0.4); get_tree().create_timer(4.0).timeout.connect(c.queue_free)
 		"augen":  # Augenpaare im Dunkel, die eins nach dem anderen erlöschen
 			for i in 7:
 				var q := _seit(p.z + 9.0 + i * 1.7, (9.0 + i % 3 * 1.6) * (1.0 if i % 2 else -1.0), 0.2) + Vector3(0, 1.1 + i % 3 * 0.5, 0); var n := Node3D.new(); add_child(n); n.position = q; for s in [-0.09, 0.09]: var l: Node3D = h.u.leuchtpunkt(Color(1.0, 0.75, 0.2, 1.0), 0.16); l.position.x = s; n.add_child(l)
@@ -661,3 +693,90 @@ func _stein(q: Vector3, spaet: float) -> void:
 static func _fledermaus() -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP); for s in [-1.0, 1.0]: for q in [[Vector3(0, 0, -0.10), Vector3(s * 0.26, 0.10, -0.06), Vector3(0, 0, 0.12)], [Vector3(s * 0.26, 0.10, -0.06), Vector3(s * 0.46, 0.02, 0.10), Vector3(s * 0.12, 0.03, 0.08)]]: for v in q: st.add_vertex(v)
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.025, 0.03); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; var me := st.commit(); me.surface_set_material(0, m); return me
+
+# ── Moosdom: Seile an der gerissenen Brücke, Moosgrund darunter ──
+func _grund_bau() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 3; var holz := Color(0.34, 0.24, 0.15); var seil := Color(0.50, 0.42, 0.28); var st := ShaderMaterial.new(); st.shader = load("res://shader/hoehlending.gdshader")
+	# Reste der Brücke rund um die Absturzstelle
+	var t := []; var o := weg_(13.0)
+	for i in 26: var a := i * 2.4; var d := 1.6 + sqrt(i) * 1.25; var q := Vector3(o.x + cos(a) * d, 0, o.z + sin(a) * d * 0.8); q.y = grund(q.x, q.z); t.append(["k", holz * r.randf_range(0.7, 1.2), Vector3(r.randf_range(0.7, 2.1), 0.10, r.randf_range(0.28, 0.5)), q - o + Vector3(0, 0.08, 0), Vector3(r.randf_range(-0.35, 0.35), a, r.randf_range(-0.3, 0.3))])
+	for i in 9: var a := i * 0.9; var q := Vector3(o.x + cos(a) * (3.0 + i * 0.3), 0, o.z + sin(a) * 2.6); q.y = grund(q.x, q.z); t.append(["k", seil, Vector3(0.07, 0.06, 1.5), q - o + Vector3(0, 0.04, 0), Vector3(0, a * 2.0, 0)])
+	var mi := MeshInstance3D.new(); mi.mesh = Fundorte.netz("moosgrund_reste", t); mi.material_override = st; mi.cast_shadow = 0; mi.position = o; add_child(mi); var c := _licht(o + Vector3(0, 1, 0)); mi.set_instance_shader_parameter("li", Vector3(c.r, c.g, c.b) + Vector3(0.22, 0.20, 0.18)); mi.visibility_range_end = 90.0
+	_seil(weg_(7.0), "Am alten Seil zurück hinauf", "moosdom", 540.0); _seil(weg_(bis - 9.0), "Am Seil nach oben klettern", "moosdom", 577.0)
+func _seil(p: Vector3, txt: String, ziel: String, z: float, hoch := 24.0) -> void:
+	var c := _licht(p + Vector3(0, 1, 0)); var t := []; var seil := Color(0.56, 0.47, 0.31); var n := 12
+	for i in n: var y := hoch * i / n; t.append(["k", seil, Vector3(0.075, hoch / n + 0.05, 0.075), Vector3(sin(i * 0.7) * 0.05, y + hoch / n * 0.5, cos(i * 0.9) * 0.05)]); t.append(["s", seil * 0.85, Vector3(0.17, 0.15, 0.17), Vector3(sin(i * 0.7) * 0.05, y + 0.4, 0)])
+	var st := ShaderMaterial.new(); st.shader = load("res://shader/hoehlending.gdshader"); var mi := MeshInstance3D.new(); mi.mesh = Fundorte.netz("hoehlenseil", t); mi.material_override = st; mi.cast_shadow = 0; mi.position = p + Vector3(0, 0.3 if hoch > 5.0 else -hoch, 0); add_child(mi); mi.set_instance_shader_parameter("li", Vector3(c.r, c.g, c.b) + Vector3(0.4, 0.34, 0.26)); mi.visibility_range_end = 130.0
+	_lampe(p + Vector3(0, 2.6, 0), Color(0.75, 0.95, 1.0), 6.0, 0.05, 2.4); h.ding({"p": p, "art": "hohl", "id": "seil_%s_%d" % [id, int(p.z)], "txt": txt, "k": 1, "r": 3.0, "seil": z, "wohin": ziel})
+func _seile() -> void:
+	if not "moosdom_bruecke" in S.d.get("hohl", []): return
+	if "moosdom_oben" in S.d.hohl or hinten or hd_.z in S.d.get("tore", []): _seil(weg_(541.0), "Am Seil über die Schlucht", "", 577.0); _seil(weg_(576.5), "Am Seil über die Schlucht", "", 540.0)
+	else: _seil(weg_(541.0), "Am Seil in die Tiefe klettern", "moosgrund", 13.0)
+func _klettere(d: Dictionary) -> void:
+	if not h.ruhig: S.sag("Nicht, solange dich jemand jagt."); return
+	Ton.spiel("seil", 1.0); h.ui.blende(); var z: float = d.seil
+	if d.wohin == "": h.held.setz(weg_(z), 0.0 if z > d.p.z else PI); sicher = h.held.position; return
+	if id == "moosgrund" and z > 550.0 and not "moosdom_oben" in S.d.hohl: S.d.hohl.append("moosdom_oben"); S.erfahrung(140); S.sag("Du ziehst dich über die Kante. Auf der anderen Seite der Schlucht.", "auftrag"); Ton.stinger("fund"); h.checkpoint()
+	Riesenhoehle.wechsle(h, d.wohin, z)
+func bleibt() -> bool: return lager_da() or id == "moosgrund"
+
+# ── Himmelsbruch: das Eis bricht hinter dem Helden, darunter schwimmt etwas ──
+var _em: ShaderMaterial
+var _fz := -1.0              # Bruchkante, läuft in z voran; unter 0: nichts bricht
+var _fw := 0.0
+var _fk := 0.0
+var _ruecken: MeshInstance3D
+var _rt := -1.0
+var _rp := Vector3.ZERO
+var _stk := []               # fliegende Eisschollen
+var _stm: StandardMaterial3D
+func front_(z: float) -> void: if _em: _em.set_shader_parameter("front", z)
+func bestie_(p: Vector3, v: Vector3, k: float) -> void: if _em: _em.set_shader_parameter("bestie", Vector4(p.x, p.z, v.x, v.z)); _em.set_shader_parameter("bestie_k", k)
+func _see(dt: float) -> void:
+	_flug(dt); if id != "himmelsbruch": return
+	var hd = h.held; var p: Vector3 = hd.position
+	if _fz < 0.0:
+		if hinten or _st >= 0.0 or p.z < 238.0 or p.z > 262.0 or hd.st == "tod" or "himmelsbruch_eis" in S.d.get("hohl", []) or hd_.z in S.d.get("tore", []): return
+		if "eis" in S.d.get_or_add("auftritt", []): flucht_(); S.sag("Es ist noch da. Lauf!", "boese"); Ton.spiel("tiefe_ruft", 0.8)
+		else: S.d.auftritt.append("eis"); Hoehlenfilm.new(h).auf(self, "eis")
+		return
+	if hd.st == "tod" and _st < 0.0: _fz = -1.0; front_(-900.0); bestie_(Vector3.ZERO, Vector3.FORWARD, 0.0); return
+	if _st < 0.0:
+		_fw += dt; var vor := p.z - _fz; _fz += dt * (0.0 if _fw < 0.7 else clampf(4.9 + (vor - 7.0) * 0.16, 4.3, 6.2)); front_(_fz); hd.wackel = maxf(hd.wackel, clampf(0.42 - vor * 0.02, 0.08, 0.4))
+		var s := sin(_fw * 0.8); bestie_(Vector3(p.x + s * 7.0, 0, _fz + 1.0 + 3.0 * sin(_fw * 1.3)), Vector3(cos(_fw * 0.8) * 0.7, 0, 1.0).normalized(), 1.0)
+		_fk -= dt
+		if _fk < 0.0:
+			_fk = randf_range(0.30, 0.65); var q := Vector3(p.x + randf_range(-11, 11), Y + 8.0, _fz - 0.5) if randf() < 0.45 else Vector3(p.x + (1.0 if randf() < 0.5 else -1.0) * randf_range(5.0, 12.0), Y + 8.0, p.z + randf_range(3.0, 15.0)); schollen_(q, 5); Ton.bei("eis_bricht" if randf() < 0.6 else "eis_kracht", q, 1.0, randf_range(-0.12, 0.1))
+			if _rt < 0.0 and randf() < 0.55 and p.z < 322.0: _rt = 0.0; _rp = Vector3(p.x + (1.0 if fmod(_fw, 2.0) < 1.0 else -1.0) * randf_range(7.5, 10.0), Y + 8.0, p.z + randf_range(9.0, 15.0)); _loch(_rp); Ton.bei("tiefe_ruft", _rp, 0.9, 0.2); schollen_(_rp, 9); Input.vibrate_handheld(150)
+	_buckel(dt)
+	if (p.z < _fz - 0.4 and p.z > 226.0 or _fz > 0.0 and _lo.any(func(l): return Vector2(p.x - l.x, p.z - l.y).length() < l.z - 1.0)) and _st < 0.0 and not hd.fliegt() and absf(_lies(hoehe, p.x, p.z) - 8.0) < 0.6 and hd.st != "tod":
+		_st = 0.0; _sy = Y + 5.0; h.fx("platsch", p); schollen_(p, 6); Ton.spiel("platsch", 1.1); Ton.spiel("eis_bricht", 0.9); Ton.spiel("hurt", 0.8); hd.st = "frei"; _fz = -1.0; var alt := _em; get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(self) and _fz < 0.0: alt.set_shader_parameter("front", -900.0); bestie_(Vector3.ZERO, Vector3.FORWARD, 0.0)); return
+	if p.z > 341.0:
+		_fz = -1.0; S.d.hohl.append("himmelsbruch_eis"); front_(900.0); bestie_(Vector3.ZERO, Vector3.FORWARD, 0.0); create_tween().tween_method(func(k: float): _em.set_shader_parameter("zu", k), 0.0, 1.0, 7.0)
+		Ton.spiel("tiefe_ruft", 0.7, -0.2); Ton.stinger("fund"); S.erfahrung(160); S.sag("Entkommen!", "gross"); S.sag("Hinter dir friert das Wasser schon wieder zu. Etwas schwimmt enttäuscht davon.", "auftrag"); h.checkpoint()
+# Offenes Loch, wo sie durchgebrochen ist: höchstens vier zugleich
+var _lo := []
+func _loch(p: Vector3) -> void:
+	_lo.push_front(Vector4(p.x, p.z + 2.0, 3.4, 0)); if _lo.size() > 4: _lo.pop_back()
+	_lochbild()
+func _lochbild() -> void:
+	var l := _lo.duplicate(); while l.size() < 4: l.append(Vector4.ZERO)
+	if _em: _em.set_shader_parameter("loecher", l)
+func flucht_() -> void: _lo.clear(); _lochbild(); _fz = 229.0; _fw = 0.0; _fk = 0.0; front_(_fz); if _em: _em.set_shader_parameter("zu", 0.0)
+# Der Rücken der Bestie durchbricht kurz das Eis
+func _buckel(dt: float) -> void:
+	if _rt < 0.0: return
+	if _ruecken == null:
+		var c := Color(0.10, 0.15, 0.19); var t := [["s", c, Vector3(3.4, 2.6, 9.0), Vector3.ZERO], ["s", c * 1.2, Vector3(2.4, 2.2, 5.0), Vector3(0, 0.1, 4.4)]]; for i in 7: t.append(["c", Color(0.45, 0.62, 0.70), Vector3(0.45, 1.5 - absf(i - 3) * 0.22, 0.9), Vector3(0, 1.5 - absf(i - 3) * 0.13, -3.4 + i * 1.15), Vector3(-0.5, 0, 0)])
+		_ruecken = MeshInstance3D.new(); _ruecken.mesh = Fundorte.netz("eisbestie", t); var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.18; m.metallic_specular = 0.7; m.emission_enabled = true; m.emission = Color(0.05, 0.12, 0.16); _ruecken.material_override = m; _ruecken.cast_shadow = 0; add_child(_ruecken)
+	_rt += dt / 1.7; var y := sin(_rt * PI); _ruecken.visible = _rt < 1.0; _ruecken.position = _rp + Vector3(0, -2.6 + 2.9 * y, _rt * 4.5); _ruecken.rotation = Vector3(lerpf(-0.35, 0.45, _rt), 0.2, 0); if _rt >= 1.0: _rt = -1.0
+func schollen_(p: Vector3, n: int) -> void:
+	h.fx("platsch", p + Vector3(0, 0.4, 0)); h.fx("staub", p)
+	if _stm == null: _stm = StandardMaterial3D.new(); _stm.albedo_color = Color(0.66, 0.84, 0.92); _stm.roughness = 0.12; _stm.metallic_specular = 0.7; _stm.emission_enabled = true; _stm.emission = Color(0.12, 0.24, 0.30)
+	for i in n:
+		if _stk.size() > 44: return
+		var b := PrismMesh.new(); b.size = Vector3(randf_range(0.5, 1.8), randf_range(0.4, 1.5), randf_range(0.10, 0.25)); b.left_to_right = randf(); var m := MeshInstance3D.new(); m.mesh = b; m.material_override = _stm; m.cast_shadow = 0; m.position = p + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1, 1)); m.rotation = Vector3(randf() * TAU, randf() * TAU, 0); add_child(m); _stk.append([m, Vector3(randf_range(-2.4, 2.4), randf_range(3.0, 7.5), randf_range(-1.5, 2.5)), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))])
+func _flug(dt: float) -> void:
+	for e in _stk.duplicate():
+		e[1].y -= 9.81 * dt; e[0].position += e[1] * dt; e[0].rotation += e[2] * dt
+		if e[0].position.y < Y + 6.8: e[0].queue_free(); _stk.erase(e)

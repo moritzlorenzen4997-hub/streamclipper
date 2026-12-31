@@ -774,6 +774,89 @@ def _():
     y = gemurmel(3.6, 7)
     return tp(hall(y, 1.0, 0.4, 3000), 2800)[:N(4.0)] * huell(4.0, 0.3, 0.9)
 
+# ── Große Ereignisse: brechende Brücke, Eis, Lawine, Herde, Geysir ──
+@klang("bruecke_reisst", 0.9)
+def _():
+    s = 3.6; y = np.zeros(N(s))
+    leg(y, E["knarren"][0](), 0.0, 0.7)
+    for t, f in [(0.75, 1900), (1.25, 1500), (1.7, 2300)]:      # Seile peitschen
+        leg(y, knall(0.03, 0.02, 1500, 12000), t, 1.0); x = fahrt(rausch(0.35), kurve(0.35, [(0, f * 2), (0.35, f * 0.3)]), 3.0, "bp") * huell(0.35, 0.002, 0.25); leg(y, x, t + 0.01, 0.5)
+    for i in range(16): t = 1.2 + R.beta(1.3, 2.4) * 1.9; leg(y, holz(U(140, 480), U(0.15, 0.4)), t, U(0.4, 1.0)); leg(y, knall(0.02, 0.015, 900, 9000), t, U(0.3, 0.9))
+    for t in [1.3, 1.9, 2.4]: leg(y, wumms(0.6, 95, 38), t, 0.9)
+    y += braun(s) * kurve(s, [(0, 0), (1.2, 0.1), (1.8, 0.6), (s, 0)])
+    return hall(y, 2.2, 0.3, 4000)[:N(s)] * huell(s, 0.005, 0.8)
+
+@klang("sturzwind", 0.8)
+def _():
+    s = 2.4; w = fahrt(rausch(s), kurve(s, [(0, 250), (1.2, 900), (s, 2600)]), 1.4, "bp") * kurve(s, [(0, 0), (0.3, 0.3), (2.2, 1.0), (s, 0.0)])
+    return w + braun(s) * kurve(s, [(0, 0), (2.2, 0.5), (s, 0)])
+
+def eis_ton(s, f0, f1):
+    """Eis singt: hohe Töne laufen dem Knall voraus (Dispersion)."""
+    t = zeit(s); f = f1 + (f0 - f1) * np.exp(-t * 14); return np.sin(TAU * np.cumsum(f) / SR) * np.exp(-t * 5.5)
+@klang("eis_kracht1", 0.88)
+def _():
+    y = np.zeros(N(2.2))
+    leg(y, eis_ton(1.2, 4200, 240), 0.0, 0.8); leg(y, eis_ton(1.0, 3000, 170), 0.09, 0.6); leg(y, knall(0.05, 0.03, 700, 11000), 0.0, 0.9); leg(y, wumms(0.7, 120, 42), 0.01, 0.8)
+    leg(y, knistern(1.1, 90, 1500, 9000, ([0, 1.1], [1, 0.03])), 0.05, 0.6)
+    return hall(y, 2.6, 0.4, 6000)[:N(2.4)] * huell(2.4, 0.001, 0.8)
+@klang("eis_kracht2", 0.88)
+def _():
+    y = np.zeros(N(2.4))
+    for t, a, b in [(0.0, 5200, 320), (0.17, 3600, 210), (0.31, 2600, 150)]: leg(y, eis_ton(1.3, a, b), t, 0.7); leg(y, knall(0.03, 0.02, 1200, 12000), t, 0.8)
+    leg(y, wumms(0.9, 100, 36), 0.3, 0.9); leg(y, knistern(1.4, 120, 1200, 9000, ([0, 1.4], [1, 0.02])), 0.1, 0.6)
+    return hall(y, 2.6, 0.4, 6000)[:N(2.6)] * huell(2.6, 0.001, 0.9)
+@klang("eis_bricht1", 0.9)
+def _():
+    s = 1.9; y = np.zeros(N(s))
+    leg(y, knall(0.12, 0.09, 400, 9000), 0, 1.0); leg(y, wumms(0.6, 130, 45), 0, 1.0); leg(y, eis_ton(0.6, 2400, 200), 0, 0.5)
+    for i in range(26): leg(y, moden([U(1800, 5200), U(2600, 7000)], [0.10, 0.07], [1, 0.6], 0.2), 0.03 + R.beta(1.2, 3) * 1.0, U(0.05, 0.3))
+    leg(y, spritzer(1.3, 60, 1.0), 0.18, 0.8)
+    return hall(y, 1.6, 0.25, 6000)[:N(s)] * huell(s, 0.001, 0.5)
+@klang("eis_bricht2", 0.9)
+def _():
+    s = 1.7; y = np.zeros(N(s))
+    for t in [0, 0.12, 0.2]: leg(y, knall(0.08, 0.06, 500, 10000), t, 0.8); leg(y, stein(U(500, 900), 0.2), t, 0.6)
+    leg(y, wumms(0.5, 110, 40), 0.1, 1.0); leg(y, spritzer(1.2, 50, 1.0), 0.25, 0.8)
+    for i in range(20): leg(y, moden([U(2000, 6000)], [0.09], [1], 0.18), 0.05 + U(0, 0.9), U(0.05, 0.25))
+    return hall(y, 1.6, 0.25, 6000)[:N(s)] * huell(s, 0.001, 0.5)
+@klang("tiefe_ruft", 0.85)
+def _():
+    s = 5.2; t = zeit(s); f = kurve(s, [(0, 62), (1.2, 88), (2.6, 58), (3.6, 70), (s, 40)]); ph = TAU * np.cumsum(f * (1 + 0.012 * np.sin(TAU * 5.1 * t))) / SR
+    y = sum(np.sin(ph * k + k) * a for k, a in [(1, 1), (2, .7), (3, .45), (4, .3), (5.02, .22), (7.03, .12)]); y *= 1 + 0.35 * np.sin(TAU * kurve(s, [(0, 9), (s, 17)]) * t)
+    y = y * kurve(s, [(0, 0), (0.6, 0.8), (1.6, 1), (2.6, 0.4), (3.3, 0.9), (s, 0)]) + bp(rausch(s), 80, 420) * 0.12
+    return hall(np.tanh(y * 0.8), 4.5, 0.55, 1500)[:N(s)] * huell(s, 0.1, 1.2)
+@klang("lawine", 0.92)
+def _():
+    s = 9.0; h = kurve(s, [(0, 0), (0.6, 0.35), (2.5, 0.8), (5.0, 1), (7.0, 0.7), (s, 0)])
+    y = braun(s, 20) * 1.1 + tp(braun(s), 80) * 1.1 + fahrt(rausch(s), kurve(s, [(0, 300), (4.5, 1500), (s, 250)])) * 0.30
+    y *= h * (1 + 0.35 * tp(rausch(s), 6) * 12).clip(0.3, 1.8)
+    leg(y, knall(0.5, 0.35, 60, 3000), 0.0, 0.8); leg(y, wumms(1.4, 70, 26), 0.0, 1.0)
+    for i in range(16): leg(y, wumms(0.6, U(60, 100), 30), U(1.0, 7.0), U(0.3, 0.7))
+    return hall(np.tanh(y), 2.6, 0.3, 2500)[:N(s)] * huell(s, 0.01, 1.8)
+@klang("herde", 0.88)
+def _():
+    s = 7.5; y = braun(s, 25) * kurve(s, [(0, 0), (2.5, 0.35), (4.5, 0.4), (s, 0)])
+    for i in range(330):
+        t = float(np.clip(R.normal(3.6, 1.6), 0.02, s - 0.3)); v = float(np.interp(t, [0, 3, 4.6, s], [0.15, 0.8, 1, 0.1])); leg(y, wumms(0.16, U(95, 170), 48), t, U(0.3, 0.8) * v); leg(y, bp(knall(0.05, 0.035, 200, 2600), 200, 2400), t, U(0.15, 0.4) * v)
+    return hall(np.tanh(y * 0.9), 1.0, 0.15, 3000)[:N(s)] * huell(s, 0.05, 1.0)
+@klang("geysir", 0.9)
+def _():
+    s = 4.6; y = fahrt(rausch(s), kurve(s, [(0, 500), (0.3, 4500), (2.6, 3200), (s, 900)])) * kurve(s, [(0, 0), (0.12, 1), (2.4, 0.75), (s, 0)]) * 0.6
+    y += braun(s) * kurve(s, [(0, 0), (0.1, 1), (1.4, 0.5), (s, 0)]); leg(y, wumms(0.9, 110, 34), 0, 1.1); leg(y, spritzer(2.0, 80, 1.0), 1.7, 0.7)
+    return hall(y, 1.3, 0.2, 6000)[:N(s)] * huell(s, 0.004, 1.2)
+@klang("sternfall", 0.9)
+def _():
+    s = 4.2; t = zeit(s); y = fahrt(rausch(s), kurve(s, [(0, 5200), (3.2, 900), (s, 300)]), 1.6, "bp") * kurve(s, [(0, 0), (1.0, 0.2), (3.1, 1), (3.2, 0), (s, 0)])
+    for f in [1480, 1976, 2637]: y += np.sin(TAU * np.cumsum(f * kurve(s, [(0, 1.5), (3.2, 0.7), (s, 0.7)])) / SR) * kurve(s, [(0, 0), (0.8, 0.10), (3.0, 0.16), (3.2, 0), (s, 0)])
+    leg(y, knall(0.7, 0.5, 40, 5000), 3.15, 1.2); leg(y, wumms(1.0, 90, 26), 3.15, 1.4); leg(y, tp(knall(0.9, 0.8, 40, 900), 600), 3.2, 1.0)
+    return hall(y, 1.8, 0.28, 5000)[:N(s)]
+@klang("seil", 0.6)
+def _():
+    s = 1.4; y = np.zeros(N(s))
+    for t in [0.05, 0.38, 0.72, 1.05]: leg(y, bp(rausch(0.2), 500, 3200) * huell(0.2, 0.03, 0.14), t, 0.7); leg(y, holz(U(180, 260), 0.12), t + 0.1, 0.25)
+    return hall(y, 1.2, 0.2, 4000)[:N(s)]
+
 @klang("fall", 0.75)
 def _():
     y = np.zeros(N(0.8))
@@ -1294,6 +1377,24 @@ def rueck(x, an=1.4):
     """Rückwärts anschwellend und abrupt weg."""
     y = np.asarray(x)[::-1].copy(); return y * np.linspace(0, 1, len(y)) ** an
 
+@stueck("J")
+def _():
+    # Lauf! Naturgewalt im Nacken: treibende Trommeln, hastige Streicher, Hörner steigen in Halbtönen
+    st = Stueck(156, 4, 24)
+    akk = "Cm Cm Ab Bb Cm Cm Fm G Cm Eb Ab G Dm Dm Bb A Dm F Bb A Gm Ab A G".split()
+    for t, name in enumerate(akk):
+        a = akkord(name); g = a[0] - 12 if a[0] - 12 >= 36 else a[0]
+        for i in range(16): st.note("ost", streich(round(hz([g, g + 12, a[2], g + 12, a[1], g + 12, a[2], g + 12][i % 8]), 2), 0.08, 0.008, 2100, 0.06), t, i * 0.25, (0.24 if i % 4 == 0 else 0.13), -0.25, 0.003)
+        for sl, v in [(0, 1), (0.75, .55), (1.5, .85), (2, .7), (2.75, .55), (3.25, .8)]: st.note("tr", trommel(52, 0.7, 0.8), t, sl, 0.44 * v)
+        for i in range(8): st.note("tr", trommel(190, 0.09, 1.2, 0.5), t, i * 0.5 + 0.25, 0.05, 0.4, 0.003)
+        if t % 4 == 3:
+            for i in range(8): st.note("tr", trommel(120 - i * 7, 0.3, 0.7), t, 2 + i * 0.25, 0.14 + i * 0.03, -0.4 + i * 0.1)
+        if t % 8 == 0: st.note("tr", metall(180, 3.0), t, 0, 0.10, 0.3)
+        for m in [a[0] + 12, a[1] + 12, a[2] + 12]: st.note("chor", chor(round(hz(m), 2), 0.20, "a", 0.03)[:N(0.55)] * huell(0.55, 0.01, 0.3), t, 0, 0.09); st.note("chor", chor(round(hz(m), 2), 0.16, "a", 0.03)[:N(0.5)] * huell(0.5, 0.01, 0.3), t, 2.75, 0.06)
+        for i in range(8): st.note("hoch", streich(round(hz([a[2] + 12, a[1] + 24, a[0] + 24, a[1] + 24][i % 4]), 2), 0.09, 0.008, 3800, 0.07), t, i * 0.5, 0.07, 0.45, 0.003)
+    st.melodie("horn", i_horn, "G4:3 Ab4:1 | G4:4 | Eb4:2 Ab4:2 | Bb4:4 | C5:3 D5:1 | Eb5:4 | C5:2 Ab4:2 | B4:4 | C5:3 Eb5:1 | G4:4 | Ab4:2 C5:2 | B4:4 | A4:3 Bb4:1 | D5:4 | D5:2 Bb4:2 | C#5:4 | D5:3 E5:1 | F5:4 | D5:2 F5:2 | E5:4 | D5:4 | Eb5:4 | E5:4 | D5:2 B4:2 |", 0, 0.32, 0.15)
+    return {"basis": st.misch(["ost", "tr"], 1.2, 0.18, 5200), "melodie": st.misch(["horn", "chor", "hoch"], 1.8, 0.28, 5200)}
+
 @stueck("G")
 def _():
     # Grusel: kaum Harmonie, reibende Halbtöne, ein Herzschlag, verstimmte Spieluhr, etwas atmet hinter der Wand
@@ -1421,7 +1522,7 @@ def mach_musik(name):
     k = list(d)
     summe = d[k[0]] + d[k[1]]
     # gemeinsamer Faktor: Verhältnis der Schichten bleibt, die Summe übersteuert nicht
-    ziel = {"kampf": -16.0, "D": -20.0, "K": -20.0, "G": -19.5, "V": -19.5, "R": -20.5, "S": -17.5}.get(name, -19.0)
+    ziel = {"kampf": -16.0, "J": -16.5, "D": -20.0, "K": -20.0, "G": -19.5, "V": -19.5, "R": -20.5, "S": -17.5}.get(name, -19.0)
     g = 10 ** (ziel / 20) / np.sqrt(np.mean(summe ** 2))
     g = min(g, 1.25 / np.abs(summe).max())
     for s in k:

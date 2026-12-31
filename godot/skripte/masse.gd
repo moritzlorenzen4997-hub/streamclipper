@@ -108,6 +108,6 @@ static var _wurf := {}
 static func wirf(h: Node, p: Vector3, art: String, kraft: float) -> void:
 	var l: Array = _wurf.get(art, []); l = l.filter(func(c): return is_instance_valid(c)); _wurf[art] = l; var c: CPUParticles3D
 	if l.size() < 3:
-		c = CPUParticles3D.new(); c.mesh = brocken(art, l.size()); c.amount = 16; c.lifetime = 1.5; c.one_shot = true; c.explosiveness = 0.97; c.direction = Vector3.UP; c.spread = 70.0; c.gravity = Vector3(0, -9.8, 0); c.angular_velocity_min = -500.0; c.angular_velocity_max = 500.0; c.angle_min = 0.0; c.angle_max = 360.0; c.scale_amount_min = 0.25; c.scale_amount_max = 1.1; c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.4; c.particle_flag_rotate_y = false; h.add_child(c)
+		c = CPUParticles3D.new(); c.mesh = brocken(art, l.size()); c.amount = 16; c.lifetime = 1.5; c.one_shot = true; c.explosiveness = 1.0; c.direction = Vector3.UP; c.spread = 70.0; c.gravity = Vector3(0, -9.8, 0); c.angular_velocity_min = -500.0; c.angular_velocity_max = 500.0; c.angle_min = 0.0; c.angle_max = 360.0; c.scale_amount_min = 0.25; c.scale_amount_max = 1.1; c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.4; c.particle_flag_rotate_y = false; h.add_child(c)
 	else: c = l.pop_front()
 	l.append(c); c.initial_velocity_min = 1.0 + kraft; c.initial_velocity_max = 2.5 + kraft * 2.0; c.position = p; c.restart()

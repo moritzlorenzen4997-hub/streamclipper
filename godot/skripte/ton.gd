@@ -11,11 +11,11 @@ const EINZEL := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "
 # Alte Namen auf neue Klänge
 const ERSATZ := {"thunder": ["donner_nah1", "donner_nah2"], "rumble": ["beben"], "step": ["schritt_erde1", "schritt_erde2", "schritt_erde3"]}
 const ALTLIED := {"musik0": "E", "musik1": "B", "musik2": "D", "musik3": "S"}
-const GEBIETE := ["E", "B", "D", "S", "H", "K", "G", "V", "R", "L"]
-const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf", "einsturz", "baum_reisst", "baum_auf"]
+const GEBIETE := ["E", "B", "D", "S", "H", "K", "G", "V", "R", "L", "J"]
+const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf", "einsturz", "baum_reisst", "baum_auf", "lawine", "herde", "geysir", "sternfall", "eis_kracht", "tiefe_ruft", "bruecke_reisst"]
 const VARIANTEN := {"gras": 6, "stein": 4, "erde": 6, "holz": 4, "kies": 6, "schnee": 6}
 # Klänge mit mehreren Aufnahmen: nie zweimal dieselbe hintereinander
-const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6}
+const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6, "eis_kracht": 2, "eis_bricht": 2}
 const OBERFLAECHE := ["ui", "quest", "level", "gold"]      # Meldungen: gehen nicht durch Hall und Dämpfung
 const HOECHSTENS := 5            # gleichzeitig hörbare Umgebungsschleifen
 # Gelegentliche Geräusche je Umgebung
@@ -182,7 +182,7 @@ func lage(l: Dictionary, dt: float) -> void:
 	var regen: float = l.get("regen", 0.0); var sturm: float = l.get("sturm", 0.0); var feuer: float = l.get("feuer", 0.0); var wasser: float = l.get("wasser", 0.0)
 	gefahr = l.get("gefahr", 0.0); kampf = l.get("kampf", false) and not titel
 	_wo.gebiet = g; _wo.tag = tag; _wo.kerker = kerker; _wo.dorf = dorf; _wo.wasser = wasser; _wo.pos = l.get("pos", Vector3.ZERO); _wo.titel = titel; _frisch = 0.5
-	var neu: String = "I" if l.has("film") else "L" if titel else (String(l.stueck) if l.get("stueck", "") != "" else "K") if kerker else "H" if g == "F" else g if g in GEBIETE else "E"
+	var neu: String = "I" if l.has("film") else "L" if titel else (String(l.stueck) if l.get("stueck", "") != "" else "K") if kerker else String(l.stueck) if l.get("stueck", "") != "" else "H" if g == "F" else g if g in GEBIETE else "E"
 	if neu != stueck: stueck = neu; _neu_an()
 	ruhen = not titel and not l.has("film"); if l.has("film"): ziel.wind = 0.3; return
 	if titel: ziel.amb_wiese = 0.5; ziel.amb_wald = 0.3; return

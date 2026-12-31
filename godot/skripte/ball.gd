@@ -29,7 +29,7 @@ func _ready() -> void:
 	for k in EL: mats[k] = _mat(k)
 	for n in 3:
 		var m := MeshInstance3D.new(); m.mesh = kugel; m.material_override = _mat("", 1.0); m.cast_shadow = 0; m.visible = false; add_child(m); wellen.append(m)
-		var c := _funken(34, 0.75, 0.13); c.emitting = false; c.one_shot = true; c.explosiveness = 0.96; c.direction = Vector3.UP; c.spread = 100; c.initial_velocity_min = 2.0; c.initial_velocity_max = 8.5; c.gravity = Vector3(0, -9, 0); add_child(c); spritzer.append(c)
+		var c := _funken(34, 0.75, 0.13); c.emitting = false; c.one_shot = true; c.explosiveness = 1.0; c.direction = Vector3.UP; c.spread = 100; c.initial_velocity_min = 2.0; c.initial_velocity_max = 8.5; c.gravity = Vector3(0, -9, 0); add_child(c); spritzer.append(c)
 		var s: MeshInstance3D = h.u.leuchtpunkt(Color.WHITE, 1.0); s.visible = false; add_child(s); scheine.append(s)
 	rankmesh = _rankbau(); for n in 5: var m := MeshInstance3D.new(); m.mesh = rankmesh; m.visible = false; add_child(m); ranken.append({"n": m, "w": null, "t": 0.0, "d": 0.0, "hoch": 1.0, "breit": 1.0})
 # Fünf Triebe, die sich nach oben winden
