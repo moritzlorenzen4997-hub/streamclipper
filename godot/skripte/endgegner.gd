@@ -33,12 +33,20 @@ const BOSS := {
 	"moosvater": {"rede": ["*Der Hügel vor dir steht auf. Er hat Pranken.*", "*Aus seinem Fell rieseln Erde und kleine Blumen.*", "*Die Höhle atmet mit ihm.*"], "hilf": [["ranke", "wolf"], 1, 20.0, 3], "ph": [{"pranken": [3, 0, 0, 1], "griff": [2, 0, 4, 1], "ansturm": [3, 6, 18, 1]}, {"pranken": [3, 0, 0, 1], "welle": [3, 0, 7, 1], "wurzel": [3, 4, 17, 1], "ansturm": [3, 6, 18, 1]}, {"pranken": [2, 0, 0, 1], "welle": [3, 0, 8, 1], "riss": [3, 4, 18, 1], "hagel": [3, 0, 18, 1], "sprung": [2, 5, 13, 1]}]},
 	"nebelmutter": {"rede": ["Mein Kleines. Du bist spät dran.", "Wer hat dir erlaubt zu wachsen?", "Alle meine Kinder schlafen hier. Leg dich dazu."], "hilf": [["skelett"], 2, 18.0, 4], "ph": [{"graben": [3, 4, 18, 1], "sichel": [3, 0, 0, 1], "kreis": [3, 2, 17, 1]}, {"sog": [3, 3, 13, 1], "sichel": [2, 0, 0, 1], "fang": [3, 5, 16, 1], "hagel": [3, 0, 17, 1]}, {"graben": [3, 3, 18, 1], "sog": [3, 3, 13, 1], "kreis": [3, 0, 18, 1], "riss": [3, 3, 17, 1], "heilen": [2, 6, 20, 1]}]},
 	"himmelswaechter": {"rede": ["*Das Eis über dir knackt. Dann knackt das Eis vor dir und steht auf.*", "*In seiner Brust ist ein Stück Himmel eingefroren.*", "*Es schneit nach oben.*"], "hilf": [["golem", "wolf"], 1, 18.0, 4], "ph": [{"hieb": [3, 0, 0, 1], "welle": [3, 0, 8, 1], "fels": [3, 7, 20, 1]}, {"hieb": [2, 0, 0, 1], "hagel": [3, 0, 18, 1], "riss": [3, 4, 18, 1], "sprung": [3, 6, 14, 1]}, {"welle": [3, 0, 9, 1], "kreis": [3, 0, 18, 1], "hagel": [4, 0, 20, 1], "riss": [3, 3, 18, 1], "sprung": [3, 5, 15, 1]}]},
+	# ── Kleinere Bosse der Riesenhöhlen: zwei Phasen, kein Auftritt, keine Helferscharen ──
+	"altzahn": {"rede": ["*Er sieht dich nicht. Er braucht es auch nicht.*", "*Er legt den Kopf schief und lauscht auf dein Herz.*"], "hilf": [["wolf"], 1, 26.0, 1], "ph": [{"biss": [3, 0, 0, 1], "umlauf": [3, 1, 6, 1], "sprung": [3, 3.5, 10, 1]}, {"durchlauf": [4, 3, 11, 1], "biss": [3, 0, 0, 1], "sprung": [3, 3.5, 11, 1]}]},
+	"pilzhirte": {"rede": ["Vorsicht! Du trittst auf meine Herde!", "Jetzt hast du sie geweckt!"], "hilf": [["ranke"], 1, 22.0, 2], "ph": [{"sichel": [3, 0, 0, 1], "hagel": [3, 0, 16, 1], "wurzel": [2, 3, 15, 1]}, {"wirbel": [3, 0, 0, 1], "hagel": [4, 0, 16, 1], "kreis": [2, 0, 16, 1]}]},
+	"laternendieb": {"rede": ["Alle Lichter gehören mir. Deins auch.", "Dann eben im Dunkeln!"], "hilf": [["brand"], 1, 25.0, 1], "ph": [{"dreier": [3, 0, 0, 1], "faecher": [3, 4, 16, 1], "sand": [2, 0, 4, 1]}, {"durchlauf": [3, 3, 10, 1], "faecher": [3, 4, 16, 1], "wirbel": [2, 0, 0, 1], "rueckzug": [2, 0, 5, 1]}]},
+	"tuermer": {"rede": ["Wer da? Losung!", "Falsche Losung!"], "hilf": [["skelett"], 1, 24.0, 2], "ph": [{"ueberkopf": [3, 0, 0, 1], "kombo": [2, 0, 0, 1], "welle": [2, 0, 6, 1]}, {"wirbel": [3, 0, 0, 1], "sprung": [3, 4, 11, 1], "knochen": [3, 4, 16, 1]}]},
+	"reifpranke": {"rede": ["*Unter dem Eis bewegt sich nichts mehr. Hier oben schon.*", "*Das Eis singt unter ihren Schritten.*"], "hilf": [["wolf"], 1, 26.0, 2], "ph": [{"pranken": [3, 0, 0, 1], "ansturm": [4, 6, 18, 1]}, {"pranken": [3, 0, 0, 1], "welle": [3, 0, 7, 1], "ansturm": [4, 5, 18, 1], "riss": [2, 4, 16, 1]}]},
+	"zapfen": {"rede": ["*Ein Eiszapfen fällt. Dann noch einer. Dann steht jemand auf.*", "*Er bricht sich einen Arm ab und wirft damit.*"], "hilf": [["golem"], 1, 28.0, 1], "ph": [{"hieb": [3, 0, 0, 1], "fels": [3, 6, 18, 1], "riss": [2, 4, 16, 1]}, {"welle": [3, 0, 7, 1], "hagel": [3, 0, 17, 1], "fels": [3, 5, 18, 1]}]},
 	"graumaul": {"rede": ["*Er wartet nicht auf dich. Er hat dich erwartet.*", "*Das Rudel antwortet.*"], "hilf": [["wolf"], 1, 20.0, 3], "ph": [{"biss": [3, 0, 0, 1], "sprung": [4, 3.5, 10, 1], "umlauf": [3, 1, 6, 1]}, {"biss": [3, 0, 0, 1], "durchlauf": [4, 3, 11, 1], "sprung": [3, 3.5, 11, 1], "ansturm": [2, 6, 15, 1]}]}}
 # Leben und Schaden zusätzlich zur Stufe: je weiter im Spiel, desto länger und härter der Kampf
 static func haerte(art: String, st: int) -> Vector2:
 	if art == "frostkoenig": return Vector2(1.02, 0.68)
 	if art == "koloss": return Vector2(1.25, 0.82)
 	if art in ["rankenmutter", "gloeckner"]: return Vector2(1.6, 1.0)
+	if Wesen.ART[art].has("klein"): return Vector2(0.62, 0.86)
 	return Vector2(1.45 + 0.02 * st, 0.91 + 0.017 * st) if BOSS.has(art) else Vector2.ONE
 static func zuege(w) -> Dictionary:
 	if not BOSS.has(w.art): return Taktik.ZUEGE.get(w.art, {"hieb": [1, 0, 0, 1]})
@@ -49,6 +57,10 @@ static func takt(w, dt: float, dz: float) -> void:
 	var b: Dictionary = BOSS[w.art]; var h = w.h; var n: int = b.ph.size()
 	if not w.begonnen:
 		if dz > 22.0: return
+		if Bossfilm.moeglich(w):
+			if h.held.fliegt() or h.held.st not in ["frei", "wehr"]: return
+			w.begonnen = true; w.hilf_t = b.hilf[2] * 0.7; Bossfilm.new(h).auf(w); return
+		if w.a.has("klein"): S.sag(w.a.n, "gross")
 		w.begonnen = true; w.hilf_t = b.hilf[2] * 0.7; h.ui.ruf(w, b.rede[0]); Ton.bei("roar", w.position, 1.0); return
 	var ph := clampi(int((1.0 - w.hp / w.mhp) * n), 0, n - 1)
 	if ph > w.bphase and w.st != "phase" and w.luft == 0.0:

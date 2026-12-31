@@ -11,10 +11,10 @@ adb shell settings put global window_animation_scale 0; adb shell settings put s
 adb install ${APK:-probe.apk}; adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null
 foto(){ adb exec-out screencap -p > "probe/$1.png"; }
 for i in $(seq 1 110); do sleep 5; [ $i = 5 ] && foto 0-laden; adb logcat -d -s godot:* | grep -q "SK bereit" && break; done
-sleep 10; foto 1-titel; read -r B H <<< "$(python3 -c "
+sleep 35; foto 1-titel; read -r B H <<< "$(python3 -c "
 import struct;d=open('probe/1-titel.png','rb').read(24);print(*struct.unpack('>II',d[16:24]))")"
 tipp(){ adb shell input tap $((B * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }
-tipp 237 628 12; foto 2-start
+tipp 237 643 6; adb logcat -d -s godot:* | grep -q "SK Figurwahl" || tipp 237 643 6; sleep 6; foto 2-start
 # Figur erstellen: zweimal Weiter, dann Aufbrechen; danach die Begrüßung wegtippen
 for i in 1 2 3; do tipp 897 928 8; done; sleep 6; foto 2b-vorspann; tipp 910 135 20; for i in 1 2 3 4 5 6; do tipp 500 860 3; done; sleep 6; foto 3-spiel
 adb shell input swipe $((B/6)) $((H*3/4)) $((B/6)) $((H/3)) 5000; sleep 1; foto 4-gelaufen; tipp 812 733 1; foto 4a-zauber; sleep 1; foto 4b-zauber; adb shell input keyevent 4; sleep 3; foto 5-menue

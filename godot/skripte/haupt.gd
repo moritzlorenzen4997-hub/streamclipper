@@ -185,6 +185,7 @@ func _zeitlupe(_w, dauer: float) -> void:
 	Engine.time_scale = 0.3; await get_tree().create_timer(dauer * 0.5, true, false, true).timeout; Engine.time_scale = 1.0
 func held_tot() -> void:
 	zustand = "tot"; await get_tree().create_timer(2.6).timeout
+	if kerker is Riesenhoehle and kerker.lager_da(): _am_feuer("Du wachst an deinem Lagerfeuer auf."); return
 	S.d.hp = S.max_hp() * 0.6; var v := int(int(S.d.gold) * 0.1); S.d.gold = int(S.d.gold) - v
 	if kerker: _raus()
 	# Aufwachen im nächsten Dorf, das der Held schon besucht hat. Eichenbrück kennt er immer
@@ -193,6 +194,14 @@ func held_tot() -> void:
 		var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); if d < bd and (z.id in S.d.orte or z.id == "E"): bd = d; b = z
 	var wo: Array = b.markt if b.has("markt") else [b.v[0] + 8, b.v[1] + 20] if b.r > 40 and not b.id == "wHS" else b.v
 	_leere(); ui.blende(); held.setz(_platz(Vector3(wo[0], 0, wo[1]))); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", b.get("name", "")), v]); sichern()
+# In die Tiefe gestürzt: tot, weiter geht es am letzten Lagerfeuer der Höhle
+func sturz() -> void:
+	zustand = "tot"; held.visible = false; await get_tree().create_timer(2.2).timeout
+	_am_feuer("Du bist in die Tiefe gestürzt.")
+func _am_feuer(satz: String) -> void:
+	var v := int(int(S.d.gold) * 0.1); S.d.gold = int(S.d.gold) - v; S.d.hp = S.max_hp() * 0.6; ui.blende(); held.visible = true; held.setz(kerker.lager(), 0.0); held.st = "frei"; held.fluch = 0.0; zustand = "spiel"
+	for w in wesen: if w.lebt() and w.st == "jagd": w.st = "ruhe"
+	S.sag(satz, "boese"); S.sag(("Du kommst am letzten Lagerfeuer zu dir. %d Gold fehlen." if kerker.lager_da() else "Kein Lagerfeuer brennt, also beginnst du von vorn. %d Gold fehlen.") % v); sichern()
 func splitter() -> int:
 	var n := 0; for z in S.ZID: if int(S.d.q[z]) >= 4: n += 1
 	return n
@@ -496,6 +505,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 		S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % (kerker.th.n if not kerker is Riesenhoehle else w.a.n), "gross"); Ton.spiel("level")
 		if kerker is Riesenhoehle: kerker.beute()
 		checkpoint()
+	if w.has_meta("hoehlenboss"): S.d.get_or_add("hohl", []).append(w.get_meta("hoehlenboss")); S.sag("%s ist besiegt" % w.a.n, "gross"); Ton.spiel("level"); checkpoint()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
 func _beute(w: Wesen) -> void:
