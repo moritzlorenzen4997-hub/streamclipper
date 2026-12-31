@@ -13,6 +13,7 @@ var ruht := false
 var stoss := 0.0             # stärkster Aufprall seit dem letzten Blick (m/s)
 var _v := Vector3.ZERO
 var _t := 0.0
+var _alt := 0.0
 
 # lage: Mitte des Quaders. schwerpunkt: von der Mitte aus, körperfest. rund: Zylinder um y
 func _init(halb: Vector3, stoff: String, lage: Transform3D, v := Vector3.ZERO, w := Vector3.ZERO, schwerpunkt := Vector3.ZERO, dichte := 0.0, rund := false) -> void:
@@ -25,12 +26,15 @@ func _init(halb: Vector3, stoff: String, lage: Transform3D, v := Vector3.ZERO, w
 	# CCD nur für kleine, schnelle Körper: sie fliegen sonst in einem Schritt durch dünne Wände
 	var kl := minf(hb.x, minf(hb.y, hb.z)); P.body_set_enable_continuous_collision_detection(id, kl < 0.16)
 	Boden.um(lage.origin); P.body_set_space(id, Boden.raum()); P.body_set_state(id, P.BODY_STATE_TRANSFORM, Transform3D(lage.basis.orthonormalized(), lage.origin)); P.body_set_state(id, P.BODY_STATE_LINEAR_VELOCITY, v); P.body_set_state(id, P.BODY_STATE_ANGULAR_VELOCITY, w); _v = v; wach[self] = true
+func einzeln() -> void: PhysicsServer3D.body_set_collision_mask(id, 1)      # nur gegen die Welt, nicht gegen andere Körper
 func lage() -> Transform3D: return PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_TRANSFORM)
 func tempo() -> Vector3: return PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY)
-func impuls(j: Vector3, ort: Vector3) -> void: PhysicsServer3D.body_set_state(id, PhysicsServer3D.BODY_STATE_SLEEPING, false); PhysicsServer3D.body_apply_impulse(id, j, ort - lage().origin); ruht = false
+func impuls(j: Vector3, ort: Vector3) -> void: PhysicsServer3D.body_set_state(id, PhysicsServer3D.BODY_STATE_SLEEPING, false); PhysicsServer3D.body_apply_impulse(id, j, ort - lage().origin); ruht = false; _alt = 0.0
 # Einmal je Bild: Ruhe und Aufprallstärke feststellen
 func schau(dt: float) -> void:
-	var v := tempo(); var d := v - _v; d.y += 9.81 * dt; stoss = d.length() if d.length() > 0.8 else 0.0; _v = v; ruht = PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_SLEEPING)
+	var v := tempo(); var d := v - _v; d.y += 9.81 * dt; stoss = d.length() if d.length() > 0.8 else 0.0; _v = v; _alt += dt
+	# Frisch angelegte Körper meldet Jolt als schlafend, bis der erste Physikschritt sie aufnimmt: erst danach zählt die Ruhe
+	ruht = _alt > 0.35 and PhysicsServer3D.body_get_state(id, PhysicsServer3D.BODY_STATE_SLEEPING)
 	if not ruht: _t -= dt; if _t < 0.0: _t = 0.25; Boden.um(lage().origin + v * 0.25)
 func frei() -> void:
 	if id.is_valid(): PhysicsServer3D.free_rid(id); PhysicsServer3D.free_rid(form); id = RID(); wach.erase(self)

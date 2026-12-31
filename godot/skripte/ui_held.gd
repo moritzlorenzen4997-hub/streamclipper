@@ -138,7 +138,7 @@ func _koenneninfo(r: VBoxContainer, k: String) -> void:
 	if ra < int(o.max) and ra > 0 and int(S.d.stufe) < Rpg.rang_ab(k, ra + 1): St.text(r, "Rang %d ab Stufe %d" % [ra + 1, Rpg.rang_ab(k, ra + 1)], 18, St.MATT)
 	elif ra < int(o.max):
 		if k != "bolzen": St.text(r, "%d Fähigkeitspunkte übrig" % int(S.d.fp) if int(S.d.fp) != 1 else "1 Fähigkeitspunkt übrig", 18, St.GOLD if int(S.d.fp) > 0 else St.MATT)
-		St.taste(r, "Lernen" if ra == 0 else "Verbessern auf Rang %d" % (ra + 1), func(): if S.lerne(k): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.lernbar(k), "i_plus")
+		var pk := Rpg.rang_preis(ra + 1); St.taste(r, "%s (%s)" % ["Lernen" if ra == 0 else "Verbessern auf Rang %d" % (ra + 1), "1 Punkt" if pk == 1 else "%d Punkte" % pk], func(): if S.lerne(k): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.lernbar(k), "i_plus")
 	if o.has("z"):
 		St.text(r, "Auf einen Zauberplatz legen:" if ra > 0 else "Erst lernen, dann auf einen Platz legen.", 18, St.MATT); var p := St.reihe(r, 8); p.alignment = BoxContainer.ALIGNMENT_CENTER
 		for n in 3: var q: String = str(S.d.zauber[n]); var f := St.fach(p, "z_" + q if Rpg.KOENNEN.has(q) else "", Color(1.0, 0.78, 0.42) if q == k else Color(0.55, 0.45, 0.34), func():
@@ -162,7 +162,7 @@ func _elemente(r: VBoxContainer, k: String) -> void:
 	var e: Dictionary = Rpg.ELEMENT[_el]; var ra := int(S.d.elem.get(_el, 0)); St.text(r, "%s, Rang %d von 3. %s" % [e.n, ra, e.i], 18)
 	if int(S.d.stufe) < int(e.ab): St.text(r, "Ab Stufe %d lernbar." % e.ab, 18, St.SCHLECHT)
 	elif ra < 3 and int(S.d.stufe) < Rpg.elem_ab(_el, ra + 1): St.text(r, "Rang %d ab Stufe %d" % [ra + 1, Rpg.elem_ab(_el, ra + 1)], 18, St.MATT)
-	elif ra < 3: St.taste(r, "%s %s (1 Punkt)" % [e.n, "lernen" if ra == 0 else "verbessern"], func(): if S.lerne_elem(_el): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.elem_lernbar(_el), "i_plus")
+	elif ra < 3: St.taste(r, "%s %s (%s)" % [e.n, "lernen" if ra == 0 else "verbessern", "1 Punkt" if ra == 0 else "%d Punkte" % Rpg.rang_preis(ra + 1)], func(): if S.lerne_elem(_el): Ton.spiel("level"); gew = k; St.leeren(i); _koennen(), S.elem_lernbar(_el), "i_plus")
 
 # ── Aufträge ──
 static func zonen() -> Array:

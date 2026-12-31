@@ -132,6 +132,7 @@ static func gib(f: Figur, n: String, ton: Color, rand: Color, rost := 0.0, fetze
 	if not men and n in KOPF: m.transform *= Transform3D(Basis.from_scale(Vector3.ONE * 0.93), Vector3(0, 0.122, -0.006))
 	m.set_instance_shader_parameter("ton", Color(ton.r, ton.g, ton.b, rost)); m.set_instance_shader_parameter("rand", Color(rand.r, rand.g, rand.b, fetzen)); m.extra_cull_margin = 0.6; m.set_meta("halter", b); f.netze.append(m)
 	m.visibility_range_end = 75.0 if n.begins_with("u_") else 42.0
+	if n in ["kapuze", "tuch", "schulter", "fell", "dornen", "maske"] and men: b.set_meta("fest", true)
 	if n.begins_with("u_"): m.set_instance_shader_parameter("zug", Color(0, 0, 0, 1)); f.tuch = m; b.set_meta("fest", true)
 	return m
 # Glühende Augen: Farbe je Gegend, dazu ein weicher Schein, der auch im Nebel zu sehen ist

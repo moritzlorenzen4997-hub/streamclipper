@@ -97,8 +97,9 @@ func _lege() -> void:
 	mini_z.position = Vector2(g.x - 100 - re * 0.8, 152); mini.position = mini_z.position - Vector2(MR, MR)
 var _lagen := {}
 func _knopflage() -> void:
-	var g := size; var a := Vector2(g.x - 112 - re * 0.8, g.y - 104)
-	_lagen = {"schlag": [a, 62.0], "rolle": [a + Vector2(-131, 41), 40.0], "magie": [a + Vector2(-126, -48), 40.0], "zauber1": [a + Vector2(-70, -117), 37.0], "zauber2": [a + Vector2(14, -133), 37.0], "trank": [a + Vector2(-207, -100), 34.0], "element": [a + Vector2(-150, -130), 23.0], "aktion": [a + (Vector2(-350, 26) if _sprung() else Vector2(-236, 14)), 44.0], "sprung": [a + Vector2(-242, 8), 52.0], "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0], "lager": [Vector2(g.x - 236 - re * 0.8, 42), 27.0]}
+	# Alles eng in der Ecke, damit rechts möglichst viel Fläche zum Umsehen frei bleibt
+	var g := size; var f := clampf(float(S.d.opt.get("knopf", 1.0)), 0.8, 1.2); var a := Vector2(g.x - 96 * f - re * 0.8, g.y - 88 * f); var o := func(x: float, y: float, r: float) -> Array: return [a + Vector2(x, y) * f, r * f]
+	_lagen = {"schlag": o.call(0, 0, 62), "rolle": o.call(-118, 34, 38), "magie": o.call(-108, -46, 37), "zauber1": o.call(-50, -108, 34), "zauber2": o.call(24, -114, 34), "trank": o.call(-196, 44, 32), "element": o.call(-112, -107, 22), "aktion": o.call(-300, 34, 42) if _sprung() else o.call(-200, -40, 42), "sprung": o.call(-222, -44, 52), "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0], "lager": [Vector2(g.x - 236 - re * 0.8, 42), 27.0]}
 	for n in _lagen: kn[n].position = _lagen[n][0]; kn[n].r = _lagen[n][1]; kn[n].queue_redraw()
 func knoepfe() -> Dictionary:
 	if _lagen.is_empty(): _knopflage()
@@ -125,7 +126,7 @@ func _m_links(c: Control) -> void:
 	c.draw_rect(Rect2(98, 74, 152, 9), Color(0.80, 0.60, 0.30), false, 1.4); St.mal(c, "i_flamme", Vector2(259, 78), 19, Color(1.4, 1.1, 1.5) if wu >= 1.0 else Color(0.6, 0.55, 0.6))
 	St.mal(c, "st_muenze", Vector2(118, 99), 26); var b := _s(c, Vector2(135, 106), str(int(S.d.gold)), 20, St.GOLD, "alegreya-700"); var n: int = _alt.get("sterne", 0)
 	for i in n: St.mal(c, "i_stern", Vector2(157 + b + i * 20, 99), 21, Color(1.5, 0.45, 0.30))
-	if int(S.d.punkte) + int(S.d.fp) > 0: draw_set_t(c, m + Vector2(37, 36))
+	if int(S.d.punkte) > 0 or S.was_lernbar(): draw_set_t(c, m + Vector2(37, 36))
 func draw_xp(c: Control, m: Vector2) -> void:
 	var a := clampf(float(S.d.xp) / S.bedarf(), 0.0, 1.0)
 	if a > 0.004: c.draw_arc(m, 38.7, -PI / 2, -PI / 2 + a * TAU, maxi(4, int(a * 48)), Color(0.55, 0.36, 0.08), 4.6, true); c.draw_arc(m, 38.7, -PI / 2, -PI / 2 + a * TAU, maxi(4, int(a * 48)), Color(1.0, 0.80, 0.34), 2.6, true)
@@ -315,7 +316,7 @@ func _knoepfe_takt(dt: float) -> void:
 	if kn.sprung.hell > 0.35: kn.sprung.hell = maxf(0.35, kn.sprung.hell - dt * 0.8); kn.sprung.queue_redraw()
 	for n in kn:
 		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null) and (n != "element" or _elem()) and (n != "lager" or _lager()) and (n != "sprung" or _sprung()); if not k.visible: continue
-		var an: bool = n in ui.halten.values(); if an != k.an: k.an = an; k.queue_redraw()
+		var an: bool = n in ui.halten.values() or n == ui.druck; if an != k.an: k.an = an; k.queue_redraw()
 	var ak = h.aktion; var at: String = ak.get("txt", "") if ak != null else ""
 	if _wert("akt", at):
 		akt_p.visible = at != ""; akt_l.text = at if ui.touch else "E   " + at; akt_p.reset_size()

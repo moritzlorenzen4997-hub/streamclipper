@@ -104,7 +104,7 @@ func _stueck(re: VBoxContainer, s: Dictionary, besser: bool) -> void:
 		var n := s.duplicate(); n.plus = int(s.plus) + 1; var w: bool = s.art == "waffe"; if w or Rpg.ruestung(s) > 0: St.text(v, "Danach +%d: %s %d statt %d" % [n.plus, "Schaden" if w else "Rüstung", roundi(Rpg.schaden(n) if w else Rpg.ruestung(n)), roundi(Rpg.schaden(s) if w else Rpg.ruestung(s))], 20, St.GUT)
 		else: St.text(v, "Schmuck gewinnt durch Verbessern nur an Verkaufswert.", 18, St.MATT)
 		if w and Rpg.plaetze(n) > Rpg.plaetze(s): St.text(v, "Schafft Platz für einen weiteren magischen Gegenstand.", 18, Color(1.0, 0.72, 0.38))
-		var ko := Rpg.aufwertung(s); St.text(re, "Kosten", 18, St.MATT); ui._kosten(re, ko, 60.0); St.taste(re, "Verbessern auf +%d" % n.plus, func(): if S.werte_auf(s.u): Ton.spiel("amboss", 1.1); S.speichern(); _wieder(), S.genug(ko), "i_plus")
+		var ko := Rpg.aufwertung(s); St.text(re, "Kosten", 18, St.MATT); ui._kosten(re, ko, 60.0); var lohn := Rpg.schmiedelohn(s); St.text(re, "Arbeitslohn: %d Gold, du hast %d" % [lohn, int(S.d.gold)], 18, St.GOLD if int(S.d.gold) >= lohn else St.SCHLECHT); St.taste(re, "Verbessern auf +%d" % n.plus, func(): if S.werte_auf(s.u): Ton.spiel("amboss", 1.1); S.speichern(); _wieder(), S.genug(ko) and int(S.d.gold) >= lohn, "i_plus")
 	else:
 		St.text(re, "Du erhältst", 18, St.MATT); var r := Rpg.zerlegt(s); var z := St.reihe(re, 6); for k in r: St.fach(z, St.stoff(k), St.stoff_farbe(k), Callable(), 60.0).zahl = str(int(r[k]))
 		var sicher := [int(s.q) < 2 and s.get("id", "") == ""]; var b := St.taste(re, "Zerlegen", func(): pass, true, "i_hand"); b.pressed.connect(func():

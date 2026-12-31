@@ -29,7 +29,7 @@ func tagesware() -> Array:
 	randomize(); return o.filter(func(s): return not s.ware in S.d.get("gekauft", []))
 func _vorrat() -> Array: return _vorrat_roh().filter(func(k): return int(Rpg.STOFF_AB.get(k, 1)) <= int(S.d.stufe))
 func _vorrat_roh() -> Array: return FACH[bez][0] if FACH.has(bez) else Stadt.STAND[bez.substr(6)][1] if bez.begins_with("stand_") else WARE.get(bez, ["trank", "leder", "holz", "eisen", "kohle"])
-func kaufpreis(s: Dictionary) -> int: return maxi(5, roundi(Rpg.preis(s) * (1.65 - 0.3 * clampf(int(S.d.ruf) / 100.0, -1, 1) - 0.08 * S.rang("handel"))))
+func kaufpreis(s: Dictionary) -> int: return maxi(5, roundi(Rpg.preis(s) * (1.0 + 0.015 * int(s.st)) * (1.75 - 0.3 * clampf(int(S.d.ruf) / 100.0, -1, 1) - 0.08 * S.rang("handel"))))
 func bau(r: String, inhalt: Control) -> void:
 	i = inhalt; var z := HBoxContainer.new(); z.add_theme_constant_override("separation", 10); i.add_child(z); z.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var m := St.tafel(z, "karte9", 0, Vector4(14, 10, 10, 10)); m.get_meta("tafel").size_flags_horizontal = Control.SIZE_EXPAND_FILL; var re := St.tafel(z, "fenster", 400)
 	var ko := St.reihe(m, 10); var t := St.titel(ko, name_, 29); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.clip_text = true; St.zeichen(ko, "st_muenze", 30); St.text(ko, str(int(S.d.gold)), 25, St.GOLD, "alegreya-700", false)

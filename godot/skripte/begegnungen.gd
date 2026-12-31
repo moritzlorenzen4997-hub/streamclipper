@@ -417,7 +417,7 @@ func _umsicht(r: Reisender, d: float) -> void:
 	# grüßen, Gefahr bemerken, sich bedanken
 	if r.feind != null and (not is_instance_valid(r.feind) or r.feind.tot):
 		var nah: bool = is_instance_valid(r.feind) and r.feind.position.distance_to(h.held.position) < 14.0; r.feind = null
-		if nah and d < 40.0: r.modus = r.vorher; r.st = "frei"; h.ui.ruf(r, texte.dank[randi() % texte.dank.size()]); S.ruf(3); S.gold(randi_range(8, 18)); return
+		if nah and d < 40.0: r.modus = r.vorher; r.st = "frei"; h.ui.ruf(r, texte.dank[randi() % texte.dank.size()]); S.ruf(3); S.fund(randi_range(8, 18)); return
 	if r.st == "frei" and r.modus in ["weg", "neben", "steh", "ab"]:
 		for w in h.wesen:
 			if not w.lebt() or w.a.has("tier") or w.a.has("friedlich") or w.position.distance_squared_to(r.position) > (196.0 if r.wache else 121.0): continue
@@ -452,7 +452,7 @@ func _plausch(b: Reisender) -> void:
 		["Hier, ein Stück Wegzehrung. (1 Fleisch)", func(): S.nimm("fleisch", -1); S.ruf(1); sag(b, ["Fleisch! Ich nehme alles zurück, was ich über dich gedacht habe."])] if S.hab("fleisch") > 0 and randf() < 0.5 and not b.wache else null,
 		["Gold her. Sofort.", func(): _raub(b)] if not b.wache and b.b.beruf != "kind" else null, ["Gute Reise.", func(): pass]])
 func _raub(b: Reisender) -> void:
-	S.gold(randi_range(6, 18)); S.verbrechen(b.b.z, 30, "Straßenraub"); b.typ = b.typ.duplicate(); b.typ.erase("gruss"); b.danke = "Ich habe nichts mehr. Das warst DU."; b.st = "frei"; b.angst(); for q in h.leute.values(): if q != b and q.position.distance_to(b.position) < 24.0: q.angst()
+	S.fund(randi_range(6, 18)); S.verbrechen(b.b.z, 30, "Straßenraub"); b.typ = b.typ.duplicate(); b.typ.erase("gruss"); b.danke = "Ich habe nichts mehr. Das warst DU."; b.st = "frei"; b.angst(); for q in h.leute.values(): if q != b and q.position.distance_to(b.position) < 24.0: q.angst()
 func _lied(b: Reisender) -> void:
 	S.d.gold = int(S.d.gold) - 3; var f := int(S.d.ruf); sag(b, ["♪ Es zog ein Held durch vier der Täler, die Schuhe schmutzig, der Beutel schmäler … ♪" if f > 12 else "♪ Es zog ein Schatten durch das Land, und wer ihn sah, der ward verbrannt … ♪ Zu ehrlich?" if f < -12 else "♪ Es zog ein Mensch, ich weiß nicht wer, die Straße hin, die Straße her … ♪ Werde berühmter, dann wird das Lied besser."])
 func geruecht() -> String:
@@ -504,7 +504,7 @@ func _los(f: Fall, opfer = null) -> void:
 func _alle_tot(f: Fall) -> bool: return not f.w.any(func(w): return is_instance_valid(w) and not w.tot)
 func _fern(f: Fall) -> float: return f.p.distance_to(h.held.position)
 func _lohn(gold: int, ruf: int, xp: int) -> void:
-	if gold > 0: S.gold(gold)
+	if gold > 0: S.fund(gold)
 	if ruf != 0: S.ruf(ruf)
 	if xp > 0: S.erfahrung(xp)
 func _zahl(n: int) -> bool:
@@ -630,7 +630,7 @@ func _r_kraut(f: Fall, b: Reisender) -> void:
 		["Heilkraut geben (1)", func(): S.nimm("blume", -1); h.fx("heil", b.position + Vector3(0, 1, 0)); _lohn(22, 6, 30); S.nimm("leder", 2); b.halt = "steh"; sag(b, ["Ah. Brennt wie Feuer. Also wirkt es. Nimm das Leder, der Eber braucht es nicht mehr."]); _entlass(f, "Ich gehe jetzt nach Hause und beleidige nie wieder einen Eber.")] if S.hab("blume") > 0 else null,
 		["Heiltrank geben (1)", func(): S.nimm("trank", -1); h.fx("heil", b.position + Vector3(0, 1, 0)); _lohn(30, 10, 45); S.nimm("leder", 3); b.halt = "steh"; sag(b, ["Ein ganzer Trank? Für MICH? Meine Frau hätte gefeilscht."]); _entlass(f, "Mir geht es besser als vor dem Eber.")] if S.hab("trank") > 0 else null,
 		["Ich suche dir welches.", func(): S.sag("Heilkraut wächst am Wegrand.", "auftrag"); h.ui.ruf(b, "Ich warte hier. Notgedrungen.")],
-		["Deinen Beutel brauchst du wohl nicht mehr.", func(): S.gold(26); S.verbrechen(f.z, 35, "Raub an einem Verletzten"); f.fertig = true; b.danke = "Mögen dich alle Eber dieser Welt finden."; h.ui.ruf(b, "Schämst du dich nicht?")]])
+		["Deinen Beutel brauchst du wohl nicht mehr.", func(): S.fund(26); S.verbrechen(f.z, 35, "Raub an einem Verletzten"); f.fertig = true; b.danke = "Mögen dich alle Eber dieser Welt finden."; h.ui.ruf(b, "Schämst du dich nicht?")]])
 
 # 6 Wegzoll
 func _b_zoll(f: Fall) -> void: _bande(f, 3)
@@ -799,7 +799,7 @@ func _r_bettler(f: Fall, b: Reisender) -> void:
 		["5 Gold geben", func(): if _zahl(5): m.call(5); _lohn(0, 2, 8); sag(b, ["Fünf! Damit komme ich bis zum nächsten Wirtshaus. Und nicht daran vorbei."]); _entlass(f, "Fünf Gold. Ich hab sie noch. Fast.")],
 		["25 Gold geben", func(): if _zahl(25): m.call(25); _lohn(0, 7, 25); sag(b, ["Fünfundzwanzig? Das ist … Warte. Dein Gesicht. Ich merke es mir. Ich habe einen Plan, weißt du. Diesmal ohne Würfel."]); _entlass(f, "Du wirst noch von mir hören. Im guten Sinn.")] if int(S.d.gold) >= 25 else null,
 		["Nichts geben", func(): h.ui.ruf(b, "Auch gut. Der Regen gibt wenigstens Wasser."); f.fertig = true],
-		["Nach dem Napf treten", func(): m.call(-1); S.ruf(-8); Ton.spiel("klirr"); S.gold(2); sag(b, ["*Zwei Münzen rollen dir vor die Füße. Er sammelt den Rest auf, ohne dich anzusehen.*", "Dein Gesicht. Ich merke es mir."]); _entlass(f, "Wir sehen uns wieder.")]])
+		["Nach dem Napf treten", func(): m.call(-1); S.ruf(-8); Ton.spiel("klirr"); S.fund(2); sag(b, ["*Zwei Münzen rollen dir vor die Füße. Er sammelt den Rest auf, ohne dich anzusehen.*", "Dein Gesicht. Ich merke es mir."]); _entlass(f, "Wir sehen uns wieder.")]])
 func _b_bettler2(f: Fall) -> void: _m(f, "Kaufmann Krispin", "m_adel", Vector3.ZERO, "steh2"); _bau(f, func(): _prop(f, "dinge/handcart_1", h._platz(f.p + Vector3(2.4, 0, 0), 0.9), 0.4))
 func _s_bettler2(f: Fall, _dt: float) -> void: if f.s == 0 and _fern(f) < 20.0: f.s = 1; h.ui.ruf(f.b[0], "DU! Bleib stehen! Im guten Sinn!")
 func _r_bettler2(f: Fall, b: Reisender) -> void:
@@ -945,7 +945,7 @@ func _s_kraehen(f: Fall, dt: float) -> void:
 	for i in f.n.size():
 		var k: Figur = f.n[i]; k.visible = true; var p := h.held.position; var v := (p - f.p); v.y = 0; v = v.normalized().rotated(Vector3.UP, (i - 2.5) * 0.34); var s := 7.0 + i * 0.7; k.position += (v * s + Vector3(0, (-1.6 if f.t < 0.55 else 4.2), 0)) * dt; k.rotation.y = atan2(v.x, v.z); k.schritt(dt, 0.0)
 	if f.t > 6.0: f.fertig = true; for k in f.n: k.visible = false
-	if f.t > 0.9 and f.s == 1: f.s = 2; if randf() < 0.5: S.sag("Eine Feder segelt herab. Und ein Knopf."); S.gold(3)
+	if f.t > 0.9 and f.s == 1: f.s = 2; if randf() < 0.5: S.sag("Eine Feder segelt herab. Und ein Knopf."); S.fund(3)
 
 # Kinderlachen und eine schaukelnde Laterne
 func _b_laterne(f: Fall) -> void:

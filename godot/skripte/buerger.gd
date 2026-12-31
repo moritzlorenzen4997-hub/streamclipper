@@ -82,6 +82,7 @@ func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if wache and st == "kampf" and vom_held and wucht < 0.4 and phase == 0 and h.held.st == "schlag" and randf() < 0.38 and Vector3(sin(yaw), 0, cos(yaw)).dot((von - position).normalized()) > 0.3:
 		phase = 3; t = 0.0; h.fx("funken", position + Vector3(sin(yaw), 1.3, cos(yaw)) * Vector3(0.6, 1, 0.6)); Ton.bei("klirr", position, 0.9); h.ui.zahl(position + Vector3(0, 1.9, 0), "pariert", Color(0.8, 0.85, 0.95)); return
 	hp -= n; blitzt = 0.1; fig.blitz(true); Ton.bei("hit", position); h.fx("blut", position + Vector3(0, 1.1, 0)); h.ui.zahl(position + Vector3(0, 1.9, 0), str(roundi(n)), Color(1, 0.92, 0.6)); var r := position - von; r.y = 0; stoss = r.normalized() * 4.0 * (1.0 + wucht); if hp > 0.0: starr = 0.05 + 0.05 * minf(wucht, 0.6); fig.ruck(r.normalized(), 1.0 + 1.3 * wucht); fig.in_zeit(fig.treffclip(r.normalized()), 0.45); getr = 0.4
+	if hp > 0.0 and randf() < 0.6: Ton.bei("schmerz_f" if b.has("frau") else "schmerz_m", position, 0.7)
 	if vom_held: h.untat(self, "angriff")
 	if hp <= 0.0:
 		tot = true; st = "tod"; t = 0.0; fig.blitz(false); fig.redet = false; leiche = Tod.neu(h, self, fig, {"art": "mensch", "yaw": yaw, "von": von, "wucht": wucht, "gr": b.get("gr", 1.0), "frau": b.has("frau"), "liegen": 34.0}); if vom_held: h.untat(self, "mord")

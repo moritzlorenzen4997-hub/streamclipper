@@ -121,7 +121,7 @@ func _feind(k: String, q: Vector3, jagd := true) -> Wesen:
 func _satz(a: String, gross := "") -> void:
 	if gross != "": S.sag(gross, "gross")
 	S.sag(a, "auftrag")
-func _lohn(xp: int, gold := 0) -> void: S.erfahrung(xp); if gold > 0: S.gold(gold)
+func _lohn(xp: int, gold := 0) -> void: S.erfahrung(xp); if gold > 0: S.fund(gold)
 func _blick(q: Vector3, dauer: float, text: String, hoch := 3.0) -> void:
 	if h.gast or Gilde.menschen().size() > 1 or "blick_" + id in S.d.get_or_add("auftritt", []): return
 	S.d.auftritt.append("blick_" + id); Blickfilm.new(h).zeig(q, dauer, text, hoch)
@@ -270,7 +270,7 @@ func _ruine(dt: float) -> void:
 	if s == 2 and t > 4.0 and not x.has("zu"):
 		x.zu = 1; if h.zerst.bau.has(x.nr) and not h.zerst.bau[x.nr].aus: h.zerst._einsturz(x.nr, h.zerst.bau[x.nr])
 	if s == 2 and t > 8.0:
-		s = 3; _lohn(35); x.d = h.ding({"p": h._platz(x.q + Vector3(x.g.x * 0.6 + 1.0, 0, 0)), "art": "ereig", "txt": "In den Trümmern graben", "r": 3.0, "f": func(): h._weg(x.d); x.erase("d"); Ton.spiel("dig"); S.gold(randi_range(10, 25) + int(S.d.stufe) * 2); S.nimm(["eisen", "silber" if int(S.d.stufe) >= 9 else "kohle", "holz"].pick_random(), 2); s = 9}); S.sag("Der Staub legt sich. Zwischen den Steinen liegt etwas.", "auftrag")
+		s = 3; _lohn(35); x.d = h.ding({"p": h._platz(x.q + Vector3(x.g.x * 0.6 + 1.0, 0, 0)), "art": "ereig", "txt": "In den Trümmern graben", "r": 3.0, "f": func(): h._weg(x.d); x.erase("d"); Ton.spiel("dig"); S.fund(randi_range(10, 25) + int(S.d.stufe) * 2); S.nimm(["eisen", "silber" if int(S.d.stufe) >= 9 else "kohle", "holz"].pick_random(), 2); s = 9}); S.sag("Der Staub legt sich. Zwischen den Steinen liegt etwas.", "auftrag")
 	if t > 150.0: s = 9
 
 # ── Geysire ──

@@ -124,7 +124,7 @@ static func auftraege(kw := -1) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = kw * 7919 + 17; var k := WOCHE.keys(); var o := []
 	for i in 3:
 		var a: String = k.pop_at(r.randi() % k.size()); var w: Array = WOCHE[a]; var n := r.randi_range(w[1], w[2]); if a == "gold": n = n / 10 * 10
-		o.append({"art": a, "need": n, "t": w[0] % n, "gold": 60 if a == "gold" else n * int(w[3])})
+		o.append({"art": a, "need": n, "t": w[0] % n, "gold": 30 if a == "gold" else roundi(n * int(w[3]) * 0.55)})
 	return o
 static func zaehler(i: int) -> int:
 	var s := 0

@@ -61,7 +61,7 @@ static func _heute(k: String) -> bool: return int(S.d.get("weg", {}).get("fund_"
 static func _pause(k: String) -> void: S.d.get_or_add("weg", {})["fund_" + k] = int(S.d.tag) + 1
 static func _lohn(h, k: String, titel: String, gold: int, stoff := {}) -> void:
 	if _hat(k): return
-	h._ei(k, titel); if gold > 0: S.gold(gold)
+	h._ei(k, titel); if gold > 0: S.fund(gold)
 	for s in stoff: S.nimm(s, stoff[s])
 	h.sichern()
 static func _feind(h, art: String, p: Vector3) -> void: var w = h.setze(art, h._platz(p)); w.st = "jagd"; w.zorn = 14.0
@@ -173,8 +173,8 @@ static func nutze(h, d: Dictionary) -> void:
 		"wuerfeln":
 			if int(s.gold) < 5: S.sag("Ohne Einsatz kein Glück."); return
 			S.d.gold = int(s.gold) - 5; var a := randi_range(1, 6) + randi_range(1, 6); var b := randi_range(1, 6) + randi_range(1, 6); Ton.spiel("klirr", 0.4, 0.5); s["wurf"] = int(s.get("wurf", 0)) + 1
-			if a > b: S.gold(10); S.sag("Du: %d. Der leere Becher: %d. Gewonnen." % [a, b])
-			elif a == b: S.gold(5); S.sag("Beide %d. Der Becher rückt ein Stück näher." % a)
+			if a > b: S.fund(10); S.sag("Du: %d. Der leere Becher: %d. Gewonnen." % [a, b])
+			elif a == b: S.fund(5); S.sag("Beide %d. Der Becher rückt ein Stück näher." % a)
 			else: S.sag("Du: %d. Der leere Becher: %d. Er kichert." % [a, b])
 			if int(s.wurf) == 6: _lohn(h, k, "Gegen niemanden gespielt", 30)
 		"zoll":

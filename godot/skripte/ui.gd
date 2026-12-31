@@ -44,6 +44,11 @@ func ruf(n: Node3D, t: String) -> void:
 	rufe.append([n, t, clampf(1.6 + t.length() * 0.045, 2.6, 6.0)]); Ton.ruf(n, t)
 
 # ── Eingabe ──
+const WISCH := 15.0          # ab so vielen Punkten ist es ein Wischen und kein Tippen
+var tipp := {}               # Finger -> [Knopf, Startpunkt, Zeit]
+var druck := ""              # Knopf, auf dem gerade ein Finger liegt
+var zeit_ := 0.0
+func _blicktempo() -> float: return 0.0052 * float(S.d.opt.get("blick", 1.0))
 func _knoepfe() -> Dictionary: return hud.knoepfe()
 func _input(e: InputEvent) -> void:
 	if not h.bereit: return
@@ -56,18 +61,33 @@ func _input(e: InputEvent) -> void:
 		touch = true; var p: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * e.position
 		if e.pressed:
 			var k := _knoepfe(); var best := ""; var bd := 1e9
-			for n in k: var l: float = p.distance_to(k[n][0]) - k[n][1]; if l < 10.0 and l < bd: bd = l; best = n
-			if best != "": gedrueckt[best] = true; halten[e.index] = best; if best != "schlag": return
-			if halten.has(e.index): blickf = e.index if blickf < 0 else blickf; return
+			for n in k:
+				var l: float = p.distance_to(k[n][0]) - k[n][1]
+				if l < 3.0 and l < bd: bd = l; best = n
+			if best == "schlag": gedrueckt[best] = true; halten[e.index] = best; blickf = e.index if blickf < 0 else blickf; return
+			if best == "sprung": gedrueckt[best] = true; return      # am Abgrund zählt jeder Augenblick
+			if best == "rolle": gedrueckt[best] = true; halten[e.index] = best; tipp[e.index] = ["", p, zeit_]; return
+			if best != "": tipp[e.index] = [best, p, zeit_]; druck = best; return
 			if p.x < size.x * 0.42 and stick < 0: stick = e.index; stick0 = p; stickp = p
 			elif blickf < 0: blickf = e.index
 		else:
 			halten.erase(e.index)
+			# Alle Knöpfe außer Schwert und Rolle lösen erst beim Loslassen aus. Wer wischt, dreht nur die Kamera
+			if tipp.has(e.index):
+				var n: String = tipp[e.index][0]; tipp.erase(e.index); druck = ""
+				if n != "" and not e.canceled: gedrueckt[n] = true
 			if e.index == stick: stick = -1
 			if e.index == blickf: blickf = -1
 	elif e is InputEventScreenDrag:
+		if tipp.has(e.index):
+			var t: Array = tipp[e.index]; var frisch: bool = zeit_ - float(t[2]) < 0.25
+			# Eine schon gehobene Klinge bleibt oben, auch wenn der Daumen wandert
+			if (e.position - t[1]).length() > WISCH and (t[0] != "" or frisch):
+				tipp.erase(e.index); druck = ""; if t[0] == "": halten.erase(e.index); _roll_t = -1.0; gedrueckt.erase("rolle")
+				if blickf < 0: blickf = e.index; blick += (e.position - t[1]) * _blicktempo()
+				return
 		if e.index == stick: stickp = e.position
-		elif e.index == blickf: blick += e.relative * 0.0052
+		elif e.index == blickf: blick += e.relative * _blicktempo()
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: blick += e.relative * 0.0026
 	elif e is InputEventMouseButton and e.pressed and not touch:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -100,9 +120,10 @@ func eingabe() -> Dictionary:
 	if gedrueckt.get("element", false): S.naechstes_element()
 	if gedrueckt.get("held", false): tasche.call_deferred()
 	blick = Vector2.ZERO; gedrueckt.clear(); return o
-func los() -> void: _roll_t = -1.0; stick = -1; blickf = -1; halten.clear(); gedrueckt.clear(); blick = Vector2.ZERO
+func los() -> void: _roll_t = -1.0; stick = -1; blickf = -1; halten.clear(); tipp.clear(); druck = ""; gedrueckt.clear(); blick = Vector2.ZERO
 
 func _process(dt: float) -> void:
+	zeit_ += dt
 	for z in zahlen: z[3] -= dt
 	while zahlen.size() > 0 and zahlen[0][3] <= 0.0: zahlen.pop_front()
 	for r in rufe: r[2] -= dt
@@ -194,6 +215,7 @@ func pause() -> void:
 	var q: int = h.u.qual; var b1 := St.taste(zeile.call("Grafik"), ["Niedrig", "Mittel", "Hoch"][q], func(): d.opt.qual = (q + 1) % 3; h.setz_qual(d.opt.qual); pause()); b1.custom_minimum_size.x = 170
 	var ra := int(d.opt.get("rate", 0)); var b2 := St.taste(zeile.call("Bildrate"), {0: "Automatisch", 30: "Ruhige 30", 60: "Bis zu 60"}[ra], func(): d.opt["rate"] = {0: 30, 30: 60, 60: 0}[ra]; pause()); b2.custom_minimum_size.x = 170
 	for o in [["ton", "Geräusche"], ["umg", "Umgebung"], ["musik", "Musik"], ["ui", "Meldungen"], ["stimml", "Stimmen"]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = d.opt.get(o[0], 1.0); s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x); r.add_child(s)
+	for o in [["blick", "Kameratempo", 0.4, 2.0], ["knopf", "Knopfgröße", 0.8, 1.2]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = o[2]; s.max_value = o[3]; s.step = 0.05; s.value = d.opt.get(o[0], 1.0); s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x; hud._knopflage()); r.add_child(s)
 	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Gesprochene Dialoge"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
 	if d.opt.fps: text(v, h.hakbericht(), 16, St.MATT)
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())

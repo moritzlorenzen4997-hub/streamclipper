@@ -5,9 +5,9 @@ const PFAD := "res://assets/ton/"
 const UMG := ["wind", "regen", "feuer", "voegel", "grillen", "hoehle", "amb_wald", "amb_wiese", "amb_dunkel", "amb_sturm", "amb_dorf", "amb_nacht", "tornado", "lava", "wasser", "unheil", "herz", "summen"]
 const EINZEL := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "ast",
 	"uhu", "kauz", "rabe", "wolf_fern", "knarren", "kette", "schritte_hinter", "kichern", "atmen", "schreck1", "schreck2", "stinger_fund", "stinger_gefahr", "specht", "biene", "frosch", "kuckuck", "hahn",
-	"glocke_dorf", "hammer_fern", "lachen_dorf", "fall", "fall_schwer", "knochen", "stein_zerfall", "pflanze_tod", "schrei_m", "schrei_f", "hieb_fleisch", "huf", "platsch",
+	"glocke_dorf", "hammer_fern", "lachen_dorf", "fall", "fall_schwer", "stein_zerfall", "pflanze_tod", "huf", "platsch",
 	"schritt_gras1", "schritt_gras2", "schritt_gras3", "schritt_stein1", "schritt_stein2", "schritt_stein3", "schritt_erde1", "schritt_erde2", "schritt_erde3", "schritt_wasser1", "schritt_wasser2",
-	"amboss", "baa", "bark", "bell", "boom", "cast", "chicken", "dig", "fluester", "ghost", "gold", "growl", "schwarm", "hit", "howl", "hurt", "klirr", "level", "moo", "potion", "quest", "roar", "roll", "schrei", "swing", "tuer", "ui"]
+	"amboss", "baa", "bark", "bell", "boom", "cast", "chicken", "dig", "fluester", "ghost", "gold", "growl", "schwarm", "howl", "level", "moo", "potion", "quest", "roar", "roll", "schrei", "tuer", "ui"]
 # Alte Namen auf neue Klänge
 const ERSATZ := {"thunder": ["donner_nah1", "donner_nah2"], "rumble": ["beben"], "step": ["schritt_erde1", "schritt_erde2", "schritt_erde3"]}
 const ALTLIED := {"musik0": "E", "musik1": "B", "musik2": "D", "musik3": "S"}
@@ -15,7 +15,8 @@ const GEBIETE := ["E", "B", "D", "S", "H", "K", "G", "V", "R", "L", "J"]
 const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf", "einsturz", "baum_reisst", "baum_auf", "lawine", "herde", "geysir", "sternfall", "eis_kracht", "tiefe_ruft", "bruecke_reisst"]
 const VARIANTEN := {"gras": 6, "stein": 4, "erde": 6, "holz": 4, "kies": 6, "schnee": 6}
 # Klänge mit mehreren Aufnahmen: nie zweimal dieselbe hintereinander
-const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6, "eis_kracht": 2, "eis_bricht": 2}
+const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6, "eis_kracht": 2, "eis_bricht": 2,
+	"swing": 6, "hit": 6, "hieb_fleisch": 6, "hieb_knochen": 6, "klirr": 6, "knochen": 4, "schrei_m": 8, "schrei_f": 6, "schmerz_m": 6, "schmerz_f": 4, "hurt": 6}
 const OBERFLAECHE := ["ui", "quest", "level", "gold"]      # Meldungen: gehen nicht durch Hall und Dämpfung
 const HOECHSTENS := 5            # gleichzeitig hörbare Umgebungsschleifen
 # Gelegentliche Geräusche je Umgebung
@@ -52,6 +53,7 @@ var duck := 1.0
 var duck_t := 0.0
 var stich: AudioStreamPlayer
 var _takt := 0.0
+var laedt := false             # Ladebild: nur Musik, denn beim Vorwärmen werden alle Effekte einmal gezündet
 var _zt := 8.0
 var _frisch := 0.0               # solange > 0, kommt lage() regelmäßig an
 var _wo := {"gebiet": "E", "tag": 1.0, "kerker": false, "dorf": false, "wasser": 0.0, "pos": Vector3.ZERO, "titel": false}
@@ -127,10 +129,12 @@ func _frei(l: Array) -> Node:
 		if not p.playing: i += k + 1; return p
 	i += 1; return l[i % l.size()]
 func spiel(n: String, v := 1.0, tonh := 0.0) -> void:
+	if laedt: return
 	var s := lade(n)
 	if s == null or laut() <= 0.001: return
 	var p: AudioStreamPlayer = _frei(pool); p.bus = "Oberfläche" if n in OBERFLAECHE else "Effekte"; p.stream = s; p.volume_db = linear_to_db(maxf(0.0001, v * 0.7 * laut())); p.pitch_scale = 1.0 + tonh + randf_range(-0.05, 0.05); p.play()
 func bei(n: String, o: Vector3, v := 1.0, tonh := 0.0) -> void:
+	if laedt: return
 	var s := lade(n)
 	if s == null or laut() <= 0.001: return
 	var weit := n in WEIT or n == "thunder"; var kam := get_viewport().get_camera_3d()
@@ -162,6 +166,7 @@ func schritt(boden: String, lauf: bool, ort = null, schwer := 1.0) -> void:
 		spiel(n, (0.62 if lauf else 0.42) * randf_range(0.88, 1.0), h); if randf() < 0.14: spiel("zeug", randf_range(0.05, 0.09))
 	else: bei(n, ort, (0.46 if lauf else 0.28) * schwer, h)
 func stinger(n: String) -> void:
+	if laedt: return
 	var s := lade("stinger_" + n if ResourceLoader.exists(PFAD + "stinger_" + n + ".ogg") else n)
 	if s == null or laut() <= 0.001: return
 	stich.stream = s; stich.volume_db = linear_to_db(maxf(0.0001, 0.85 * laut())); stich.play(); duck_t = minf(4.0, s.get_length() * 0.75)
@@ -177,6 +182,7 @@ func pegel(z: Dictionary, _dt: float) -> void:
 	for n in UMG: ziel[n] = float(z.get(n, 0.0))
 func lage(l: Dictionary, dt: float) -> void:
 	for n in UMG: ziel[n] = 0.0
+	if laedt: return
 	var titel: bool = l.get("titel", false); var kerker: bool = l.get("kerker", false); var g: String = l.get("gebiet", "E")
 	var tag: float = l.get("tag", 1.0); var nacht := 1.0 - tag; var dorf: bool = l.get("dorf", false)
 	var regen: float = l.get("regen", 0.0); var sturm: float = l.get("sturm", 0.0); var feuer: float = l.get("feuer", 0.0); var wasser: float = l.get("wasser", 0.0)
@@ -207,7 +213,9 @@ func _neu_an() -> void: phase = "an"; phase_t = 0.0
 func _process(dt: float) -> void:
 	_takt += dt
 	if _takt < 0.05 or not S.d.has("opt"): return
-	var d := minf(_takt, 0.25); _takt = 0.0; _pult_takt(d)
+	var d := minf(_takt, 0.25); _takt = 0.0
+	if laedt: d = 1.0      # lange Ladebilder: die Musik soll trotzdem sofort da sein
+	_pult_takt(d)
 	_umgebung(d); _musik(d)
 	if _frisch > 0.0: _frisch -= d; _zufall(d)
 func _umgebung(dt: float) -> void:

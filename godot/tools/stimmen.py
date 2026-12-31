@@ -1,11 +1,11 @@
-"""Spricht alle Dialoge vor: freie deutsche Piper-Stimmen, mit WORLD zu eigenen Figuren und Gefühlen umgeformt.
+"""Spricht alle Dialoge vor: Supertonic 3 (zehn Stimmen, 44 kHz, Modell OpenRAIL-M, Code MIT) über sherpa-onnx.
+Tonlage und Rachenraum einer Figur entstehen durch Umtasten, nicht durch einen Vocoder, damit nichts blechern klingt.
 Aufruf: stimmen.py <modellordner> <texte.json> <ausgabeordner> <teil> <teile>   (Teile laufen nebenher)
         stimmen.py packen <ausgabeordner> <assets/ton>
 Jede Figur hat feste Werte (Grundstimme, Tonlage, Rachenraum, Tempo), jeder Satz ein eigenes Gefühl."""
 import sys, re, json, os, glob, io, random, unicodedata, struct
 import numpy as np
 
-SR = 16000
 def schluessel(t):          # wie String.hash() in Godot
     h = 5381
     for c in t: h = (h * 33 + ord(c)) & 0xffffffff
@@ -14,36 +14,30 @@ def rein(t):                # wie Ton._rein()
     return re.sub(r'\s+', ' ', re.sub(r'\*[^*]*\*', ' ', t)).strip()
 
 # ── Figuren ──
-# emo = Thorsten mit echten, eingesprochenen Gefühlen (acht Sprecher im Modell)
-M, F = ['emo', 'emo', 'karlsson-low'], ['kerstin-low', 'eva_k-x-low', 'eva_k-x-low', 'kerstin-low']
-EMO = dict(ruhig=4, frage=4, ernst=4, froh=0, wut=1, spott=2, angst=6, trauer=5, fluester=7)
-DATEI = {'emo': 'sh/vits-piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx'}
 def figur(wer, leute):
-    r = random.Random('v' + wer); p = leute.get(wer); n = p['n'] if p else ''
+    """sid: 0-4 Frauen, 5-9 Männer; k: Umtastung (Tonlage samt Rachenraum); tempo > 1 spricht schneller"""
+    r = random.Random('w' + wer); p = leute.get(wer); n = p['n'] if p else ''
     if wer == 'geist' or wer in ('mina1', 'mina2') or p and p['geist']:
         w = wer.startswith('mina') or bool(p and p['f']); kind = 'mina' in wer
-        return dict(basis=r.choice(F if w else M), f0=1.3 if kind else 1.0, form=1.14 if kind else 0.98, tempo=1.16, hauch=0.45, geist=1)
-    if wer == 'erz': return dict(basis='emo', f0=.88, form=.95, tempo=1.1, hauch=.06)
-    if wer in ('m', 'f', 'm2', 'f2'): return dict(m2=dict(basis='karlsson-low', f0=1.06, form=1.02, tempo=.97), f2=dict(basis='kerstin-low', f0=1.05, form=1.03, tempo=.97), m=dict(basis='emo', f0=.96, form=.97, tempo=1.0), f=dict(basis='eva_k-x-low', f0=1.0, form=1.0, tempo=1.0), k=dict(basis='eva_k-x-low', f0=1.34, form=1.17, tempo=.95))[wer]
-    if wer == 'q_name' or p and p['b'] == 'kind' or re.search(r'Kind|Zwilling|q_rennen|q_bande', n + wer):
-        return dict(basis=r.choice(F), f0=r.uniform(1.2, 1.38), form=r.uniform(1.10, 1.17), tempo=r.uniform(.9, 1.0))
-    if p and p['f']: b = r.choice(F); f0 = r.uniform(.86, 1.16)
-    else: b = r.choice(M); f0 = r.uniform(.84, 1.18)
-    d = dict(basis=b, f0=f0, form=1 + (f0 - 1) * .35 + r.uniform(-.05, .05), tempo=r.uniform(.92, 1.08), hauch=r.uniform(0, .12))
-    if re.search(r'Alte|Alter|Witwe|Mutter|mutter|Hebamme|Pater|Bruder|Priester', n): d.update(tempo=1.12, zitter=.022, hauch=.2)
-    if p and p['b'] in ('wache', 'schmied', 'erz') and not p['f']: d['f0'] = min(d['f0'], .92); d['form'] = min(d['form'], .95)
+        return dict(sid=r.randrange(5) if w else 5 + r.randrange(5), k=1.2 if kind else .95, tempo=.84, geist=1)
+    if wer == 'erz': return dict(sid=9, k=.95, tempo=.9)
+    if wer in ('m', 'f', 'm2', 'f2'): return dict(m=dict(sid=8, k=.97, tempo=1.02), f=dict(sid=1, k=1.0, tempo=1.02), m2=dict(sid=6, k=1.05, tempo=1.05), f2=dict(sid=4, k=.96, tempo=1.05))[wer]
+    if wer == 'q_name' or p and p['b'] == 'kind' or re.search(r'Kind|Zwilling|q_rennen|q_bande', n + wer): return dict(sid=r.choice([0, 1, 3]), k=r.uniform(1.17, 1.26), tempo=r.uniform(1.0, 1.1))
+    w = bool(p and p['f']); d = dict(sid=r.randrange(5) if w else 5 + r.randrange(5), k=r.uniform(.91, 1.09) if w else r.uniform(.89, 1.1), tempo=r.uniform(.94, 1.09))
+    if re.search(r'Alte|Alter|Witwe|Mutter|mutter|Hebamme|Pater|Bruder|Priester', n): d.update(tempo=.88, k=d['k'] * .96, alt=1)
+    if p and p['b'] in ('wache', 'schmied', 'erz') and not w: d['k'] = min(d['k'], .95)
     return d
 
-# ── Gefühle: Tonhöhe, Spannweite der Melodie, Länge, Lautstärke, Hauch, Helligkeit, Zittern ──
+# ── Gefühle: Tonlage, Tempo, Lautstärke, Helligkeit, Druck; dreh = in welche Richtung unter mehreren Aufnahmen gewählt wird ──
 G = dict(
-    ruhig=dict(), frage=dict(weite=1.2, f0=1.03),
-    froh=dict(f0=1.09, weite=1.45, lang=.94, laut=1.1, hell=.12),
-    wut=dict(f0=1.12, weite=1.55, lang=.88, laut=1.45, hell=.34),
-    angst=dict(f0=1.2, weite=1.25, lang=.86, laut=1.1, zitter=.035, hauch=.15, hell=.1),
-    trauer=dict(f0=.93, weite=.62, lang=1.17, laut=.8, hauch=.18, hell=-.16, zitter=.012),
-    fluester=dict(lang=1.08, laut=.62, hauch=.93, hell=.05),
-    ernst=dict(f0=.96, weite=.85, lang=1.07, laut=.95, hell=-.05),
-    spott=dict(f0=1.02, weite=1.65, lang=1.05))
+    ruhig=dict(), frage=dict(k=1.01, dreh=1),
+    froh=dict(k=1.03, tempo=1.08, laut=1.1, hell=.10, dreh=2),
+    wut=dict(k=1.02, tempo=1.12, laut=1.4, hell=.24, druck=2.2, dreh=3),
+    angst=dict(k=1.05, tempo=1.18, laut=1.05, hell=.10, zitter=.02, dreh=3),
+    trauer=dict(k=.975, tempo=.84, laut=.78, hell=-.16, zitter=.006, dreh=-2),
+    fluester=dict(tempo=.93, laut=.6),
+    ernst=dict(k=.98, tempo=.91, laut=.95, hell=-.05, dreh=-1),
+    spott=dict(k=1.01, tempo=.95, laut=1.05, dreh=2))
 def gefuehl(satz, vorher, zone):
     s = satz.lower(); v = vorher.lower()
     if re.search(r'flüster|leise|raunt|haucht', v) or re.search(r'\bpsss?t|leise!|nicht so laut|unter uns', s): return 'fluester'
@@ -62,40 +56,50 @@ def gefuehl(satz, vorher, zone):
     return 'ernst' if zone == 'D' else 'ruhig'
 
 # ── Sprechen ──
+AUS = 24000
 class Sprecher:
     def __init__(s, ordner):
-        from piper import PiperVoice, SynthesisConfig
-        s.K = SynthesisConfig; s.v = {}; s.o = ordner; s.P = PiperVoice
-    def stimme(s, b):
-        if b not in s.v:
-            v = s.P.load(s.o + '/' + DATEI.get(b, f'm_{b}/de-{b}.onnx')); alt = v.phonemize
-            # espeak liefert ç zerlegt, das Modell kennt es nur am Stück: sonst fehlte jedes »ich«
-            v.phonemize = lambda t: [list(re.sub('c\u0327', 'ç', ''.join(x))) for x in alt(t)]
-            s.v[b] = v
-        return s.v[b]
+        import sherpa_onnx as so
+        d = ordner.rstrip('/') + '/'; s.so = so
+        m = so.OfflineTtsSupertonicModelConfig(duration_predictor=d + 'duration_predictor.int8.onnx', text_encoder=d + 'text_encoder.int8.onnx', vector_estimator=d + 'vector_estimator.int8.onnx', vocoder=d + 'vocoder.int8.onnx', tts_json=d + 'tts.json', unicode_indexer=d + 'unicode_indexer.bin', voice_style=d + 'voice.bin')
+        s.t = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=m, num_threads=1)))
+    def roh(s, t, sid, tempo):
+        g = s.so.GenerationConfig(); g.sid = sid; g.num_steps = 7; g.speed = tempo; g.extra = {'lang': 'de'}
+        a = s.t.generate(t, g); return np.asarray(a.samples, float), a.sample_rate
     def satz(s, text, fig, gef):
         import pyworld as pw
-        e = {**dict(f0=1., weite=1., lang=1., laut=1., hauch=0., hell=0., zitter=0.), **G[gef]}; emo = fig['basis'] == 'emo'
-        if emo: e.update(weite=1., f0=1., hauch=0., hell=e['hell'] * .4, lang=1. if gef != 'trauer' else .95, zitter=e['zitter'] * .5)
-        t = re.sub(r'\b([A-ZÄÖÜ]{3,})\b', lambda m: m[1].capitalize(), text); t = re.sub(r'[»«„“”"]', '', t).replace('…', ' … ').replace('–', ',')
-        v = s.stimme(fig['basis']); SR = v.config.sample_rate; k = s.K(speaker_id=EMO['fluester' if fig.get('geist') else gef] if emo else None, length_scale=max(fig['tempo'] * e['lang'], 1.12 if len(text) < 26 else .9), noise_scale=.74, noise_w_scale=.9)
-        x = [c.audio_float_array for c in v.synthesize(t, k)]
-        if not x: return None
-        x = np.concatenate(x).astype(np.float64)
-        f, ti = pw.dio(x, SR); f = pw.stonemask(x, f, ti, SR); sp = pw.cheaptrick(x, f, ti, SR); ap = pw.d4c(x, f, ti, SR); st = f > 0
-        if st.sum() < 5: return x
-        m = np.exp(np.log(f[st]).mean()); weite = e['weite'] * (1.0 if emo else 1.12 if not fig.get('geist') else .55)
-        g = np.zeros_like(f); g[st] = m * fig['f0'] * e['f0'] * (f[st] / m) ** weite; z = fig.get('zitter', 0) + e['zitter']
-        if z: g[st] *= (1 + z * np.sin(2 * np.pi * 5.6 * ti) + z * .4 * np.sin(2 * np.pi * 8.3 * ti))[st]
-        g[st] = np.clip(g[st], 60, 560); n = sp.shape[1]; hz = np.arange(n) * SR / 2 / (n - 1)
-        q = np.clip(np.arange(n) / fig['form'], 0, n - 1); a = q.astype(int); b = np.minimum(a + 1, n - 1); w = q - a
-        sp = sp[:, a] * (1 - w) + sp[:, b] * w; ap = ap[:, a] * (1 - w) + ap[:, b] * w
-        sp = sp * (np.clip(hz, 200, 6000) / 1000) ** (2 * e['hell']) ; h = 0 if emo and (fig.get('geist') or gef == 'fluester') else min(.97, fig.get('hauch', 0) + e['hauch']); ap = np.clip(ap + (1 - ap) * h, 0, 1)
-        y = pw.synthesize(g if h < .85 else np.zeros_like(g), np.ascontiguousarray(sp), np.ascontiguousarray(ap), SR)
-        an = np.abs(y) > .012 * np.abs(y).max(); i = np.flatnonzero(an); y = y[max(0, i[0] - 320):i[-1] + 900]
-        r = np.sqrt((y[np.abs(y) > .05 * np.abs(y).max()] ** 2).mean()); return y / r * .11 * e['laut']
+        from scipy.signal import resample_poly
+        from fractions import Fraction
+        e = {**dict(k=1., tempo=1., laut=1., hell=0., druck=0., zitter=0., dreh=0), **G[gef]}
+        t = re.sub(r'\b([A-ZÄÖÜ]{3,})\b', lambda m: m[1].capitalize(), text); t = re.sub(r'[»«„“”"]', '', t).replace('–', ',')
+        if gef == 'wut': t = re.sub(r'\.(\s|$)', r'!\1', t)
+        k = fig['k'] * e['k']; tempo = min(1.35, max(.7, fig['tempo'] * e['tempo'] / k)); best = None
+        # mehrere Aufnahmen desselben Satzes: die mit dem stärksten Ausdruck gewinnt
+        for _ in range(2 if e['dreh'] and len(t) < 110 else 1):
+            x, SR = s.roh(t, fig['sid'], tempo)
+            if len(x) < SR // 8: continue
+            w = 0.
+            if e['dreh']:
+                y = resample_poly(x, 1, 4); f, _t = pw.dio(y, SR // 4, f0_floor=65, f0_ceil=480); f = f[f > 0]
+                if len(f) > 8: w = np.sign(e['dreh']) * (12 * np.log2(np.median(f) / 100) + .45 * (12 * np.log2(np.percentile(f, 92) / np.percentile(f, 8)) if e['dreh'] > 0 else 0))
+            if best is None or w > best[0]: best = (w, x)
+        if best is None: return None
+        x = best[1]; q = Fraction(AUS / (SR * k)).limit_denominator(160); y = resample_poly(x, q.numerator, q.denominator)
+        if gef == 'fluester' or fig.get('geist'):    # nur Atem: Stimmbänder aus, Geister halb
+            f, ti = pw.harvest(y, AUS, 60, 500); sp = pw.cheaptrick(y, f, ti, AUS); ap = pw.d4c(y, f, ti, AUS)
+            if gef == 'fluester': sp[:, :int(sp.shape[1] * 450 / (AUS / 2))] *= .12; f = np.zeros_like(f)
+            else: ap = np.clip(ap + (1 - ap) * .38, 0, 1); m = np.exp(np.log(f[f > 0]).mean()) if (f > 0).any() else 120; f = np.where(f > 0, m * (np.maximum(f, 1) / m) ** .7, 0)
+            y = pw.synthesize(f, sp, ap, AUS)
+        z = e['zitter'] + (.006 if fig.get('alt') else 0)
+        if z:      # Zittern als kleine Schwankung der Bandgeschwindigkeit
+            n = np.arange(len(y)); p = n + np.cumsum(z * np.sin(2 * np.pi * 5.7 * n / AUS)); y = np.interp(np.clip(p, 0, len(y) - 1), n, y)
+        F = np.fft.rfft(y); h = np.fft.rfftfreq(len(y), 1 / AUS); F *= (np.clip(h, 250, 6000) / 1200) ** (2 * e['hell']) * (h > 55); y = np.fft.irfft(F, len(y))
+        a = np.abs(y); i = np.flatnonzero(a > .015 * a.max()); y = y[max(0, i[0] - 360):i[-1] + 1300]; b = min(200, len(y) // 4); y[:b] *= np.linspace(0, 1, b); y[-b:] *= np.linspace(1, 0, b)
+        a = np.abs(y); y = y / np.sqrt((y[a > .05 * a.max()] ** 2).mean())
+        if e['druck']: y = np.tanh(y * e['druck'] * .35) / (e['druck'] * .35); y /= np.sqrt((y ** 2).mean())
+        return y * .11 * e['laut']
     def text(s, roh, fig, zone):
-        SR = s.stimme(fig['basis']).config.sample_rate; teile = []; vor = ''
+        SR = AUS; teile = []; vor = ''
         for stueck in re.split(r'(\*[^*]*\*)', roh):
             if stueck.startswith('*') and len(stueck) > 1: vor = stueck; continue
             for x in re.findall(r'[^.!?…]+(?:[.!?…]+[»“"]*|$)', stueck):
@@ -156,5 +160,5 @@ if __name__ == '__main__':
         if i % teile != teil or os.path.exists(z): continue
         np.random.seed(h & 0x7fffffff); y, sr = s.text(t, figur(w, leute), leute[w]['z'] if w in leute else '')
         if y is None: continue
-        sf.write(z + '.t', y.astype(np.float32), sr, format='OGG', subtype='VORBIS', compression_level=.92); os.replace(z + '.t', z); n += 1
+        sf.write(z + '.t', y.astype(np.float32), sr, format='OGG', subtype='VORBIS', compression_level=.8); os.replace(z + '.t', z); n += 1
     print(teil, n, 'gesprochen')

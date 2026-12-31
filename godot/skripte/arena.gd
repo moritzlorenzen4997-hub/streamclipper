@@ -8,16 +8,16 @@ const DAUER := 180.0
 const ANLAUF := 3.6
 # Schattenkämpfer: zehn Ränge
 const RAENGE := [
-	{"n": "Schattenlehrling Piet", "rolle": "klinge", "wf": "schwert", "st": 2, "q": 0.05, "gold": 40, "s": "Ich mach das erst seit gestern. Sei bitte vorsichtig mit dem Gesicht."},
-	{"n": "Die Halbe Hilde", "rolle": "axt", "wf": "axt", "st": 5, "q": 0.15, "gold": 60, "s": "Die andere Hälfte wartet draußen. Falls es länger dauert."},
-	{"n": "Pfeil-Paul", "rolle": "schuetze", "wf": "bogen", "st": 8, "q": 0.25, "gold": 85, "s": "Bleib einfach da stehen. Ja. Genau so. Danke."},
-	{"n": "Magister Rußbart", "rolle": "hexer", "wf": "stab", "st": 11, "q": 0.35, "gold": 110, "s": "Der Bart war einmal weiß. Und länger. Und an mir befestigt."},
-	{"n": "Schwester Nadelstich", "rolle": "heiler", "wf": "hammer", "st": 15, "q": 0.45, "gold": 145, "s": "Das tut jetzt gleich ein bisschen weh. Mir nicht."},
-	{"n": "Korbinian Krummsäbel", "rolle": "klinge", "wf": "khopesh", "st": 19, "q": 0.55, "gold": 190, "s": "Der Säbel war gerade, bis er mich kennenlernte."},
-	{"n": "Die Stumme Axt", "rolle": "axt", "wf": "grossaxt", "st": 24, "q": 0.65, "gold": 240, "s": "…"},
-	{"n": "Mondfinger", "rolle": "schuetze", "wf": "bogen", "st": 30, "q": 0.78, "gold": 310, "s": "Ich habe dich schon getroffen. Du weißt es nur noch nicht."},
-	{"n": "Die Aschenfrau", "rolle": "hexer", "wf": "stab", "st": 37, "q": 0.9, "gold": 400, "s": "Alle sagen, ich brenne für meinen Beruf. Alle, die noch reden."},
-	{"n": "Dein Schatten", "rolle": "klinge", "wf": "schatten", "st": 45, "q": 1.0, "gold": 600, "s": "Endlich. Ich hatte es satt, dir immer nur hinterherzulaufen."}]
+	{"n": "Schattenlehrling Piet", "rolle": "klinge", "wf": "schwert", "st": 2, "q": 0.05, "gold": 22, "s": "Ich mach das erst seit gestern. Sei bitte vorsichtig mit dem Gesicht."},
+	{"n": "Die Halbe Hilde", "rolle": "axt", "wf": "axt", "st": 5, "q": 0.15, "gold": 33, "s": "Die andere Hälfte wartet draußen. Falls es länger dauert."},
+	{"n": "Pfeil-Paul", "rolle": "schuetze", "wf": "bogen", "st": 8, "q": 0.25, "gold": 47, "s": "Bleib einfach da stehen. Ja. Genau so. Danke."},
+	{"n": "Magister Rußbart", "rolle": "hexer", "wf": "stab", "st": 11, "q": 0.35, "gold": 61, "s": "Der Bart war einmal weiß. Und länger. Und an mir befestigt."},
+	{"n": "Schwester Nadelstich", "rolle": "heiler", "wf": "hammer", "st": 15, "q": 0.45, "gold": 80, "s": "Das tut jetzt gleich ein bisschen weh. Mir nicht."},
+	{"n": "Korbinian Krummsäbel", "rolle": "klinge", "wf": "khopesh", "st": 19, "q": 0.55, "gold": 105, "s": "Der Säbel war gerade, bis er mich kennenlernte."},
+	{"n": "Die Stumme Axt", "rolle": "axt", "wf": "grossaxt", "st": 24, "q": 0.65, "gold": 132, "s": "…"},
+	{"n": "Mondfinger", "rolle": "schuetze", "wf": "bogen", "st": 30, "q": 0.78, "gold": 170, "s": "Ich habe dich schon getroffen. Du weißt es nur noch nicht."},
+	{"n": "Die Aschenfrau", "rolle": "hexer", "wf": "stab", "st": 37, "q": 0.9, "gold": 220, "s": "Alle sagen, ich brenne für meinen Beruf. Alle, die noch reden."},
+	{"n": "Dein Schatten", "rolle": "klinge", "wf": "schatten", "st": 45, "q": 1.0, "gold": 330, "s": "Endlich. Ich hatte es satt, dir immer nur hinterherzulaufen."}]
 var kampf := {}                  # {id, mo, netz, t: [{e, o, s, n, w, id, k, ki}], z, lauf, raus, rang, von}
 var figuren := {}                # eid -> Kaempfer (alle außer dem Helden)
 var _aus: Array = []

@@ -58,13 +58,13 @@ func _ready() -> void:
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); ereig = Ereignisse.new(self); add_child(ereig); ereig.vorbereiten(); grenze = Grenznebel.new(self); add_child(grenze); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); print("SK Erweiterungen: Effekseer ", not Efk.sender.is_empty(), ", Voxel ", Sprengfels.moeglich()); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); zuege = Zuege.new(self); add_child(zuege); Glanz.ebene(zuege); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.weg(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); ereig = Ereignisse.new(self); add_child(ereig); ereig.vorbereiten(); grenze = Grenznebel.new(self); add_child(grenze); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); print("SK Erweiterungen: Effekseer ", not Efk.sender.is_empty(), ", Voxel ", Sprengfels.moeglich()); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); zuege = Zuege.new(self); add_child(zuege); Glanz.ebene(zuege); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.weg(); Ton.laedt = false; set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
 func _laden(c: Node) -> void:
 	# alle Figuren und Klänge vorab laden, damit es unterwegs nicht hakt
-	Ton.lied("L"); _lade = load("res://skripte/ladebild.gd").new(); c.add_child(_lade); await get_tree().process_frame; var b: Range = _lade.balken
+	Ton.laedt = true; Ton.lied("L"); _lade = load("res://skripte/ladebild.gd").new(); c.add_child(_lade); await get_tree().process_frame; var b: Range = _lade.balken
 	var n := ["alt/held", "alt/golem", "alt/ranke", "alt/rankenmutter", "alt/skelett", "alt/skelett2", "alt/skelett3", "alt/gloeckner"]
 	for x in Leute.L: if not ("menschen/" + x.m) in n: n.append("menschen/" + x.m)
 	for x in Wesen.ART.values(): for m in x.m: if not m in n: n.append(m)
@@ -380,7 +380,7 @@ func untat(b: Buerger, was: String) -> void:
 			if z.b.get("beruf", "") != "kind": ui.ruf(z, ["Mord! MORD!", "Ich hab alles gesehen!", "Wachen! Hierher!"].pick_random())
 		else: S.sag("Niemand hat etwas gesehen.", "boese")
 		S.d.getoetet = int(S.d.getoetet) + 1; S.d.unschuldig = int(S.d.unschuldig) + 1; var einzig: bool = not b.wache
-		S.d.tot[b.id] = -1 if einzig else int(S.d.tag) + 2; S.gold(randi_range(4, 16)); S.erfahrung(5)
+		S.d.tot[b.id] = -1 if einzig else int(S.d.tag) + 2; S.fund(randi_range(4, 16)); S.erfahrung(5)
 		if einzig: S.sag("%s ist tot und kommt nicht zurück." % b.b.n, "boese"); if b.id in S.ZID.map(func(z): return S.g.auftrag[z].giver): S.sag("Der Auftrag steht jetzt am Aushang.", "auftrag")
 		sichern()
 	elif z == null:
@@ -462,16 +462,16 @@ func haupt_schritt(z: String, gierig := false) -> void:
 	var d := S.d
 	if int(d.q[z]) == 0:
 		d.q[z] = 1
-		if gierig: S.ruf(-3); S.gold(20)
+		if gierig: S.ruf(-3); S.fund(20)
 		else: S.ruf(2)
 		Ton.spiel("quest"); S.sag(S.g.auftrag[z].name, "gross")
-	elif int(d.q[z]) == 3: checkpoint(); d.q[z] = 4; S.gold(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von %d" % [splitter(), S.ZID.size()], "gross"); if S.g.auftrag[z].has("weiter"): S.sag(S.g.auftrag[z].weiter, "auftrag")
+	elif int(d.q[z]) == 3: checkpoint(); d.q[z] = 4; S.fund(120); S.ruf(8); S.erfahrung(80); d.hp = S.max_hp(); Ton.spiel("level"); fx("schatten", held.position + Vector3(0, 1.4, 0)); S.sag("Herzsplitter erhalten: %d von %d" % [splitter(), S.ZID.size()], "gross"); if S.g.auftrag[z].has("weiter"): S.sag(S.g.auftrag[z].weiter, "auftrag")
 	sichern()
 func _neben_rede(k: String, s: int, a) -> void:
 	if s == 0 and a != null and int(a) == 1: S.d.s[k] = 1; S.d["folge"] = k; Ton.spiel("quest"); S.sag(S.g.neben[k].n, "gross")
 	elif s == 2:
 		S.d.s[k] = 3; if S.d.get("folge", "") == k: S.d["folge"] = ""
-		S.gold(45); S.ruf(6); S.erfahrung(50); Ton.spiel("level"); var t = S.g.neben[k].get("tal")
+		S.fund(45); S.ruf(6); S.erfahrung(50); Ton.spiel("level"); var t = S.g.neben[k].get("tal")
 		if t: S.d.tal.append(t); S.sag("Talisman: %s" % S.g.talisman[t][0], "gross")
 		if k == "funke": S.d.hund = true; _hund(held.position); S.sag("Funke folgt dir jetzt", "gross")
 		checkpoint()
@@ -785,14 +785,14 @@ func handle(d: Dictionary) -> void:
 		"truhe": _oeffne_truhe(d)
 		"ereig": d.f.call()
 		"grab":
-			s.truhen.append(d.id); _weg(d); Ton.spiel("dig"); S.gold(randi_range(20, 60)); S.nimm("silber" if randf() < 0.5 else "essenz")
+			s.truhen.append(d.id); _weg(d); Ton.spiel("dig"); S.fund(randi_range(20, 60)); S.nimm("silber" if randf() < 0.5 else "essenz")
 			if not S.hat("klee") and s.truhen.size() > 6: s.tal.append("klee"); S.sag("Talisman: Vierblättriges Kleeblatt", "gross")
 			if randf() < 0.3: var w := setze("skelett", _platz(d.p + Vector3(2, 0, 2))); w.st = "jagd"; w.zorn = 9
 		"angel": _angeln(d.id)
 		"ei": _easter(d)
 		"altar": finale()
 		"verletzt":
-			if S.hab("trank") > 0: S.nimm("trank", -1); S.ruf(8); S.gold(30); S.erfahrung(30); weg[d.id] = int(s.tag) + 2; ui.rede("Verletzter Reisender", ["Das war dein letzter? Nein? Gut. Sonst hätte ich ein schlechtes Gewissen. Hier, mein Gold. Ich hab noch mein Leben."]); _ereignis_ende(d.id)
+			if S.hab("trank") > 0: S.nimm("trank", -1); S.ruf(8); S.fund(30); S.erfahrung(30); weg[d.id] = int(s.tag) + 2; ui.rede("Verletzter Reisender", ["Das war dein letzter? Nein? Gut. Sonst hätte ich ein schlechtes Gewissen. Hier, mein Gold. Ich hab noch mein Leben."]); _ereignis_ende(d.id)
 			else: S.sag("Er bräuchte einen Heiltrank.")
 		"haendler": ui.laden("Fahrender Händler", "h2")
 	aktion = null
@@ -804,7 +804,7 @@ func _oeffne_truhe(d: Dictionary) -> void:
 		if not S.finde_relikt(ts): S.nimm("rune" if ts > 20 else "silber", 2)
 	elif d.has("gold"): S.gib_item(Rpg.zufall(ts, S.att.glueck, 1, 1))
 	elif randf() < 0.16: S.gib_item(Rpg.zufall(ts, S.att.glueck, 0))
-	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.gold(roundi(randi_range(15, 45) * (1.0 + 0.06 * ts)) * (4 if d.has("gross") or d.has("gold") else 1)); S.erfahrung(12)
+	S.d.truhen.append(d.id); _weg(d); Ton.spiel("tuer"); fx("funken", d.p + Vector3(0, 0.7, 0)); S.fund(roundi(randi_range(15, 45) * (1.0 + 0.06 * ts)) * (4 if d.has("gross") or d.has("gold") else 1)); S.erfahrung(12)
 	if d.get("key", 0) == 1 and kerker: kerker.schluessel = true; S.sag("Ein schwerer Schlüssel!", "gross"); Ton.spiel("quest")
 	if d.get("geheim", 0) == 1: S.nimm("silber", 2); S.nimm("essenz", 2)
 	if d.has("gross"): kerker.lohn()
@@ -827,7 +827,7 @@ func _easter(d: Dictionary) -> void:
 		"hof":
 			if int(S.d.gold) < 1: return
 			S.d.gold = int(S.d.gold) - 1; Ton.spiel("gold"); S.d["wunsch"] = int(S.d.get("wunsch", 0)) + 1
-			if int(S.d.wunsch) == 7: S.gold(77); _ei("hof", "Beim siebten Mal")
+			if int(S.d.wunsch) == 7: S.fund(77); _ei("hof", "Beim siebten Mal")
 			else: S.sag("Plumps.")
 		"gal": ui.rede("Verwitterte Inschrift", ["»Hier hing Kasimir der Unschuldige. Er war es wirklich nicht.«", "*Darunter, in anderer Handschrift:* »Ups.«"], func(_a): _ei("gal", "Kasimir"))
 func _angeln(ort: String) -> void:
@@ -889,7 +889,7 @@ func _ereignis_ende(id: String) -> void:
 	S.d.get_or_add("weg", {})[id] = int(S.d.tag) + 2; for d in dinge.duplicate(): if d.has("ev") and d.id == id: _weg(d)
 func _ueberfall_pruef() -> void:
 	for d in fest: if d.art == "ereignis" and d.was == "ueberfall" and _stueck.has(d.id) and int(S.d.get("weg", {}).get(d.id, 0)) <= int(S.d.tag) and not wesen.any(func(w): return w.lebt() and w.get_meta("ueberfall", "") == d.id):
-		_ereignis_ende(d.id); S.gold(45); S.ruf(6); S.erfahrung(35); ui.ruf(_stueck[d.id][-1], "Du hast mich gerettet! Nimm das."); _stueck[d.id][-1].spiel("jubel"); S.sag("Überfall vereitelt", "gross")
+		_ereignis_ende(d.id); S.fund(45); S.ruf(6); S.erfahrung(35); ui.ruf(_stueck[d.id][-1], "Du hast mich gerettet! Nimm das."); _stueck[d.id][-1].spiel("jubel"); S.sag("Überfall vereitelt", "gross")
 var _evteil := 0; var _evort := Vector3(1e6, 0, 0)
 func _ev_takt() -> void:
 	# Wörterbücher zu vergleichen ist teuer, darum trägt jede Fundstelle ein Kennzeichen; geprüft wird reihum in vier Teilen

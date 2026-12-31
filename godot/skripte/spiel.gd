@@ -164,26 +164,28 @@ func zerlege(u) -> void:
 	var i := item(u); if i.is_empty() or getragen(u): return
 	var r := Rpg.zerlegt(i); weg(u); for k in i.get("rel", []): nimm(k, 1)
 	for k in r: nimm(k, r[k])
-func verkaufspreis(i: Dictionary) -> int: return maxi(1, roundi(Rpg.preis(i) * (0.4 + 0.1 * clampf(int(d.ruf) / 100.0, -1, 1) + 0.05 * rang("handel"))))
+func verkaufspreis(i: Dictionary) -> int: return maxi(1, roundi(Rpg.preis(i) * (0.17 + 0.04 * clampf(int(d.ruf) / 100.0, -1, 1) + 0.025 * rang("handel"))))
 func werte_auf(u) -> bool:
 	var i := item(u); if i.is_empty() or int(i.plus) >= Rpg.plus_max(int(d.stufe)): return false
-	var r := Rpg.aufwertung(i); if not genug(r): return false
+	var r := Rpg.aufwertung(i); var lohn := Rpg.schmiedelohn(i); if not genug(r) or int(d.gold) < lohn: return false
+	d.gold = int(d.gold) - lohn
 	for k in r: nimm(k, -int(r[k]), true)
 	i.plus = int(i.plus) + 1; rechne(); return true
 func att_plus(k: String) -> bool:
 	if int(d.punkte) < 1: return false
 	d.punkte = int(d.punkte) - 1; d.att[k] = int(d.att[k]) + 1; rechne(); return true
-func lernbar(k: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max) and int(d.stufe) >= Rpg.rang_ab(k, rang(k) + 1) and splitter() >= int(Rpg.SPLITTER.get(k, 0))
+func lernbar(k: String) -> bool: return int(d.fp) >= Rpg.rang_preis(rang(k) + 1) and int(d.stufe) >= int(Rpg.KOENNEN[k].ab) and rang(k) < int(Rpg.KOENNEN[k].max) and int(d.stufe) >= Rpg.rang_ab(k, rang(k) + 1) and splitter() >= int(Rpg.SPLITTER.get(k, 0))
 func lerne(k: String) -> bool:
 	if not lernbar(k): return false
-	d.fp = int(d.fp) - 1; d.koennen[k] = rang(k) + 1
+	d.fp = int(d.fp) - Rpg.rang_preis(rang(k) + 1); d.koennen[k] = rang(k) + 1
 	if Rpg.KOENNEN[k].has("z") and not k in d.zauber: d.zauber[d.zauber.find("") if "" in d.zauber else 2] = k
 	geaendert.emit(); return true
 # Elemente des Zauberballs
-func elem_lernbar(el: String) -> bool: return int(d.fp) > 0 and int(d.stufe) >= Rpg.elem_ab(el, int(d.elem.get(el, 0)) + 1) and int(d.elem.get(el, 0)) < 3
+func was_lernbar() -> bool: return int(d.fp) > 0 and (Rpg.KOENNEN.keys().any(lernbar) or Rpg.ELEMENT.keys().any(elem_lernbar))
+func elem_lernbar(el: String) -> bool: return int(d.fp) >= Rpg.rang_preis(int(d.elem.get(el, 0)) + 1) and int(d.stufe) >= Rpg.elem_ab(el, int(d.elem.get(el, 0)) + 1) and int(d.elem.get(el, 0)) < 3
 func lerne_elem(el: String) -> bool:
 	if not elem_lernbar(el): return false
-	d.fp = int(d.fp) - 1; d.elem[el] = int(d.elem.get(el, 0)) + 1; d.ball = el; geaendert.emit(); return true
+	d.fp = int(d.fp) - Rpg.rang_preis(int(d.elem.get(el, 0)) + 1); d.elem[el] = int(d.elem.get(el, 0)) + 1; d.ball = el; geaendert.emit(); return true
 func elemente() -> Array: return [""] + Rpg.ELEMENT.keys().filter(func(k): return int(d.elem.get(k, 0)) > 0)
 func naechstes_element() -> void:
 	var l := elemente(); if l.size() < 2: sag("Noch kein Element gelernt. Tippe unter Fähigkeiten auf den Schattenbolzen."); return
@@ -205,6 +207,9 @@ func nimm(k: String, n := 1, still := false) -> void:
 	d.stoff[k] = hab(k) + n
 	if not still and n > 0: sag("+%d %s" % [n, STOFF[k][0]], "fund")
 	geaendert.emit()
+# Fundgold und Belohnungen, zentral gedrosselt: Gold soll knapp bleiben und zur Stufe passen
+const FUND := 0.5
+func fund(n: int) -> void: gold(maxi(1, roundi(n * FUND)) if n > 0 else n)
 func gold(n: int) -> void:
 	d.gold = int(d.gold) + n
 	if n > 0: Ton.spiel("gold"); sag("+%d Gold" % n, "gold")
@@ -229,7 +234,7 @@ func verbrechen(z: String, n: int, was: String) -> void:
 	if sterne(z) > alt: sag("%s: Kopfgeld %d Gold" % [was, d.kopfgeld[z]], "boese")
 	geaendert.emit()
 func preis(k: String, kauf: bool) -> int:
-	var p: float = STOFF[k][1]; var r := clampf(int(d.ruf) / 100.0, -1, 1) + 0.15 * rang("handel"); return maxi(1, roundi(p * (1.5 - 0.35 * r) * (1.0 - Gilde.bonus("preis")) if kauf else p * (0.62 + 0.18 * r)))
+	var p: float = STOFF[k][1]; var r := clampf(int(d.ruf) / 100.0, -1, 1) + 0.15 * rang("handel"); return maxi(1, roundi(p * (1.5 - 0.35 * r) * (1.0 - Gilde.bonus("preis")) if kauf else p * (0.38 + 0.12 * r)))
 func genug(r: Dictionary) -> bool:
 	for k in r: if hab(k) < int(r[k]): return false
 	return true
@@ -252,9 +257,9 @@ func neben_plus(k: String) -> void:
 func aushang_neu(z: String) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = hash(z) + int(d.tag) * 77; var o := []
 	var jagd: Array = {"E": [["wolf", "Wölfe", 4], ["gauner", "Gauner", 3], ["eber", "Wildschweine", 3], ["baer", "Bären", 1]], "B": [["ranke", "Rankenmonster", 3], ["wolf", "Wölfe", 3], ["eber", "Wildschweine", 4]], "D": [["skelett", "Skelette", 5], ["wolf", "Wölfe", 4]], "S": [["golem", "Glutgolems", 2], ["brand", "Brandwerfer", 3], ["skelett", "Skelette", 4]], "F": [["wolf", "Wölfe", 5], ["baer", "Bären", 2], ["skelett", "Skelette", 5]]}["E" if z == "H" else Leute.tal(z)]
-	var j: Array = jagd[r.randi() % jagd.size()]; o.append({"id": "j%s%d" % [z, d.tag], "z": z, "art": "jagd", "was": j[0], "need": j[2], "n": 0, "t": "Erlege %d %s" % [j[2], j[1]], "gold": 22 + int(j[2]) * 9})
-	var ks := ["eisen", "holz", "leder", "blume", "fisch", "fleisch", "kohle"]; var k: String = ks[r.randi() % ks.size()]; var m := r.randi_range(3, 6); o.append({"id": "l%s%d" % [z, d.tag], "z": z, "art": "liefer", "was": k, "need": m, "n": 0, "t": "Bring %d × %s" % [m, STOFF[k][0]], "gold": 14 + int(STOFF[k][1]) * m * 2})
-	var zz: String = ZID[(maxi(0, ZID.find(z)) + 1 + r.randi() % (ZID.size() - 1)) % ZID.size()]; o.append({"id": "b%s%d" % [z, d.tag], "z": z, "art": "brief", "was": zz, "need": 1, "n": 0, "t": "Bring einen Brief zum Aushang in %s" % W.dorf(zz).dorf, "gold": 55})
+	var j: Array = jagd[r.randi() % jagd.size()]; o.append({"id": "j%s%d" % [z, d.tag], "z": z, "art": "jagd", "was": j[0], "need": j[2], "n": 0, "t": "Erlege %d %s" % [j[2], j[1]], "gold": 12 + int(j[2]) * 5})
+	var ks := ["eisen", "holz", "leder", "blume", "fisch", "fleisch", "kohle"]; var k: String = ks[r.randi() % ks.size()]; var m := r.randi_range(3, 6); o.append({"id": "l%s%d" % [z, d.tag], "z": z, "art": "liefer", "was": k, "need": m, "n": 0, "t": "Bring %d × %s" % [m, STOFF[k][0]], "gold": 8 + int(STOFF[k][1] * m * 1.4)})
+	var zz: String = ZID[(maxi(0, ZID.find(z)) + 1 + r.randi() % (ZID.size() - 1)) % ZID.size()]; o.append({"id": "b%s%d" % [z, d.tag], "z": z, "art": "brief", "was": zz, "need": 1, "n": 0, "t": "Bring einen Brief zum Aushang in %s" % W.dorf(zz).dorf, "gold": 28})
 	return o
 func erlegt(art: String) -> void:
 	for a in d.aushang:

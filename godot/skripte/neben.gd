@@ -176,7 +176,7 @@ static func _weiter(h: Haupt, k: String) -> void:
 static func _lohn(h: Haupt, k: String) -> void:
 	if fertig(k): return
 	var l: Dictionary = q[k].lohn; var d := st(k); var stu := int(S.d.stufe); d.s = -1; d.hat = []; _raeum(h, k); if S.d.get("folge", "") == k: S.d["folge"] = ""
-	S.gold(roundi(float(l.gold) * (1.0 + 0.05 * (stu - 1)) * (0.7 + 0.45 * float(d.get("rett", 0.67))))); S.ruf(int(l.get("ruf", 0))); S.erfahrung(45 + 15 * q[k].schritte.size()); Ton.spiel("level")
+	S.fund(roundi(float(l.gold) * (1.0 + 0.05 * (stu - 1)) * (0.7 + 0.45 * float(d.get("rett", 0.67))))); S.ruf(int(l.get("ruf", 0))); S.erfahrung(45 + 15 * q[k].schritte.size()); Ton.spiel("level")
 	for x in l.get("stoff", {}): S.nimm(x, int(l.stoff[x]))
 	if l.has("relikt") and l.relikt in S.relikte(): S.nimm("silber", 2)
 	elif l.has("relikt"): S.nimm(l.relikt, 1, true); S.sag("Magischer Fund: %s" % S.STOFF[l.relikt][0], "gross")

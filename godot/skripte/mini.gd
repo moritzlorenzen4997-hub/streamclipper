@@ -43,8 +43,8 @@ static func da(d: Dictionary) -> bool:
 static func _stufe(d: Dictionary) -> int: return int(W.info.stufen[W.ORD[W.zone(d.p.x, d.p.z)]][0])
 static func _fertig(h, d: Dictionary, extra := {}) -> void:
 	var st := _stufe(d); var l := liste(); S.d.get_or_add("weg", {})["mini_" + d.id] = int(S.d.tag) + 1; _sp = {}
-	if d.id in l: S.gold(6 + st); S.erfahrung(6 + st * 2); S.sag("Geschafft. Morgen wieder.", "fund"); return
-	l.append(d.id); Ton.spiel("quest"); S.sag("%s: geschafft (%d von %d kleinen Aufgaben)" % [d.n, l.size(), zahl()], "gross"); S.gold(18 + st * 3); S.erfahrung(20 + st * 5)
+	if d.id in l: S.fund(6 + st); S.erfahrung(6 + st * 2); S.sag("Geschafft. Morgen wieder.", "fund"); return
+	l.append(d.id); Ton.spiel("quest"); S.sag("%s: geschafft (%d von %d kleinen Aufgaben)" % [d.n, l.size(), zahl()], "gross"); S.fund(18 + st * 3); S.erfahrung(20 + st * 5)
 	var gut := extra.duplicate(); if gut.is_empty(): gut = {("eisen" if st < 10 else "silber" if st < 28 else "essenz"): 2}
 	for k in gut: S.nimm(k, gut[k])
 	if l.size() % 10 == 0: S.gib_item(Rpg.zufall(maxi(st, int(S.d.stufe)), int(S.att.glueck) + 12, 2)); S.sag("Zehn kleine Aufgaben mehr geschafft. Das Tal legt etwas Seltenes dazu.", "fund")

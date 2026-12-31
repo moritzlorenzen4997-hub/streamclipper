@@ -92,7 +92,7 @@ const KOENNEN := {
 	"hinrichten": {"n": "Schlusswort", "ast": 0, "ab": 16, "max": 3, "i": "Gegner unter einem Viertel Leben erleiden 15 % mehr je Rang."},
 	"wirbel": {"n": "Klingentanz", "ast": 0, "ab": 8, "max": 3, "z": 1, "mp": 22, "cd": 9.0, "i": "Zauber: drei schnelle Wirbel rundum."},
 	"erdschlag": {"n": "Erdspalter", "ast": 0, "ab": 27, "max": 3, "z": 1, "mp": 30, "cd": 14.0, "i": "Zauber: Der Boden bricht vor dir auf und wirft Gegner um."},
-	"bolzen": {"n": "Schattenbolzen", "ast": 1, "ab": 1, "max": 5, "stufen": [1, 2, 6, 10, 14], "z": 1, "mp": 16, "cd": 0.8, "i": "Der Zauberball verfolgt sein Ziel. Ab Rang 3 explodiert er, ab Rang 5 beschädigt er Häuser."},
+	"bolzen": {"n": "Schattenbolzen", "ast": 1, "ab": 1, "max": 5, "stufen": [1, 4, 10, 17, 25], "z": 1, "mp": 16, "cd": 0.8, "i": "Der Zauberball verfolgt sein Ziel. Ab Rang 3 explodiert er, ab Rang 5 beschädigt er Häuser."},
 	"tiefe": {"n": "Tiefe Schatten", "ast": 1, "ab": 1, "max": 5, "i": "Zauberschaden +5 % je Rang."},
 	"nova": {"n": "Glutkranz", "ast": 1, "ab": 4, "max": 3, "z": 1, "mp": 26, "cd": 8.0, "i": "Zauber: ein Feuerring um dich herum, der alles anzündet."},
 	"frost": {"n": "Frosthauch", "ast": 1, "ab": 7, "max": 3, "z": 1, "mp": 24, "cd": 10.0, "i": "Zauber: Eis im Halbkreis vor dir, Gegner werden langsam."},
@@ -115,8 +115,10 @@ const ELEMENT := {
 	"erde": {"n": "Erde", "ab": 6, "i": "Ranken fesseln den Gegner für kurze Zeit."},
 	"blitz": {"n": "Blitz", "ab": 8, "i": "Lähmt den Gegner und springt auf andere über."}}
 # Jeder Rang hat seine eigene Mindeststufe, damit niemand eine Fähigkeit am ersten Tag ausreizt
-static func rang_ab(k: String, r: int) -> int: var l: Array = KOENNEN[k].get("stufen", []); return int(l[r - 1]) if r >= 1 and r <= l.size() else int(KOENNEN[k].ab) + maxi(0, r - 1) * (3 if int(KOENNEN[k].max) > 3 else 5)
-static func elem_ab(el: String, r: int) -> int: return int(ELEMENT[el].ab) + maxi(0, r - 1) * 6
+static func rang_ab(k: String, r: int) -> int: var l: Array = KOENNEN[k].get("stufen", []); return int(l[r - 1]) if r >= 1 and r <= l.size() else int(KOENNEN[k].ab) + maxi(0, r - 1) * (5 if int(KOENNEN[k].max) > 3 else 7)
+static func elem_ab(el: String, r: int) -> int: return int(ELEMENT[el].ab) + maxi(0, r - 1) * 9
+# Jeder Rang kostet so viele Punkte wie seine Zahl: der erste einen, der fünfte fünf
+static func rang_preis(r: int) -> int: return maxi(1, r)
 # Große Zauber verlangen Herzsplitter: Abschluss der Hauptaufträge
 # Die Splitter der ersten beiden Täler schlafen noch: erst der dritte (Dunkeltal) weckt sie
 const SPLITTER := {"hagel": 3, "erdschlag": 3, "seelensog": 3, "meteor": 4}
@@ -203,6 +205,8 @@ static func schmiede(ziel: String, metall: String, zutat: String, guete: float, 
 	var m: Array = METALL[metall]; var st := mini(int(m[0]), stufe + 1 + rang * 2); var q: int = m[1] + (1 if guete > 0.72 else 0) + (1 if randf() < 0.12 * rang + guete * 0.15 else 0) + (1 if zutat == "rune" else 2 if zutat == "drache" else 0)
 	var w := WAFFE.has(ziel); var i := neu("waffe" if w else ziel, ziel, st, mini(q, q_deckel(st, 1)), ZUTAT.get(zutat, "") if w else ""); i["eigen"] = 1; return i
 # Aufwerten eines vorhandenen Stücks bis +10
+# Was der Schmied für seine Arbeit nimmt
+static func schmiedelohn(i: Dictionary) -> int: return roundi((6 + 2.6 * int(i.st)) * (1 + int(i.get("plus", 0))))
 static func aufwertung(i: Dictionary) -> Dictionary:
 	var p := int(i.get("plus", 0)); var st := int(i.st); var m := "eisen" if st <= 12 else "silber" if st <= 22 else "schwarz" if st <= 34 else "stern"; var o := {m: 1 + p, "kohle": 1 + p}
 	if p >= 3: o["essenz"] = p - 2

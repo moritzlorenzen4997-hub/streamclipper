@@ -44,7 +44,8 @@ var unten := false
 var ruhig := false
 var blut: MeshInstance3D
 var blut_t := -1.0
-var stuecke: Array = []
+var stuecke: Array = []       # Bruchstücke, je ein Knochen von tsk
+var zeug: Array = []          # Waffen, Schilde, Helme
 var tsk: Skeleton3D
 var tnetz: MeshInstance3D
 var netze: Array = []
@@ -68,12 +69,12 @@ static func neu(haupt, w: Node3D, f: Figur, o: Dictionary) -> Tod:
 	var zu := leichen.size() - HOECHSTENS
 	for x in leichen:
 		if zu <= 0: break
-		if x != s and x.art != "held": x.ende = minf(x.ende, x.t); zu -= 1
+		if x != s and x.art != "held": x.ende = minf(x.ende, maxf(x.t, 4.5)); zu -= 1
 	if s.boss and boss_ruf.is_valid(): boss_ruf.call(w, 2.2)
 	return s
 
 static func klang(n: String, p: Vector3, l := 1.0, ersatz := "", tonh := 0.0) -> void:
-	if not _da.has(n): _da[n] = ResourceLoader.exists("res://assets/ton/" + n + ".ogg")
+	if not _da.has(n): _da[n] = Ton.MEHR.has(n) or ResourceLoader.exists("res://assets/ton/" + n + ".ogg")
 	if _da[n]: Ton.bei(n, p, l, tonh)
 	elif ersatz != "": Ton.bei(ersatz, p, l * 0.6, tonh)
 
@@ -152,7 +153,7 @@ func schritt(dt: float) -> void:
 		"ranke": _ranke(dt)
 		"asche": _asche(dt)
 		_: _bruch(dt)
-	if art not in ["knochen", "stein"]: for s in stuecke: _stueck(s, dt); _lege(s)
+	for s in zeug: _stueck(s, dt); _lege(s)
 	if blut_t >= 0.0: blut_t += dt; blut.set_instance_shader_parameter("gross", 1.0 - exp(-blut_t * 0.8)); if weg > 0.0: blut.set_instance_shader_parameter("deck", 1.0 - weg)
 	if t >= ende and art not in ["held", "asche"]:
 		if weg == 0.0: _faerbe(); _setz("glut", 0.0); for m in netze: if is_instance_valid(m): m.cast_shadow = 0
@@ -160,7 +161,7 @@ func schritt(dt: float) -> void:
 	elif t > 6.5 and _still(): ruhig = blut_t < 0.0 or blut_t > 6.0
 func _still() -> bool:
 	if v.length_squared() > 0.001: return false
-	for s in stuecke: if not s.ruht: return false
+	for s in stuecke + zeug: if not s.ruht: return false
 	return t > _lang * 2.8 + 0.5
 func fertig() -> bool: return weg >= 1.0
 # Figur wieder freigeben (Held steht auf)
@@ -219,11 +220,11 @@ func _zerlege(m: String) -> void:
 		if q: q.vertex_color_use_as_albedo = true; if q.resource_name == "M_glut": q.emission_energy_multiplier = 2.4
 	var stein := art == "stein"; var l: Array = _teile[m.get_file()]; var warte := (1.3 if boss else 0.55) if stein else (0.5 if boss else 0.10)
 	for z in l:
-		var x := Stueck.new(); x.gelenk = int(z[0]); x.mitte = Vector3(z[1], z[2], z[3]); x.hb = Vector3(z[4], z[5], z[6]) * gr * (0.8 if stein else 0.6 if z[4] > 0.17 and z[5] > 0.13 else 0.9); x.schwer = stein; x.klang = "stein_zerfall" if stein else "knochen"
+		var x := Stueck.new(); x.gelenk = int(z[0]); x.mitte = Vector3(z[1], z[2], z[3]); x.hb = Vector3(z[4], z[5], z[6]) * gr * (0.8 if stein else 0.6 if z[4] > 0.17 and z[5] > 0.13 else 0.9); x.schwer = stein; x.klang = "stein_zerfall" if stein else "hieb_knochen"
 		# Beine brechen zuerst weg, der Rest folgt
 		x.ab = warte + (0.10 + 0.16 * z[2] + randf() * 0.16 if stein else randf() * 0.22 + 0.05 * z[2]) * (1.6 if boss else 1.0); stuecke.append(x)
 	fig.spiel("tod" if stein or boss else "treffer", 0.55 if stein else 1.0, true); for q in fig.netze: q.visible = false
-	netze = [tnetz]; _faerbe(); _pose()
+	netze = [tnetz]; _waffen(0.05 if not stein else 0.4); _faerbe(); _pose()
 	klang("knochen" if not stein else "stein_zerfall", wer.global_position, 1.0, "klirr" if not stein else "rumble", -0.2 if boss else 0.0)
 	if stein: h.fx("staub", wer.global_position + Vector3(0, 0.8, 0) * gr)
 func _pose() -> void:
@@ -234,7 +235,6 @@ func _pose() -> void:
 		elif s.ruht: continue
 		tsk.set_bone_pose_position(i, s.p - o); tsk.set_bone_pose_rotation(i, s.q); if t <= 0.0: tsk.set_bone_pose_scale(i, Vector3.ONE * gr)
 func _bruch(dt: float) -> void:
-	if weg > 0.0: return
 	var stein := art == "stein"; var fest := false; _setz("glut", clampf(1.0 - t / (1.8 if boss else 0.9) + (0.25 * sin(t * 40.0) if t < 0.8 else 0.0), 0.0, 1.0))
 	for s in stuecke:
 		if s.los: _stueck(s, dt)
@@ -255,6 +255,8 @@ func _stueck(s: Stueck, dt: float) -> void:
 		# Schilde und Klingen: Schwerpunkt am Griff bzw. Kopf, Knochen und Stein in der Mitte
 		var lang: int = 0 if s.hb.x > s.hb.y and s.hb.x > s.hb.z else 1 if s.hb.y > s.hb.z else 2; var sp := Vector3.ZERO; if s.n and s.hb[lang] > 0.3 and s.hb[lang] > 2.5 * s.hb[(lang + 1) % 3]: sp[lang] = -s.hb[lang] * 0.22
 		s.k = Koerper.new(s.hb * 0.92, "stein" if s.schwer else "metall" if s.n and s.hb.length() < 0.75 and sp != Vector3.ZERO else "holz" if s.n else "knochen", Transform3D(Basis(s.q), s.p), s.v, s.w, sp)
+		# Knochen und Zeug fallen einzeln zu Boden, statt sich gegenseitig in der Luft zu stützen
+		if not s.schwer: s.k.einzeln()
 	s.k.schau(dt); var la := s.k.lage(); s.p = la.origin; s.q = la.basis.get_rotation_quaternion(); s.v = s.k.tempo(); s.ruht = s.k.ruht
 	if s.k.stoss > 1.3 and s.auf < 2:
 		if s.auf == 0 and _nk < 3 and s.hb.length() > 0.12 * gr: _nk += 1; klang(s.klang if s.klang != "" else "klirr", s.p, clampf(s.k.stoss * 0.12, 0.15, 0.5), "klirr" if not s.schwer else "", randf_range(-0.1, 0.25))
@@ -265,9 +267,9 @@ func _waffen(nach: float) -> void:
 	if art == "held": return
 	for b in fig.sk.get_children():
 		if b.has_meta("augen"): b.queue_free(); continue      # das Glühen erlischt
-		if b.has_meta("fest"): continue
+		if b.has_meta("fest"): continue      # Umhänge, Kapuzen und Tücher bleiben am Leib
 		if not (b is BoneAttachment3D) or b.is_queued_for_deletion() or b.get_child_count() == 0 or not (b.get_child(0) is MeshInstance3D): continue
-		var s := Stueck.new(); s.n = b.get_child(0); s.ab = nach + randf() * 0.12; var a: AABB = (s.n as MeshInstance3D).mesh.get_aabb(); s.mitte = a.get_center(); s.hb = a.size * 0.5; s.klang = "klirr"; stuecke.append(s)
+		var s := Stueck.new(); s.n = b.get_child(0); s.ab = nach + randf() * 0.12; var a: AABB = (s.n as MeshInstance3D).mesh.get_aabb(); s.mitte = a.get_center(); s.hb = a.size * 0.5; s.klang = "klirr"; zeug.append(s)
 func _loes(s: Stueck) -> void:
 	s.n.visible = true; s.los = true; var g := s.n.global_transform; var sk := g.basis.get_scale(); s.hb *= sk; s.vers = Transform3D(Basis.from_scale(sk), -s.mitte * sk); s.q = g.basis.get_rotation_quaternion(); s.p = g * s.mitte; s.n.reparent(self, false); netze.append(s.n)
 	var se := Vector3(r.z, 0, -r.x) * randf_range(-1.4, 1.4); s.v = r * randf_range(0.6, 1.8) * (1.0 + 1.6 * wucht) + se + Vector3(0, randf_range(1.2, 2.6) * (1.0 + 0.8 * wucht), 0); s.w = Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 5.0
@@ -286,5 +288,5 @@ static func vorwaermen(eltern: Node3D) -> Array[Node3D]:
 	# ein ungehäutetes Netz (Waffe) mit dem Auflöse-Shader und die Flocken
 	var w := MeshInstance3D.new(); var k := BoxMesh.new(); w.mesh = k; w.material_override = stoff(StandardMaterial3D.new()); eltern.add_child(w); w.position.y = 1.0; o.append(w)
 	var c := CPUParticles3D.new(); c.mesh = _flockq; c.amount = 4; c.preprocess = 0.3; c.lifetime = 1.0; eltern.add_child(c); c.position.y = 1.5; o.append(c)
-	for n in KLANG: if ResourceLoader.exists("res://assets/ton/" + n + ".ogg"): _da[n] = true; Ton.lade(n)
+	for n in KLANG: if Ton.MEHR.has(n) or ResourceLoader.exists("res://assets/ton/" + n + ".ogg"): _da[n] = true; Ton.lade(n)
 	return o

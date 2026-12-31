@@ -133,7 +133,7 @@ x, z = poi('muehle', 'Werkhof', -330, 520, 18); setz('werkstatt', x, z, .4)
 x, z = poi('gal', 'Galgenhügel', -150, 300, 12, feind='gauner', n=3); lager_(x, z, 1)
 x, z = poi('mutter', 'Der Riesenbaum', 572, 552, 32, boss='rankenmutter'); setz('eiche2_1', x, z, 0, 3.2, k=0); koll.append([x, z, 3.2, 0, 0, 30]); rund('mohn_0', x, z, 14, 12, koll_=0); rund('lavendel_0', x, z, 20, 18, koll_=0)
 x, z = poi('grab', 'Wurzelgrab', 385, 590, 10, dungeon='grab')
-x, z = poi('wunder', 'Rat der Steine', 230, 530, 34, geheim=1); setz('wunder', x, z, 0, .9, k=0); koll += [[x + math.cos(a) * 15.5, z + math.sin(a) * 15.5, 1.4, 0, 0, 9] for a in np.linspace(0, 6.28, 14)[:-1]]
+x, z = poi('wunder', 'Rat der Steine', 230, 530, 34, geheim=1); setz('standing_stones', x, z, .4, 1.5, k=0)      # der Steinkreis selbst (13 Menhire samt Stoßkreisen) steht in welt.json, siehe Ring um 230/530
 poi('teich', 'Rosenteich', 465, 312, 9, angeln=1); setz('steg', 473, 300, 2.2, k=0, y=.4)
 x, z = poi('imker', 'Imkerei', 300, 340, 14); setz('bhaus_8', x, z, 2.3); rund('beere', x, z, 11, 7, .7, koll_=0)
 x, z = poi('theater', 'Freilichtbühne', 330, 450, 18); setz('theater', x, z, 1.2)

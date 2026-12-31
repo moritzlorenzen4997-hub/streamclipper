@@ -676,7 +676,7 @@ func nutze(d: Dictionary) -> void:
 			else: h.ui.rede(e[2], e[4].duplicate() + ["Du hast keinen Heiltrank dabei."])
 		"falle": h.ui.rede(e[2], e[4].duplicate(), func(_a = 0): _falle(l))
 func _dank(l: Dictionary) -> void:
-	S.d.get_or_add("hohl", []).append(l.d.id); l.d.txt = ""; l.st = "geht"; l.t = 0.0; S.gold(60 + 6 * int(hd_.st)); S.erfahrung(40 + 2 * int(hd_.st)); S.ruf(6)
+	S.d.get_or_add("hohl", []).append(l.d.id); l.d.txt = ""; l.st = "geht"; l.t = 0.0; S.fund(60 + 6 * int(hd_.st)); S.erfahrung(40 + 2 * int(hd_.st)); S.ruf(6)
 	if randf() < 0.5: S.nimm("rune", 1)
 	else: S.gib_item(Rpg.zufall(int(hd_.st), S.att.glueck, 1))
 	Ton.spiel("quest")

@@ -504,14 +504,14 @@ func _beute(was: String, p: Vector3) -> void:
 		"holz2": S.nimm("holz", 3)
 		"eisen": S.nimm("eisen", 1)
 		"kiste", "fass":
-			if g < 0.20: S.gold(randi_range(2, 9))
+			if g < 0.20: S.fund(randi_range(2, 9))
 			elif g < 0.36: S.nimm(["leder", "kohle", "eisen", "sehne"].pick_random(), 1)
 			elif g < 0.41: S.nimm("trank", 1); S.sag("In den Trümmern: ein Heiltrank", "fund")
 			elif g < 0.55: S.nimm("holz", 1)
 			if randf() < 0.03: h.setze("huhn", p); S.sag("Darin war ein Huhn. Es wirkt gekränkt.", "fund")
 		"korb": if g < 0.5: S.nimm(["fleisch", "fisch", "blume"].pick_random(), 1)
 		"vase":
-			if g < 0.45: S.gold(randi_range(1, 6))
+			if g < 0.45: S.fund(randi_range(1, 6))
 		"grab": S.ruf(-3); S.sag("Aus der Erde seufzt jemand: »Schon wieder umziehen.«", "boese"); if randf() < 0.35: var w = h.setze("skelett", p + Vector3(1, 0, 1)); w.st = "jagd"; w.zorn = 20.0
 		"schnee": S.sag("Der Schneemann hat dir nichts getan.", "boese"); S.ruf(-1)
 

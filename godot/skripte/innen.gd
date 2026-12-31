@@ -678,7 +678,7 @@ func nutze(d: Dictionary) -> void:
 		"lies": _lies()
 		"geheim":
 			Ton.spiel("knarren", 0.8); _regal_auf(false); g.get_or_add("geheim", []).append(hid); d.was = "nische"; d.txt = "Verstecktes Fach öffnen"; S.sag("Das Regal schwingt zur Seite. Dahinter: noch mehr Haus.", "gross"); S.erfahrung(15); h.sichern()
-		"nische": d.txt = ""; g.such[d.id] = 99999; Ton.stinger("fund"); S.gold(30 + _wz(60)); S.nimm(["silber", "essenz", "glut", "trank"][_wz(4)], 2); h.ui.rede("Verstecktes Fach", [["Staub, Gold und ein Zettel: »Wenn du das liest, habe ich vergessen, dass ich es versteckt habe.«", "Gold, ein Spinnennetz und ein Zettel: »Notgroschen. Nicht für Wein.« *Es riecht nach Wein.*", "Ein Beutel und eine Liste aller Verstecke im Haus. Sie hat nur einen Eintrag."][absi(hash(hid)) % 3]])
+		"nische": d.txt = ""; g.such[d.id] = 99999; Ton.stinger("fund"); S.fund(30 + _wz(60)); S.nimm(["silber", "essenz", "glut", "trank"][_wz(4)], 2); h.ui.rede("Verstecktes Fach", [["Staub, Gold und ein Zettel: »Wenn du das liest, habe ich vergessen, dass ich es versteckt habe.«", "Gold, ein Spinnennetz und ein Zettel: »Notgroschen. Nicht für Wein.« *Es riecht nach Wein.*", "Ein Beutel und eine Liste aller Verstecke im Haus. Sie hat nur einen Eintrag."][absi(hash(hid)) % 3]])
 		"feuer":
 			if "rühren" in d.txt:
 				var n := int(g.get("suppe", 0)) + 1; g["suppe"] = n; Ton.spiel("wasser" if Ton.EINZEL.has("wasser") else "platsch", 0.4)
@@ -702,7 +702,7 @@ func nutze(d: Dictionary) -> void:
 			S.sag(["Hart, kalt und zugig. So also fühlt sich Macht an.", "Der Burgherr räuspert sich. Zweimal.", "Du regierst. Kurz. Niemand hat es gemerkt."][mini(_sitz - 1, 2)]); if _sitz == 3: h._ei("thron", "Drei Sekunden König")
 		"laute":
 			var n := int(g.get("laute", 0)) + 1; g["laute"] = n; Ton.spiel("bell", 0.5, 0.5); Ton.spiel("bell", 0.4, 0.9); S.sag(["Pling.", "Pling, plong. Jemand legt sein Besteck hin.", "Du spielst das Lied vom Eichental. Fast alle Töne sind dabei.", "Applaus! Höflicher, kurzer Applaus."][(n - 1) % 4])
-			if n == 4: h._ei("laute", "Verkanntes Genie"); S.gold(6)
+			if n == 4: h._ei("laute", "Verkanntes Genie"); S.fund(6)
 		"pferd": g["pferd"] = int(g.get("pferd", 0)) + 1; Ton.spiel("huf", 0.3); S.sag(["Es schaukelt. Von allein weiter als nötig.", "Es wiehert. Nein. Das war der Boden."][int(g.pferd) % 2]); if int(g.pferd) == 5: h._ei("schaukel", "Ross ohne Reiter")
 		"bild":
 			_blinzel += 1; S.sag(["Das Porträt schaut streng. Du schaust strenger.", "Es blinzelt nicht. Du auch nicht. Noch nicht.", "Deine Augen tränen.", "Es hat geblinzelt. ES HAT GEBLINZELT."][mini(_blinzel - 1, 3)]); if _blinzel == 4: h._ei("bild", "Sieg im Blinzelduell")
@@ -722,7 +722,7 @@ func nutze(d: Dictionary) -> void:
 		"aufe":
 			var k: String = d.auf; var q: Dictionary = InnenTexte.AUFGABE[k]; g.auf[k].s = 3; d.txt = ""; Ton.spiel("level"); h.ui.rede(q.n, [q.e], func(_a): _lohn_auf(q))
 func _lohn_auf(q: Dictionary) -> void:
-	if int(q.gold) > 0: S.gold(int(q.gold))
+	if int(q.gold) > 0: S.fund(int(q.gold))
 	if q.has("essenz"): S.nimm("essenz", int(q.essenz))
 	S.erfahrung(45); S.ruf(5); S.sag("%s erledigt" % q.n, "gross"); h.checkpoint()
 func _spende() -> void:
@@ -742,7 +742,7 @@ func _lies() -> void:
 	var b: Array = InnenTexte.BLATT[i]; Ton.spiel("ui", 0.6); if neu: ge.append(b[0])
 	h.ui.rede(b[0], b.slice(1), func(_a):
 		if neu: S.erfahrung(3)
-		if neu and ge.size() == n: S.gold(120); S.sag("Alles gelesen. Wirklich alles.", "gross"))
+		if neu and ge.size() == n: S.fund(120); S.sag("Alles gelesen. Wirklich alles.", "gross"))
 func _zeuge(p: Vector3):
 	for b in h.leute.values(): if b.lebt() and b.b.get("innen", {}).get("art", "") != "schlaf" and b.position.distance_to(p) < 9.0 and _frei_linie(Vector2(b.position.x - o.x, b.position.z - o.z), Vector2(p.x - o.x, p.z - o.z)): return b
 	return null
@@ -755,7 +755,7 @@ func _beute(d: Dictionary, wert: float, was: String, strafe: int) -> void:
 	Ton.spiel("tuer", 0.5); var w := _wz(100); var z = _zeuge(d.p) if was != "" else null
 	if w < 24: S.sag(InnenTexte.LEER[_wz(InnenTexte.LEER.size())])
 	else:
-		S.gold(maxi(1, roundi((3 + _wz(12)) * wert)))
+		S.fund(maxi(1, roundi((3 + _wz(12)) * wert)))
 		if w > 62: var l: Array = {"schmiede": ["eisen", "kohle", "eisen"], "laden": ["trank", "leder", "holz"], "lager": ["holz", "leder", "eisen"], "stallung": ["leder", "blume"], "tempel": ["essenz", "trank"], "burg": ["silber", "eisen", "trank"], "burgoben": ["silber", "essenz"], "kaserne": ["eisen", "leder"], "ruine": ["essenz", "silber", "kohle"]}.get(typ, ["trank", "leder", "holz", "blume"]); S.nimm(l[_wz(l.size())])
 		if w > 97: S.gib_item(Rpg.zufall(int(S.d.stufe), S.att.glueck, 0)); S.sag("Zwischen Socken: ein richtiges Fundstück.")
 	if was == "": S.erfahrung(3); return
@@ -881,7 +881,7 @@ func schritt(dt: float) -> void:
 			_schreck_t = -1.0; if S.d.opt.schreck and h.spuk == null and randf() < 0.55:
 				var v := Vector3(sin(h.held.kyaw + PI), 0, cos(h.held.kyaw + PI)); var a := innerhalb(p + v * 5.0, 0.3); var f := Figur.neu("menschen/" + ["f_7", "k_4", "m_alter"][randi() % 3]); f.geist(Color(0.55, 0.75, 1)); h.add_child(f); f.spiel("steh"); f.geist_a(0); h.spuk = {"n": f, "a": a, "b": a, "t": 0.0, "jagd": true, "x": 0}; Ton.bei("fluester", a, 0.9)
 			else: Ton.spiel("knarren" if Ton.EINZEL.has("knarren") else "kichern", 0.8); S.sag(["Oben geht jemand. Es gibt kein Oben.", "Hinter dir fällt ein Löffel um. Von allein, natürlich."][randi() % 2])
-	if _feinde_da and not h.wesen.any(func(w): return w.lebt() and w.art != "kerkergeist"): _feinde_da = false; gem.feind[hid] = int(S.d.tag) + 4; S.erfahrung(50); S.gold(60 + _wz(60)); S.sag("Die Halle ist still. Diesmal wirklich." if typ == "burg" else "Nichts klappert mehr. Vorerst.", "gross")
+	if _feinde_da and not h.wesen.any(func(w): return w.lebt() and w.art != "kerkergeist"): _feinde_da = false; gem.feind[hid] = int(S.d.tag) + 4; S.erfahrung(50); S.fund(60 + _wz(60)); S.sag("Die Halle ist still. Diesmal wirklich." if typ == "burg" else "Nichts klappert mehr. Vorerst.", "gross")
 
 # ── Gespräche ──
 func sprich(b: Buerger) -> bool:
@@ -929,8 +929,8 @@ func _wuerfeln(b) -> void:
 	for n in [5, 15, 40]: if int(S.d.gold) >= n: l.append(["%d Gold setzen" % n, func(): _wurf(b, n)])
 	l.append(["Lieber nicht.", func(): pass]); h.ui.rede(b.b.n, [l])
 func _wurf(b, n: int) -> void:
-	h.partner = b; Ton.spiel("knochen", 0.6, 0.6); var a := [randi() % 6 + 1, randi() % 6 + 1]; var g := [randi() % 6 + 1, randi() % 6 + 1]; if g[0] + g[1] < 6: g[1] = randi() % 6 + 1
-	h.ui.rede(b.b.n, [["Du hast eine %d und eine %d. %s zeigt eine %d und lässt die Hand auf dem anderen Würfel." % [a[0], a[1], b.b.n.get_slice(" ", 0) if b.b.n.count(" ") == 0 else b.b.n, g[0]], ["Stehen lassen", func(): _aus(b, n, a, g, false)], ["Den kleineren neu werfen", func(): a[0 if a[0] < a[1] else 1] = randi() % 6 + 1; Ton.spiel("knochen", 0.6, 0.6); _aus(b, n, a, g, false)], ["Unauffällig eine Sechs hindrehen", func(): a[0 if a[0] < a[1] else 1] = 6; _aus(b, n, a, g, true)]]])
+	h.partner = b; Ton.spiel("klapper_holz", 0.5, 0.7); var a := [randi() % 6 + 1, randi() % 6 + 1]; var g := [randi() % 6 + 1, randi() % 6 + 1]; if g[0] + g[1] < 6: g[1] = randi() % 6 + 1
+	h.ui.rede(b.b.n, [["Du hast eine %d und eine %d. %s zeigt eine %d und lässt die Hand auf dem anderen Würfel." % [a[0], a[1], b.b.n.get_slice(" ", 0) if b.b.n.count(" ") == 0 else b.b.n, g[0]], ["Stehen lassen", func(): _aus(b, n, a, g, false)], ["Den kleineren neu werfen", func(): a[0 if a[0] < a[1] else 1] = randi() % 6 + 1; Ton.spiel("klapper_holz", 0.5, 0.7); _aus(b, n, a, g, false)], ["Unauffällig eine Sechs hindrehen", func(): a[0 if a[0] < a[1] else 1] = 6; _aus(b, n, a, g, true)]]])
 func _aus(b, n: int, a: Array, g: Array, falsch: bool) -> void:
 	h.partner = b; if falsch and randf() > 0.35 + 0.05 * int(S.att.geschick):
 		S.gold(-n); S.ruf(-3); h.ui.rede(b.b.n, ["Diese Sechs lag eben noch auf dem Bauch.", "Leute? LEUTE! Wir haben hier einen Künstler!"], func(_a): _schlaegerei(b)); return
@@ -946,7 +946,7 @@ func _schlaegerei(b) -> void:
 func _herr(b: Buerger, wer: Dictionary) -> void:
 	var r: Array = b.b.rede.duplicate(); if b.b.innen.art == "schlaf": h.ui.rede(b.b.n, [r[0]], Callable(), wer); return
 	var g := gem; var l := ["Was willst du?", ["Darf ich mich umsehen?", func(): h.ui.rede(b.b.n, ["Umsehen ja. Einstecken nein. Meine Wachen kennen den Unterschied, und sie erklären ihn mit Stangen."])], ["Wer sitzt da unten in der Zelle?", func(): h.ui.rede(b.b.n, ["Jemand, der meinen Wein verdünnt hat. Mit Wasser. WASSER."])]]
-	if int(S.d.ruf) >= 25 and not hid in g.get_or_add("gunst", []): l.append(["Man sagt, Ihr belohnt gute Taten.", func(): g.gunst.append(hid); h.ui.rede(b.b.n, ["Sagt man das? Dann muss ich wohl. Hier. Und erzähl es niemandem, sonst kommen die anderen Helden."], func(_a): S.gold(90); S.erfahrung(30); h.sichern())])
+	if int(S.d.ruf) >= 25 and not hid in g.get_or_add("gunst", []): l.append(["Man sagt, Ihr belohnt gute Taten.", func(): g.gunst.append(hid); h.ui.rede(b.b.n, ["Sagt man das? Dann muss ich wohl. Hier. Und erzähl es niemandem, sonst kommen die anderen Helden."], func(_a): S.fund(90); S.erfahrung(30); h.sichern())])
 	if S.sterne(zone) > 0: l.append(["Ich möchte mein Kopfgeld begleichen.", func(): h._busse(maxi(30, int(S.d.kopfgeld[Leute.tal(zone)])))])
 	l.append(["Ihr sitzt auf meinem Stuhl.", func(): S.ruf(-1); h.ui.rede(b.b.n, ["*Lange Stille.* Das hat zuletzt mein Bruder gesagt. Frag ihn, wie es lief. Er ist im Garten. Unter den Rosen."])]); l.append(["Ich gehe schon.", func(): pass]); h.ui.rede(b.b.n, r + [l], Callable(), wer)
 func _zelle() -> void:
