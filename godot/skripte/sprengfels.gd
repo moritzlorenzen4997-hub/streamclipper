@@ -33,7 +33,7 @@ static func takt(h_, dt: float) -> void:
 	for i in ORTE.size():
 		var d := Vector2(ORTE[i][0] - p.x, ORTE[i][1] - p.z).length()
 		if da.has(i):
-			if d > 260.0: da[i].queue_free(); da.erase(i); _gras(h_)
+			if d > 260.0 and da[i]._faellt.is_empty(): da[i].queue_free(); da.erase(i); _gras(h_)
 			else: da[i]._takt(dt, d)
 		elif d < 210.0: var n := Sprengfels.new(); n.h = h_; n.nr = i; da[i] = n; h_.add_child(n); n._anfang()
 static func _gras(h_) -> void:
@@ -60,13 +60,15 @@ func _bau_weiter() -> void:
 		for j in NY: for i in NX: var d := _form(o + Vector3(i, j, _k) * C); f[(_k * NY + j) * NX + i] = d; buf.set_voxel_f(d / C, i, j, _k, 1)
 		_k += 1
 	if _k < NX: return
-	fertig = true
-	for x in S.d.get("fels", {}).get(str(nr), []): _grab(Vector3(x[0], x[1], x[2]) + m, x[3])
+	fertig = true; _heil(); var alt: Array = S.d.get("fels", {}).get(str(nr), [])
+	for x in alt: _grab(Vector3(x[0], x[1], x[2]) + m, x[3])
+	if alt.size(): for x in 3: _halt(true)
 	for k in 3: for j in 2: for i in 3: _offen[Vector3i(i, j, k)] = true
 	_kristalle(); Navi.neu(m)
 func _takt(dt: float, d: float) -> void:
 	if not fertig: _bau_weiter(); return
 	if _offen.size(): var k: Vector3i = _offen.keys()[0]; _offen.erase(k); _netz(k)
+	if _faellt.size(): _sturz(dt)
 	if _statik > 0.0: _statik -= dt; if _statik <= 0.0: _halt()
 	_tipp -= dt; if d < 13.0 and _tipp <= 0.0 and not S.d.get("fels", {}).has(str(nr)): _tipp = 90.0; S.sag("Der Fels klingt hohl. Ein Zauberball oder ein paar kräftige Hiebe könnten ihn öffnen.")
 func _netz(k: Vector3i) -> void:
@@ -122,7 +124,7 @@ func _spreng(p: Vector3, r: float) -> bool:
 	var a := Vector3i((x[1] - Vector3.ONE * 2.0) / 16.0); var b := Vector3i((x[2] + Vector3.ONE * 2.0) / 16.0)
 	for k in range(maxi(0, a.z), mini(2, b.z) + 1): for j in range(maxi(0, a.y), mini(1, b.y) + 1): for i in range(maxi(0, a.x), mini(2, b.x) + 1): _offen[Vector3i(i, j, k)] = true
 	if r < 1.0: for k in _offen.keys(): _offen.erase(k); _netz(k)
-	var l: Array = S.d.get_or_add("fels", {}).get_or_add(str(nr), []); var q := p - m; l.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), snappedf(q.z, 0.1), snappedf(r, 0.05)]); if l.size() > 90: l.pop_front()
+	var l: Array = S.d.get_or_add("fels", {}).get_or_add(str(nr), []); var q := p - m; l.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), snappedf(q.z, 0.1), snappedf(r, 0.05)]); if l.size() > 400: l.pop_front()
 	h.fx("staub", p); if r >= 1.0: h.wetter._an(h.wetter._naechst("s", h.wetter.staub), p); h.wetter.truemmer(p, 0.0, Color(0.30, 0.28, 0.26)); Ton.bei("bruch_stein", p, 1.0)
 	for i in mini(7, int(r * 2.5)): _brocken(p + Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)) * r * 0.5, randf_range(0.10, 0.12 + 0.09 * r), p)
 	if randf() < 0.12 * r: S.nimm(["eisen", "kohle", "silber"][mini(2, int(randf() * 2.3))], 1)
@@ -149,24 +151,100 @@ func _brocken(p: Vector3, g: float, von: Vector3) -> void:
 			var s := SphereMesh.new(); s.radial_segments = 14; s.rings = 7; s.radius = 1.0; s.height = 2.0; var a := s.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; for k in v.size(): var z := v[k]; v[k] = z * (0.78 + 0.22 * sin(z.x * 5.0 + i * 2.0) * cos(z.z * 4.0 + i) + 0.1 * sin(z.y * 6.0))
 			a[Mesh.ARRAY_VERTEX] = v; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var st := SurfaceTool.new(); st.create_from(am, 0); st.generate_normals(); am = st.commit(); am.surface_set_material(0, _stoff()); _steine.append(am)
 	h.zerst._flieg({"mesh": _steine.pick_random(), "b": Basis(), "m": Vector3.ZERO, "hb": Vector3.ONE * 0.8, "teil": true}, Transform3D(Basis().scaled(Vector3.ONE * g), p), g, "stein", (p - von).normalized() * randf_range(2.0, 4.5) + Vector3(0, 2.4, 0), 12.0)
-# Was keine Verbindung zum Boden mehr hat, bricht herunter. Grob im doppelten Raster gerechnet
-func _halt() -> void:
-	var a := NX / 2; var b := NY / 2; var fe := PackedByteArray(); fe.resize(a * a * b); var st := PackedInt32Array()
-	for k in a: for j in b: for i in a:
-		var e := (k * b + j) * a + i; var v := (k * 2 * NY + j * 2) * NX + i * 2; if minf(f[v], f[v + 1]) < 0.0 or minf(f[v + NX], f[v + NX * NY]) < 0.0: fe[e] = 1; if j < 4: fe[e] = 2; st.append(e)
-	while st.size():
-		var e := st[st.size() - 1]; st.resize(st.size() - 1); var i := e % a; var j := (e / a) % b
-		if i > 0 and fe[e - 1] == 1: fe[e - 1] = 2; st.append(e - 1)
-		if i < a - 1 and fe[e + 1] == 1: fe[e + 1] = 2; st.append(e + 1)
-		if j > 0 and fe[e - a] == 1: fe[e - a] = 2; st.append(e - a)
-		if j < b - 1 and fe[e + a] == 1: fe[e + a] = 2; st.append(e + a)
-		if e >= a * b and fe[e - a * b] == 1: fe[e - a * b] = 2; st.append(e - a * b)
-		if e + a * b < fe.size() and fe[e + a * b] == 1: fe[e + a * b] = 2; st.append(e + a * b)
-	var n := 0
-	for e in fe.size(): if fe[e] == 1:
-		var i := (e % a) * 2; var j := ((e / a) % b) * 2; var k := (e / (a * b)) * 2; n += 1
-		for z in 2: for y in 2: for x in 2: f[((k + z) * NY + j + y) * NX + i + x] = 1.0; buf.set_voxel_f(2.0, i + x, j + y, k + z, 1)
-		_offen[Vector3i(i, j, k) / 16] = true; if n % 3 == 1 and n < 40: _brocken(o + Vector3(i, j, k) * C, randf_range(0.25, 0.5), o + Vector3(i, j + 3, k) * C)
-	if n: Ton.bei("bruch_stein", m, 1.0)
-	for k in _offen.keys(): if k.x > 2 or k.y > 1 or k.z > 2: _offen.erase(k)
+# ── Statik ──
+# Grob im doppelten Raster: Jede Zelle trägt nur, wenn sie überwiegend aus Stein ist. Seitwärts kostet, nach oben nicht.
+# Was gar nicht mehr hängt, viel weiter auskragt als im heilen Fels oder auf einem zu dünnen Stumpf steht, bricht als Ganzes ab.
+const KA := NX / 2
+const KB := NY / 2
+var _k0 := PackedFloat32Array()     # Wege im heilen Fels
+var _q0 := PackedInt32Array()       # tragender Querschnitt je Schicht im heilen Fels
+var _faellt := []
+func _zellen() -> PackedByteArray:   # 0 leer, 1 Rest, 2 tragend
+	var z := PackedByteArray(); z.resize(KA * KA * KB)
+	for k in KA: for j in KB:
+		var v := (k * 2 * NY + j * 2) * NX; var v1 := v + NX; var v2 := v + NX * NY; var v3 := v2 + NX; var e := (k * KB + j) * KA
+		for i in KA:
+			var x := i * 2; var n := int(f[v + x] < 0.0) + int(f[v + x + 1] < 0.0) + int(f[v1 + x] < 0.0) + int(f[v1 + x + 1] < 0.0) + int(f[v2 + x] < 0.0) + int(f[v2 + x + 1] < 0.0) + int(f[v3 + x] < 0.0) + int(f[v3 + x + 1] < 0.0)
+			if n: z[e + i] = 2 if n >= 4 else 1
+	return z
+func _wege(z: PackedByteArray) -> PackedFloat32Array:
+	var c := PackedFloat32Array(); c.resize(z.size()); c.fill(1e6); var eb := [[]]; var S_ := KA * KB
+	for k in KA: for i in KA: for j in 4: var e := (k * KB + j) * KA + i; if z[e] == 2 and (o.y + (j * 2 + 1) * C) < W.HL(o.x + (i * 2 + 1) * C, o.z + (k * 2 + 1) * C) + 1.1: c[e] = 0.0; eb[0].append(e)
+	# Kosten in halben Schritten: nach oben 0, seitwärts 1, nach unten 2
+	var w := 0
+	while w < eb.size():
+		var l: Array = eb[w]; var n := 0
+		while n < l.size():
+			var e: int = l[n]; n += 1; if c[e] < w: continue
+			var i := e % KA; var j := (e / KA) % KB; var k := e / S_
+			for x in [[j < KB - 1, e + KA, 0], [i > 0, e - 1, 1], [i < KA - 1, e + 1, 1], [k > 0, e - S_, 1], [k < KA - 1, e + S_, 1], [j > 0, e - KA, 2]]:
+				if not x[0]: continue
+				var q: int = x[1]; var d: float = w + x[2]
+				if z[q] == 2 and d < c[q]:
+					c[q] = d; while eb.size() <= int(d): eb.append([])
+					eb[int(d)].append(q)
+		w += 1
+	return c
+func _schnitt(z: PackedByteArray, c: PackedFloat32Array) -> PackedInt32Array:
+	var q := PackedInt32Array(); q.resize(KB)
+	for e in z.size(): if z[e] == 2 and c[e] < 1e6: q[(e / KA) % KB] += 1
+	return q
+func _heil() -> void: var z := _zellen(); _k0 = _wege(z); _q0 = _schnitt(z, _k0)
+func _halt(still := false) -> void:
+	var S_ := KA * KB; var ab := PackedByteArray(); ab.resize(KA * S_); var z := _zellen(); var c := _wege(z); var n := 0
+	for e in z.size(): if z[e] == 2 and (c[e] >= 1e6 or c[e] > _k0[e] * 1.5 + 3.0): ab[e] = 1; n += 1
+	# Schichten von unten: zu dünner Stumpf oder Schwerpunkt neben der Standfläche
+	var last := PackedInt32Array(); last.resize(KB + 1); var sx := PackedFloat32Array(); sx.resize(KB + 1); var sz := sx.duplicate(); var qn := PackedInt32Array(); qn.resize(KB); var qx := sx.duplicate(); var qz := sx.duplicate()
+	for e in z.size():
+		if z[e] != 2 or ab[e]: continue
+		var i := e % KA; var j := (e / KA) % KB; var k := e / S_; qn[j] += 1; qx[j] += i; qz[j] += k
+	for j in range(KB - 1, -1, -1): last[j] = last[j + 1] + qn[j]; sx[j] = sx[j + 1] + qx[j]; sz[j] = sz[j + 1] + qz[j]
+	for j in range(2, KB - 1):
+		var m_ := last[j + 1]; if m_ < 14 or qn[j] == 0 or o.y + j * 2 * C < m.y + 0.4: continue
+		var weg := Vector2(sx[j + 1] / m_ - qx[j] / qn[j], sz[j + 1] / m_ - qz[j] / qn[j]).length()
+		if qn[j] < _q0[j] * 0.30 or m_ > qn[j] * 16 or weg > sqrt(qn[j] / PI) * 1.1 + 1.6:
+			for e in z.size(): if z[e] == 2 and (e / KA) % KB > j and not ab[e]: ab[e] = 1; n += 1
+			break
+	# dünne Reste ohne tragenden Nachbarn gehen mit
+	for e in z.size():
+		if z[e] != 1: continue
+		var i := e % KA; var j := (e / KA) % KB; var k := e / S_; if o.y + (j * 2 + 1) * C < W.HL(o.x + (i * 2 + 1) * C, o.z + (k * 2 + 1) * C) + 0.9: continue
+		var gut := false
+		for x in [[j > 0, e - KA], [i > 0, e - 1], [i < KA - 1, e + 1], [k > 0, e - S_], [k < KA - 1, e + S_], [j < KB - 1, e + KA]]: if x[0] and z[x[1]] == 2 and not ab[x[1]]: gut = true; break
+		if not gut: ab[e] = 1; n += 1
+	if n == 0: return
+	# loses Stück herauslösen: als eigenes Netz, das mitsamt seiner Form fällt
+	var b = null; if not still: b = ClassDB.instantiate("VoxelBuffer"); b.create(NX, NY, NX); b.set_channel_depth(1, 2); b.fill_f(4.0, 1)
+	var hoch := 1e9; var mi := Vector3.ZERO; var l := []
+	for e in ab.size():
+		if not ab[e]: continue
+		var i := (e % KA) * 2; var j := ((e / KA) % KB) * 2; var k := (e / S_) * 2
+		for zz in 2: for y in 2: for x in 2:
+			var v := ((k + zz) * NY + j + y) * NX + i + x; if b: b.set_voxel_f(f[v] / C, i + x, j + y, k + zz, 1)
+			f[v] = maxf(f[v], 0.9); buf.set_voxel_f(f[v] / C, i + x, j + y, k + zz, 1)
+		for q in [Vector3i(i, j, k), Vector3i(i + 1, j + 1, k + 1), Vector3i(i - 1, j - 1, k - 1), Vector3i(i + 3, j + 3, k + 3)]: _offen[Vector3i(clampi(q.x / 16, 0, 2), clampi(q.y / 16, 0, 1), clampi(q.z / 16, 0, 2))] = true
+		var p := o + Vector3(i + 0.5, j, k + 0.5) * C; mi += p; l.append(p); var unter := e - KA
+		if j < 2 or not ab[unter]:
+			var y0 := j / 2 - 1; while y0 >= 0 and z[(e / S_ * KB + y0) * KA + e % KA] != 2: y0 -= 1
+			hoch = minf(hoch, p.y - maxf(W.HL(p.x, p.z), o.y + (y0 + 1) * 2 * C if y0 >= 0 else -1e9))
+	mi /= l.size(); Navi.neu(m); if still: return
+	for k in _offen.keys(): _offen.erase(k); _netz(k)
+	var kn := Node3D.new(); kn.position = mi; add_child(kn)
+	for k in 3: for j in 2: for i in 3:
+		var g := Vector3i(19, 19, 19); var t = ClassDB.instantiate("VoxelBuffer"); t.create(g.x, g.y, g.z); t.set_channel_depth(1, 2); t.fill_f(4.0, 1); var a := Vector3i(i, j, k) * 16 - Vector3i.ONE; t.copy_channel_from_area(b, a, a + g, Vector3i.ZERO, 1); var me = mesher.build_mesh(t, [stoff]); if me == null: continue
+		var q := MeshInstance3D.new(); q.mesh = me; q.scale = Vector3.ONE * C; q.position = o + Vector3(i, j, k) * 16.0 * C - mi; kn.add_child(q)
+	_faellt.append({"n": kn, "t": 0.0, "hoch": clampf(hoch, 0.0, 12.0), "l": l, "dr": Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.16}); Ton.bei("steinschlag", mi, 1.0); Ton.bei("knarren", mi, 0.7); h.fx("staub", mi)
+	h.held.wackel = maxf(h.held.wackel, 0.4)
+func _sturz(dt: float) -> void:
+	for x in _faellt.duplicate():
+		x.t += dt; var t: float = maxf(0.0, x.t - 0.12); var s := 4.9 * t * t; x.n.position.y += -(minf(s, x.hoch) - float(x.get("s", 0.0))); x["s"] = minf(s, x.hoch); var w: float = minf(1.0, t * 1.3); x.n.basis = Basis(Vector3.UP, 0.0) if w <= 0.0 else Basis((x.dr as Vector3).normalized(), 0.16 * w * w)
+		if s < x.hoch: continue
+		_faellt.erase(x); x.n.queue_free(); var l: Array = x.l; var gr := clampf(sqrt(l.size()) * 0.05, 0.15, 1.0); var mi: Vector3 = x.n.position
+		Ton.bei("einsturz" if l.size() > 30 else "bruch_stein", mi, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(1.5 * gr - h.held.position.distance_to(mi) / 40.0, 0.0, 1.2)); l.shuffle()
+		for q in l.slice(0, 4): h.wetter._an(h.wetter._naechst("s", h.wetter.staub), q - Vector3(0, x.hoch, 0))
+		for q in l.slice(0, mini(26, 3 + l.size() / 2)): _brocken(q - Vector3(0, x.hoch - 0.3, 0), randf_range(0.22, 0.62), mi - Vector3(0, 2, 0))
+		var ra := 0.0; for q in l: ra = maxf(ra, Vector2(q.x - mi.x, q.z - mi.z).length())
+		if l.size() > 6:
+			for w_ in h.wesen.duplicate(): if w_.lebt() and Vector2(w_.position.x - mi.x, w_.position.z - mi.z).length() < ra: w_.treffer(70.0 * gr + 20.0, mi, true, 1.0)
+			var hp: Vector3 = h.held.position; if l.any(func(q): return Vector2(q.x - hp.x, q.z - hp.z).length() < 0.8): h.held.schaden(12.0 + 30.0 * gr, mi, "", 2)
 static func raeumen() -> void: for n in da.values(): n.queue_free()

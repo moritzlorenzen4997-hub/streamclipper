@@ -15,7 +15,27 @@ func neu() -> void:
 	d = {"gold": 25, "xp": 0, "stufe": 1, "hp": 100.0, "mp": 60.0, "ruf": 0, "kopfgeld": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0, "H": 0}, "q": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0}, "n": {"E": 0, "B": 0, "D": 0, "S": 0, "F": 0}, "s": {}, "sn": {}, "n2": {}, "folge": "", "stoff": {"trank": 3, "eisen": 2, "holz": 2}, "figur": {"n": "Wanderer", "her": "", "umhang": 0, "flamme": 0, "gr": 1.0}, "att": {"kraft": 3, "geschick": 3, "zaeh": 3, "geist": 3, "glueck": 3}, "punkte": 0, "fp": 1, "koennen": {"bolzen": 1}, "zauber": ["bolzen", "", ""], "elem": {}, "ball": "", "wut": 0.0, "inv": [], "an": {}, "gilde": {}, "tal": [], "tot": {}, "pos": [], "stunde": 9.0, "tag": 1, "orte": [], "truhen": [], "kerker": [], "eier": [], "hund": false, "aushang": [], "lampen": [], "steine": [], "feuer": [], "bluete": [], "puppe": 0, "ende": 0, "gnade": 0, "getoetet": 0, "unschuldig": 0, "opt": d.get("opt", {"qual": -1, "ton": 1.0, "musik": 0.6, "stimme": true, "schreck": true, "unschaerfe": true, "fps": false})}
 	var w := Rpg.neu("waffe", "schatten", 1, 1); w.n = "Schattenklinge"; w.w = {}; w["id"] = "schatten"; d.inv.append(w); d.an["waffe"] = w.u; rechne()
 
-func gibt() -> bool: return FileAccess.file_exists(DATEI)
+# Vier Speicherplätze. Platz 1 sind die Dateien von früher, damit alte Spielstände bleiben, wo sie waren
+const PLAETZE := 4
+const ZULETZT := "user://platz.txt"
+var platz := 1
+func datei(n := 0) -> String: n = platz if n == 0 else n; return DATEI if n == 1 else "user://spielstand%d.json" % n
+func punktdatei(n := 0) -> String: n = platz if n == 0 else n; return PUNKT if n == 1 else "user://checkpoint%d.json" % n
+func gibt(n := 0) -> bool: return FileAccess.file_exists(datei(n))
+func setz_platz(n: int) -> void:
+	warte(); platz = clampi(n, 1, PLAETZE); var f := FileAccess.open(ZULETZT, FileAccess.WRITE)
+	if f: f.store_string(str(platz))
+# Beim Start: den zuletzt gespielten Platz, sonst den ersten belegten
+func zuletzt() -> void:
+	var n := int(FileAccess.get_file_as_string(ZULETZT)) if FileAccess.file_exists(ZULETZT) else 1; platz = clampi(n, 1, PLAETZE)
+	if not gibt(): for k in range(1, PLAETZE + 1): if gibt(k): platz = k; break
+func info(n: int) -> Dictionary:
+	if not gibt(n): return {}
+	if n == platz: warte()
+	var x = JSON.parse_string(FileAccess.get_file_as_string(datei(n))); if not x is Dictionary: return {"kaputt": true}
+	return {"name": x.get("figur", {}).get("n", "Wanderer"), "stufe": int(x.get("stufe", 1)), "tag": int(x.get("tag", 1)), "zeit": float(x.get("zeit", 0.0)), "pos": x.get("pos", []), "splitter": ZID.filter(func(z): return int(x.get("q", {}).get(z, 0)) >= 4).size(), "wann": FileAccess.get_modified_time(datei(n))}
+func loesche(n: int) -> void:
+	warte(); for f in [datei(n), punktdatei(n)]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
 # Das Schreiben auf den Handyspeicher kann stocken, darum im Nebenfaden und erst in eine Zweitdatei
 var _schreiber: Thread
 func speichern() -> void:
@@ -31,8 +51,8 @@ func _schreib() -> void:
 		_sperre.lock(); var t := _text; _text = ""; var pt := _ptext; _ptext = ""; if t == "" and pt == "": _schreibt = false
 		_sperre.unlock()
 		if t == "" and pt == "": return
-		if pt != "": _datei(PUNKT, pt)
-		if t != "": _datei(DATEI, t)
+		if pt != "": _datei(punktdatei(), pt)
+		if t != "": _datei(datei(), t)
 func _datei(n: String, t: String) -> void:
 	var f := FileAccess.open(n + ".neu", FileAccess.WRITE)
 	if f: f.store_string(t); f.close(); DirAccess.rename_absolute(n + ".neu", n)
@@ -42,18 +62,22 @@ func punkt() -> void:
 	_koenig()
 	d["punkt"] = [d.pos.duplicate(), int(d.tag)]; _sperre.lock(); _ptext = JSON.stringify(d); _sperre.unlock(); speichern()
 func punkt_laden() -> bool:
-	if not FileAccess.file_exists(PUNKT): return false
-	laden(PUNKT); speichern(); return true
+	if not FileAccess.file_exists(punktdatei()): return false
+	laden(punktdatei()); speichern(); return true
 func warte() -> void: if _schreiber: _schreiber.wait_to_finish(); _schreiber = null
 func _exit_tree() -> void: warte()
-func laden(datei := DATEI) -> void:
-	warte()
-	if not FileAccess.file_exists(datei): return
-	var x = JSON.parse_string(FileAccess.get_file_as_string(datei))
+var _da := false              # die Einstellungen gelten für alle Plätze: nur der erste Stand nach dem Start bringt sie mit
+func laden(quelle := "") -> void:
+	warte(); if quelle == "": quelle = datei()
+	if not FileAccess.file_exists(quelle): return
+	var x = JSON.parse_string(FileAccess.get_file_as_string(quelle))
 	if x is Dictionary:
 		neu()
 		var alt: bool = not x.has("inv"); if alt: d.inv = []; d.an = {}
+		var o: Dictionary = d.opt
 		for k in x: d[k] = x[k]
+		if _da: d.opt = o
+		_da = true
 		for k in ["kopfgeld", "q", "n"]:   # Spielstände von vor der Frostkrone
 			if not d[k].has("F"): d[k]["F"] = 0
 		if alt: _umzug(x)

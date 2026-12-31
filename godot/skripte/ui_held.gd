@@ -178,7 +178,7 @@ func _buch() -> void:
 		leer = false; var gold := ""; for a in d.aushang: if "a_" + str(a.id) == e.id: gold = ", %d Gold" % a.gold
 		_folge(_eintrag(v, e.n, e.t + gold, S.neben(e.id) == 2 or Neben.q.has(e.id) and Neben.bereit(e.id)), e.id)
 	if leer: St.text(v, "Gerade will niemand etwas von dir. Genieß es, das hält nie lange.", 19, St.TINTE)
-	St.titel(v, "Entdeckt", 26, St.TINTE2); St.text(v, "%d Orte, %d von 52 Geheimnissen, %d Truhen, %d von %d Verliesen bezwungen, %d Gegner und Unbeteiligte auf dem Gewissen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size(), Kerker.THEMA.size(), d.getoetet], 19, St.TINTE); var ko := 0; for q in d.kopfgeld: ko += int(d.kopfgeld[q])
+	St.titel(v, "Entdeckt", 26, St.TINTE2); St.text(v, "%d Orte, %d von 58 Geheimnissen, %d Truhen, %d von %d Verliesen bezwungen, %d Gegner und Unbeteiligte auf dem Gewissen" % [d.orte.size(), d.eier.size(), d.truhen.size(), d.kerker.size(), Kerker.THEMA.size(), d.getoetet], 19, St.TINTE); var ko := 0; for q in d.kopfgeld: ko += int(d.kopfgeld[q])
 	if ko > 0: St.text(v, "Kopfgeld insgesamt: %d Gold. Wachen verhaften dich. Zahlen kannst du bei ihnen oder bei einem Priester." % ko, 19, Color(0.62, 0.06, 0.03), "alegreya-700")
 func _eintrag(v: Control, n: String, t: String, fertig := false) -> HBoxContainer: var z := St.reihe(v, 8); var s := St.zeichen(z, "i_haken" if fertig else "i_auftrag", 24); s.modulate = Color(0.55, 0.36, 0.18); var q := St.spalte(z, -3); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.text(q, n, 21, St.TINTE2, "alegreya-700"); St.text(q, t, 18, St.TINTE); return z
 # Knopf neben einem Auftrag: diesem folgen Karte und Wegweiser

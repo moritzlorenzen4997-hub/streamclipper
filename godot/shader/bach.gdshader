@@ -1,0 +1,4 @@
+shader_type spatial;
+render_mode ambient_light_disabled, cull_disabled, depth_draw_never;
+uniform sampler2D normale : hint_normal, filter_linear_mipmap, repeat_enable; uniform vec3 farbe = vec3(0.10, 0.20, 0.19);
+void fragment() { vec2 u = UV * vec2(1.0, 0.45); vec3 n = texture(normale, u + vec2(0.0, -TIME * 0.16)).xyz * 2.0 - 1.0 + texture(normale, u * 1.9 + vec2(0.3, -TIME * 0.27)).xyz * 2.0 - 1.0; vec3 li = COLOR.rgb * COLOR.rgb * 4.0; float fr = pow(1.0 - abs(VIEW.y * 0.2 + dot(normalize(NORMAL), VIEW)) , 2.0); float gl = smoothstep(0.55, 1.1, n.x + n.y * 0.6); float rand = smoothstep(0.0, 0.14, UV.x) * smoothstep(1.0, 0.86, UV.x); NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(n.x, 0.0, n.y, 0.0)).xyz * 0.3); ALBEDO = farbe; EMISSION = li * (farbe + vec3(0.30, 0.36, 0.38) * (0.25 + fr) * (0.5 + 0.5 * n.y) + vec3(0.5) * gl); ROUGHNESS = 0.08; SPECULAR = 0.7; ALPHA = mix(0.35, 0.86, rand); }

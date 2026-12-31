@@ -22,15 +22,44 @@ func _init(u: Ui) -> void: ui = u; h = u.h
 func titelbild() -> void:
 	var c := Control.new(); ui.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.menue = c; c.set_meta("obj", self); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var g := Gradient.new(); g.colors = PackedColorArray([Color(0.02, 0.01, 0.03, 0.92), Color(0.02, 0.01, 0.03, 0.55), Color(0.02, 0.01, 0.04, 0)]); g.offsets = PackedFloat32Array([0.0, 0.42, 1.0]); var gt := GradientTexture2D.new(); gt.gradient = g; var tr := TextureRect.new(); tr.texture = gt; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; c.add_child(tr); tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := St.spalte(c, 10, 430); v.position = Vector2(64 + ui.hud.li, 0); v.size.y = ui.size.y; v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var l := St.text(v, "Schattenklinge", 82, Color(1.0, 0.86, 0.58), "grenze-700", false); l.add_theme_color_override("font_outline_color", Color(0.10, 0.03, 0.14, 0.9)); l.add_theme_constant_override("outline_size", 14); St.linie(v); St.text(v, "Vier Täler. Eine Klinge, die flüstert.", 23, St.PAPIER, "alegreya-500i"); var abst := Control.new(); abst.custom_minimum_size.y = 10; v.add_child(abst); var t := St.spalte(v, 10); _titeltasten(t)
+	var l := St.text(v, "Schattenklinge", 82, Color(1.0, 0.86, 0.58), "grenze-700", false); l.add_theme_color_override("font_outline_color", Color(0.10, 0.03, 0.14, 0.9)); l.add_theme_constant_override("outline_size", 14); St.linie(v); St.text(v, "Fünf Länder. Eine Klinge, die flüstert.", 23, St.PAPIER, "alegreya-500i"); var abst := Control.new(); abst.custom_minimum_size.y = 10; v.add_child(abst); var t := St.spalte(v, 10); _titeltasten(t)
+func _gr(b: Button, br := 400.0, ho := 60.0) -> Button: b.custom_minimum_size = Vector2(br, ho); b.add_theme_font_size_override("font_size", 25 if br > 200.0 else 20); return b
 func _titeltasten(t: Control) -> void:
-	St.leeren(t); var da := S.gibt(); var gr := func(b: Button): b.custom_minimum_size = Vector2(400, 64); b.add_theme_font_size_override("font_size", 25)
-	if da: var f: Dictionary = S.d.figur; gr.call(St.taste(t, "Weiterspielen", func(): h.beginne(false), true, "i_flamme")); St.text(t, "%s, Stufe %d, Tag %d" % [f.get("n", "Wanderer"), S.d.stufe, S.d.tag], 18, St.MATT)
-	gr.call(St.taste(t, "Neues Spiel", func():
-		if not da: _neu(); return
-		St.leeren(t); St.text(t, "Der alte Spielstand wird überschrieben. %s hätte dazu sicher eine Meinung." % S.d.figur.get("n", "Der Wanderer"), 20); gr.call(St.taste(t, "Ja, neu beginnen", _neu)); gr.call(St.taste(t, "Zurück", func(): _titeltasten(t))), true, "i_held"))
-
-func _neu() -> void: ui.erstellung(func(): h.beginne(true, true))
+	St.leeren(t); var da := S.gibt(); var frei := 0; var viele := 0
+	for n in range(1, S.PLAETZE + 1):
+		if S.gibt(n): viele += 1
+		elif frei == 0: frei = n
+	if da: var f: Dictionary = S.d.figur; _gr(St.taste(t, "Weiterspielen", func(): h.beginne(false), true, "i_flamme")); St.text(t, "Platz %d: %s, Stufe %d, Tag %d" % [S.platz, f.get("n", "Wanderer"), S.d.stufe, S.d.tag], 18, St.MATT)
+	if viele > 0: _gr(St.taste(t, "Spielstände", func(): Ton.spiel("ui"); _plaetze(t, false)))
+	_gr(St.taste(t, "Neues Spiel", func():
+		if viele == 0: _neu(1)
+		else: Ton.spiel("ui"); _plaetze(t, true), true, "i_held"))
+	_gr(St.taste(t, "Welt ansehen", func(): Ton.spiel("ui"); load("res://skripte/betrachter.gd").new(h).auf(), true, "i_karte"))
+# Die vier Speicherplätze: zum Weiterspielen oder um dort neu zu beginnen
+func _plaetze(t: Control, neu: bool) -> void:
+	St.leeren(t); St.titel(t, "Wo soll die neue Reise liegen?" if neu else "Welche Reise?", 28)
+	for n in range(1, S.PLAETZE + 1):
+		var i: Dictionary = S.info(n); var r := St.reihe(t, 8); var tx := "%d   Leer" % n
+		if i.has("kaputt"): tx = "%d   Nicht lesbar" % n
+		elif not i.is_empty(): tx = "%d   %s, Stufe %d" % [n, i.name, i.stufe]
+		var b := _gr(St.taste(r, tx, func(): _nimm(t, n, neu, i), neu or not (i.is_empty() or i.has("kaputt"))), 400.0, 58.0); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true
+		if i.has("name"): var z := int(i.zeit / 60.0); St.text(r, "Tag %d, %s\n%s" % [i.tag, "%d von 5 Splittern" % i.splitter, "%d:%02d Stunden gespielt" % [z / 60, z % 60] if z > 0 else "Spielzeit unbekannt"], 16, St.MATT, "", false).custom_minimum_size.x = 176
+		if not neu and not i.is_empty(): _gr(St.taste(r, "Löschen", func(): _loesche(t, n, i)), 110.0, 58.0)
+	_gr(St.taste(t, "Zurück", func(): Ton.spiel("ui"); _titeltasten(t)), 220.0, 50.0)
+func _frage(t: Control, text: String, ja: String, f: Callable, zurueck: Callable) -> void:
+	St.leeren(t); St.text(t, text, 21); _gr(St.taste(t, ja, f)); _gr(St.taste(t, "Zurück", func(): Ton.spiel("ui"); zurueck.call()))
+func _nimm(t: Control, n: int, neu: bool, i: Dictionary) -> void:
+	Ton.spiel("ui")
+	if not neu: S.setz_platz(n); S.laden(); h.beginne(false)
+	elif i.is_empty(): _neu(n)
+	else: _frage(t, "Auf Platz %d liegt schon %s. Diese Reise wird überschrieben." % [n, "die Reise von %s" % i.name if i.has("name") else "ein unlesbarer Spielstand"], "Ja, hier neu beginnen", func(): _neu(n), func(): _plaetze(t, true))
+func _loesche(t: Control, n: int, i: Dictionary) -> void:
+	Ton.spiel("ui"); _frage(t, "Die Reise von %s auf Platz %d endgültig löschen?" % [i.get("name", "Unbekannt"), n], "Ja, löschen", func():
+		S.loesche(n); if n == S.platz: S.zuletzt(); S.neu(); S.laden()
+		if range(1, S.PLAETZE + 1).any(func(k): return S.gibt(k)): _plaetze(t, false)
+		else: _titeltasten(t), func(): _plaetze(t, false))
+# Erst wenn die Figur fertig ist, wechselt der Platz: Wer die Erstellung abbricht, verliert nichts
+func _neu(n: int) -> void: ui.erstellung(func(): S.loesche(n); S.setz_platz(n); h.beginne(true, true))
 
 # ── Erstellung ──
 func auf(f: Callable) -> void:

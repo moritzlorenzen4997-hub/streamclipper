@@ -629,6 +629,22 @@ def _():
         leg(y, x, t, 0.75 if ein else 1.0)
     return tp(y, 4200) * huell(3.8, 0.01, 0.3)
 
+@klang("schwarm", 0.7)
+def _():   # Fledermäuse: Flattern und hohe Rufe, die vorüberziehen
+    d = 2.6; y = np.zeros(N(d))
+    for i in range(170):
+        t = float(np.clip(R.normal(1.0, 0.42), 0.05, 2.35)); n = tp(rausch(0.06), U(900, 2600)) * huell(0.06, 0.008, 0.04); leg(y, n, t, U(0.3, 1.0))
+    for i in range(34):
+        t = float(np.clip(R.normal(1.0, 0.45), 0.05, 2.3)); k = 0.045; tt = np.arange(N(k)) / SR; f = U(3800, 6200); leg(y, np.sin(2 * np.pi * (f * tt - f * 4.5 * tt ** 2)) * huell(k, 0.004, 0.03), t, U(0.05, 0.16))
+    return hall(y, 1.8, 0.4, 5000)[:N(3.2)] * huell(3.2, 0.05, 0.9)
+
+@schleife("summen", -21)
+def _():   # Truhe hinter der Wand: gläserner, schwebender Akkord, 8 s ohne Naht
+    s = 8.0; t = np.arange(N(s)) / SR; y = np.zeros(N(s))
+    for f, v, w in [(220.0, 1.0, 2), (329.625, 0.7, 3), (440.0, 0.55, 5), (554.375, 0.35, 4), (880.0, 0.16, 7), (1318.5, 0.10, 6)]:
+        f = round(f * s) / s; y += v * np.sin(2 * np.pi * f * t) * (0.62 + 0.38 * np.sin(2 * np.pi * w / s * t + f)) + v * 0.5 * np.sin(2 * np.pi * (f + 3 / s) * t)
+    return y
+
 @schleife("herz", -19)
 def _():
     s = 0.86 * 4; y = np.zeros(N(s))
@@ -1274,6 +1290,97 @@ def _():
     st.melodie("horn", i_horn, "D5:4 | E5:4 | C#5:4 | A4:2 C#5:2 |", 32, 0.3, 0.15)
     return {"basis": st.misch(["ost", "tr"], 1.3, 0.2, 5000), "voll": st.misch(["horn", "chor", "hoch", "tr2"], 1.8, 0.28, 5000)}
 
+def rueck(x, an=1.4):
+    """Rückwärts anschwellend und abrupt weg."""
+    y = np.asarray(x)[::-1].copy(); return y * np.linspace(0, 1, len(y)) ** an
+
+@stueck("G")
+def _():
+    # Grusel: kaum Harmonie, reibende Halbtöne, ein Herzschlag, verstimmte Spieluhr, etwas atmet hinter der Wand
+    st = Stueck(46, 4, 20)
+    for t in range(0, 20, 2):
+        g = [38, 38, 37, 38, 36, 38, 39, 38, 37, 38][t // 2]
+        flaeche(st, "drone", [g, g + 6 if t % 4 else g + 7], t, 2, 0.17, hell=420, an=3.0, ab=3.0)
+        flaeche(st, "reib", [g + 24, g + 25], t, 2, 0.030 + 0.012 * (t % 4 == 2), hell=1500, an=4.0, ab=2.5)
+        flaeche(st, "chor", [g + 12, g + 13] if t % 6 == 4 else [g + 12], t, 2, 0.085, "chor", vokal="o", an=3.2)
+    for t in range(20):
+        if t % 5 != 4: st.note("puls", trommel(41, 1.4, 0.10), t, 0, 0.42); st.note("puls", trommel(39, 1.2, 0.08), t, 0.42, 0.26)
+        if t % 4 == 3: st.note("puls", rueck(streich(round(hz(62 + t % 3), 2), 4.2, 0.4, 2600, 0.3)), t, 0.4, 0.055, 0.6 if t % 8 == 3 else -0.6)
+        if t % 3 == 1: st.note("fern", metall(U(210, 330), 2.6), t, U(0, 3), 0.035, U(-0.9, 0.9))
+        if t % 5 == 2: st.note("fern", blase(U(900, 1500), 0.05), t, U(0, 3), 0.10, U(-0.8, 0.8))
+    for t, l in [(1, "D5 Eb5 A4"), (5, "F5 E5 Ab4"), (9, "D5 Eb5 Bb5 A5"), (14, "C#5 D5 Ab4"), (17, "D5 Eb5 A4")]:
+        for i, n in enumerate(l.split()): st.note("uhr", spieluhr(round(hz(n) * U(0.985, 1.012), 2), 2.6, U(-0.02, 0.02)), t, i * 1.0 + (0.35 if i == 2 else 0), 0.20, U(-0.5, 0.5), 0.05)
+    st.melodie("solo", i_cello, "-:4 | -:4 | D3:3 Eb3:1 | D3:4 | -:4 | -:4 | Ab2:4 | A2:3 -:1 | -:4 | F3:2 E3:2 | Eb3:4 | -:4 | -:4 | D3:4 | C#3:3 C3:1 | B2:4 | -:4 | -:4 | Eb3:4 | D3:4 |", 0, 0.34, 0.2, 1.05)
+    for t in (3, 11, 16): st.note("solo", stachel(U(780, 1100), 3.0, 0.90, 1.2), t, 0.5, 0.045, U(-0.7, 0.7))
+    return {"basis": st.misch(["drone", "reib", "chor", "puls", "fern"], 5.0, 0.5, 2600), "melodie": st.misch(["uhr", "solo"], 5.0, 0.55, 3600)}
+
+@stueck("V")
+def _():
+    # Gruft und Verlies: tiefer Männerchor, Glocke, schleifende Streicher
+    st = Stueck(54, 3, 28)
+    akk = "Dm Dm Eb Dm Gm Dm Bb A Dm Dm Eb Dm Bb Gm A A Dm Eb Dm Dm Gm Eb Bb A Dm Eb A Dm".split()
+    for t, name in enumerate(akk):
+        a = akkord(name); g = a[0] - 12 if a[0] - 12 >= 36 else a[0]
+        flaeche(st, "maenner", [g, g + 7, a[1]], t, 1, 0.115, "chor", vokal="o" if t % 4 else "u", an=1.1)
+        if t % 2 == 0: flaeche(st, "tief", [g - 12 if g >= 40 else g, g], t, 2, 0.12, hell=520, an=1.6, ab=1.4)
+        if t % 4 == 0: st.note("glocke", glocke(hz("D3"), 7.0), t, 0, 0.20, -0.3); st.note("tr", trommel(40, 1.8, 0.2), t, 0, 0.42)
+        if t % 4 == 2: st.note("tr", trommel(44, 1.3, 0.15), t, 0, 0.22); st.note("tr", metall(260, 2.0), t, 1.4, 0.03, 0.7)
+    for t in range(1, 28, 3): st.note("schleif", streich(round(hz([69, 70, 68, 69, 74, 70, 68, 69, 67][t // 3]) , 2), 4.6, 2.2, 2300, 1.8), t, 0, 0.048, 0.7 if t % 2 else -0.7)
+    st.melodie("solo", i_cello, "D4:3 | F4:2 E4:1 | Eb4:3 | D4:3 | Bb3:2 A3:1 | F3:3 | D3:2 F3:1 | E3:3 |", 8, 0.30, 0.15, 1.05)
+    st.melodie("solo", i_cello, "G3:3 | Bb3:2 G3:1 | F3:3 | E3:3 | D3:3 | Eb3:2 G3:1 | C#3:3 | D3:3 |", 20, 0.32, -0.1, 1.05)
+    for t, n in [(4, "D5"), (12, "Bb4"), (16, "D5"), (17, "Eb5"), (24, "A4")]: st.note("solo", spieluhr(round(hz(n), 2), 2.8, 0.012), t, 0.5, 0.17, 0.4)
+    return {"basis": st.misch(["maenner", "tief", "glocke", "tr", "schleif"], 4.6, 0.5, 3000), "melodie": st.misch(["solo"], 4.4, 0.5, 3800)}
+
+@stueck("R")
+def _():
+    # Blumengrotte: Harfe in Wellen, warme Flächen, Celesta wie Tropfen, eine Flöte mit viel Raum
+    st = Stueck(58, 4, 24)
+    akk = "Dmaj7 A Bm7 Gmaj7 D A Gmaj7 A Bm7 Em7 A D Gmaj7 D Em7 A Dmaj7 Bm7 Gmaj7 A Em7 Gmaj7 D D".split()
+    for t, name in enumerate(akk):
+        a = akkord(name); f = [a[0], a[2], a[0] + 12, a[1] + 12, a[2] + 12, a[0] + 24, a[2] + 12, a[1] + 12]
+        for i, m in enumerate(f): st.note("harfe", i_harfe(hz(m), 1), t, i * 0.5 + 0.02 * i, 0.26 if i % 4 == 0 else 0.17, -0.5 + i * 0.14, 0.015)
+        flaeche(st, "warm", [a[0], a[2], a[1] + 12], t, 1, 0.085, hell=1200, an=1.4, ab=1.2); flaeche(st, "chor", [a[0] + 12, a[2] + 12], t, 1, 0.055, "chor", vokal="u", an=1.6)
+        st.note("tief", zupf(round(hz(a[0] - 12), 2), 3.4, 700, 3.4, 0.3), t, 0, 0.42)
+        if t % 2: st.note("tropf", i_celesta(hz([a[2], a[0], a[1]][t % 3] + 36), 1), t, U(0.5, 3.4), 0.085, U(-0.8, 0.8), 0.05)
+    st.melodie("floete", i_floete, "-:4 | -:4 | F#5:3 E5:1 | D5:4 | -:2 A4:2 | C#5:2 E5:2 | F#5:3 G5:1 | E5:4 | D5:2 F#5:2 | G5:3 F#5:1 | E5:2 C#5:2 | D5:4 | B4:2 D5:2 | F#5:3 A5:1 | G5:2 E5:2 | E5:4 | -:4 | D5:2 F#5:2 | B5:3 A5:1 | A5:4 | G5:2 E5:2 | D5:2 B4:2 | D5:4 | -:4 |", 0, 0.27, 0.2, 1.02)
+    st.melodie("cel", i_celesta, "-:4 | A5:2 E5:2 | -:4 | B5:1 A5:1 F#5:2 | -:4 | -:4 | -:4 | C#6:2 A5:2 | -:4 | -:4 | -:4 | A5:1 F#5:1 D6:2 | -:4 | -:4 | -:4 | C#6:4 | F#6:2 D6:2 | -:4 | -:4 | E6:2 C#6:2 | -:4 | B5:2 F#5:2 | A5:4 | -:4 |", 0, 0.15, -0.4)
+    return {"basis": st.misch(["harfe", "warm", "chor", "tief", "tropf"], 3.8, 0.46), "melodie": st.misch(["floete", "cel"], 4.0, 0.5)}
+
+@stueck("L")
+def _():
+    # Hauptthema: Ladebild und Titel. Ruhige Laute, dann Streicher und Horn
+    st = Stueck(76, 3, 32)
+    akk = "Dm Bb F C Dm Gm A A Dm Bb F C Gm Bb A Dm Bb F Gm Dm Bb F C C Dm Bb F C Gm A Dm Dm".split()
+    for t, name in enumerate(akk):
+        a = akkord(name)
+        for i, m in enumerate([a[0], a[2], a[0] + 12, a[1] + 12, a[0] + 12, a[2]]): st.note("laute", zupf(round(hz(m), 2), 2.4, 2500, 2.4), t, i * 0.5, 0.36 if i == 0 else 0.23, -0.3)
+        st.note("bass", zupf(round(hz(a[0] - 12), 2), 2.6, 800, 2.6, 0.3), t, 0, 0.5)
+        flaeche(st, "streich", [a[0], a[2], a[1] + 12], t, 1, 0.06 if t < 8 else 0.10, hell=1700, an=0.7)
+        if t >= 16: st.note("tr", trommel(52, 1.2, 0.4), t, 0, 0.26); st.note("tr", trommel(70, 0.7, 0.4), t, 2, 0.12, 0.2)
+        if t >= 16: flaeche(st, "chor", [a[0] + 12, a[1] + 12], t, 1, 0.075, "chor", vokal="a", an=0.8)
+    T = "D5:2 E5:1 | F5:2 D5:1 | C5:2 A4:1 | G4:3 | A4:2 D5:1 | Bb4:1 A4:1 G4:1 | A4:3 | C#5:3 | D5:2 E5:1 | F5:2 G5:1 | A5:2 F5:1 | G5:3 | Bb5:1 A5:1 G5:1 | F5:2 D5:1 | E5:2 C#5:1 | D5:3 |"
+    st.melodie("floete", i_floete, T, 0, 0.27, 0.25); st.melodie("horn", i_horn, "F4:2 Bb4:1 | A4:3 | G4:2 Bb4:1 | A4:3 | D5:2 Bb4:1 | C5:2 A4:1 | G4:3 | E4:3 | D5:2 F4:1 | F4:3 | A4:2 C5:1 | G4:3 | Bb4:2 G4:1 | A4:3 | D4:3 | D4:3 |", 16, 0.28, -0.15)
+    st.melodie("floete", i_floete, "D5:2 E5:1 | F5:2 G5:1 | A5:2 F5:1 | G5:3 | Bb5:1 A5:1 G5:1 | E5:2 C#5:1 | D5:3 | -:3 |", 24, 0.27, 0.25)
+    return {"basis": st.misch(["laute", "bass", "streich", "tr", "chor"], 2.6, 0.36), "melodie": st.misch(["floete", "horn"], 3.0, 0.42)}
+
+@stueck("I")
+def _():
+    # Vorspann: erst fast nichts, dann Nacht, Bruch, Aufbruch. 26 Takte zu 4 Schlägen, 66 bpm = 94 s
+    st = Stueck(66, 4, 26)
+    akk = "Dm Dm Bb Gm Dm Dm Bb A Dm Eb Dm A Eb Dm Bb A Gm Dm Bb F Gm Bb C C Dm Dm".split()
+    for t, name in enumerate(akk):
+        a = akkord(name); g = a[0] - 12 if a[0] - 12 >= 36 else a[0]; stark = 0.6 if t < 8 else 0.9 if t < 16 else 1.15
+        flaeche(st, "tief", [g, g + 7], t, 1, 0.12 * stark, hell=700, an=1.2); flaeche(st, "chor", [a[0] + 12, a[1] + 12] if t >= 16 else [a[0], a[2]], t, 1, 0.09 * stark, "chor", vokal="u" if t < 8 else "o" if t < 16 else "a", an=1.1)
+        if 8 <= t < 16: st.note("tr", trommel(46, 1.6, 0.4), t, 0, 0.40); st.note("tr", trommel(46, 1.2, 0.3), t, 2.5, 0.22)
+        if t >= 16:
+            for i, m in enumerate([a[0], a[2], a[0] + 12, a[1] + 12, a[2] + 12, a[1] + 12, a[0] + 12, a[2]]): st.note("laute", i_harfe(hz(m), 1), t, i * 0.5, 0.22 if i % 4 else 0.32, -0.3 + i * 0.08)
+            st.note("tr", trommel(55, 1.2, 0.6), t, 0, 0.32); st.note("tr", trommel(74, 0.7, 0.6), t, 2, 0.18, 0.2)
+    st.note("tr", donner_nah(5.0, 1), 12, 0, 0.34)
+    st.melodie("uhr", i_spieluhr, "-:4 | D5:1 A5:1 F5:2 | -:4 | Bb5:1 A5:1 G5:2 | -:4 | D5:1 A5:1 F5:2 | -:4 | C#5:4 |", 0, 0.24, 0.3)
+    st.melodie("solo", i_cello, "D3:4 | Bb3:3 A3:1 | A3:4 | E3:4 | G3:3 Bb3:1 | F3:4 | D3:4 | C#3:4 |", 8, 0.34, -0.1, 1.05)
+    st.melodie("horn", i_horn, "Bb4:3 A4:1 | F4:2 A4:2 | D5:3 C5:1 | A4:4 | Bb4:2 D5:2 | F5:3 D5:1 | E5:4 | G5:2 E5:2 | D5:4 | -:4 |", 16, 0.32, 0.1)
+    return {"basis": st.misch(["tief", "chor", "tr", "laute"], 3.6, 0.42), "melodie": st.misch(["uhr", "solo", "horn"], 3.6, 0.46)}
+
 # ───────────────────────── Ausgabe ─────────────────────────
 def schreibe(name, x, q):
     pfad = os.path.join(ZIEL, name + ".ogg")
@@ -1314,7 +1421,7 @@ def mach_musik(name):
     k = list(d)
     summe = d[k[0]] + d[k[1]]
     # gemeinsamer Faktor: Verhältnis der Schichten bleibt, die Summe übersteuert nicht
-    ziel = {"kampf": -16.0, "D": -20.0, "K": -20.0, "S": -17.5}.get(name, -19.0)
+    ziel = {"kampf": -16.0, "D": -20.0, "K": -20.0, "G": -19.5, "V": -19.5, "R": -20.5, "S": -17.5}.get(name, -19.0)
     g = 10 ** (ziel / 20) / np.sqrt(np.mean(summe ** 2))
     g = min(g, 1.25 / np.abs(summe).max())
     for s in k:

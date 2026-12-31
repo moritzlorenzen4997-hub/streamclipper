@@ -74,6 +74,7 @@ func _boden() -> void:
 	if st in ["sprung", "satz"]: st = "frei"; t = 0.0
 # Sprung über das, was in Richtung v im Weg steht; false = nichts da oder zu hoch
 func _huepf(v: Vector3) -> bool:
+	if W.kerker is Riesenhoehle: return not (fluch > 0.0 and tempo < 2.0) and W.kerker.kante(self, v)
 	if W.kerker or schwimmt or fluch > 0.0 and tempo < 2.0: return false
 	var y := W.HL(position.x, position.z); var weit := 0.50 + tempo * 0.09; var oben := 0.0; var da := false; var s := 0.30
 	while s < 4.0:

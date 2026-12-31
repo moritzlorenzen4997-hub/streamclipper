@@ -46,22 +46,24 @@ var wetter: Wetter
 var stimmung: Stimmung
 var zeit := 0.0
 var zauber: Zauber
+var grenze: Grenznebel
+var film                    # Vorspann oder Rundflug, solange einer läuft
 
 func _ready() -> void:
 	randomize(); get_tree().set_auto_accept_quit(true); get_tree().quit_on_go_back = false
-	if S.gibt(): S.laden()
+	S.zuletzt(); if S.gibt(): S.laden()
+	S._da = true
 	var q := int(S.d.opt.qual); auto_qual = q < 0
 	if q < 0: q = 1
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); unsch = ColorRect.new(); unsch.mouse_filter = Control.MOUSE_FILTER_IGNORE; var um := ShaderMaterial.new(); um.shader = load("res://shader/unschaerfe.gdshader"); unsch.material = um; unsch.visible = false; cl.add_child(unsch); rand = ColorRect.new(); rand.mouse_filter = Control.MOUSE_FILTER_IGNORE; var rm := ShaderMaterial.new(); rm.shader = load("res://shader/rand.gdshader"); rand.material = rm; cl.add_child(rand); rand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); unsch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var c2 := CanvasLayer.new(); c2.layer = 1; add_child(c2); ui = Ui.new(self); c2.add_child(ui); set_process(false)
-	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); print("SK Erweiterungen: Effekseer ", not Efk.sender.is_empty(), ", Voxel ", Sprengfels.moeglich()); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); zuege = Zuege.new(self); add_child(zuege); Glanz.ebene(zuege); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.queue_free(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
+	print("SK lade"); await _laden(c2); print("SK Figuren da"); u = load("res://skripte/umwelt.gd").new(); add_child(u); u.aufbau(q); held = Held.new(self); add_child(held); u.kam = held.kam; lose = Lose.new(self); zerst = Zerstoer.new(self); vorbei = Vorbei.new(self); add_child(lose); held.kam.make_current(); _bereite(); u.stunde = float(S.d.stunde); wetter = Wetter.new(self); add_child(wetter); stimmung = Stimmung.new(self); add_child(stimmung); Tod.boss_ruf = _zeitlupe; beg = Begegnungen.new(self); add_child(beg); grenze = Grenznebel.new(self); add_child(grenze); zauber = Zauber.new(self); add_child(zauber); Efk.lade(self); print("SK Erweiterungen: Effekseer ", not Efk.sender.is_empty(), ", Voxel ", Sprengfels.moeglich()); ball = Ball.new(self); add_child(ball); glanz = Glanz.new(self); add_child(glanz); zuege = Zuege.new(self); add_child(zuege); Glanz.ebene(zuege); Glanz.ebene(zauber); Glanz.ebene(ball); Glanz.ebene(wetter); add_child(zerst); print("SK Rundgang"); await _rundgang(); _lade.weg(); set_process(true); bereit = true; Netz.anbinden(self); titel(); print("SK bereit ", RenderingServer.get_video_adapter_name(), " ", RenderingServer.get_current_rendering_method(), " Stufe ", u.qual)
 
 var bereit := false
 var _lade: Control
 func _laden(c: Node) -> void:
 	# alle Figuren und Klänge vorab laden, damit es unterwegs nicht hakt
-	_lade = ColorRect.new(); _lade.color = Color(0.03, 0.025, 0.05); c.add_child(_lade); _lade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var v := VBoxContainer.new(); _lade.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BOTH; v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var l := Label.new(); l.text = "Schattenklinge"; l.add_theme_font_override("font", ui.f1); l.add_theme_font_size_override("font_size", 70); l.add_theme_color_override("font_color", ui.GOLD); v.add_child(l); var b := ProgressBar.new(); b.custom_minimum_size = Vector2(420, 8); b.show_percentage = false; v.add_child(b)
+	Ton.lied("L"); _lade = load("res://skripte/ladebild.gd").new(); c.add_child(_lade); await get_tree().process_frame; var b: Range = _lade.balken
 	var n := ["alt/held", "alt/golem", "alt/ranke", "alt/rankenmutter", "alt/skelett", "alt/skelett2", "alt/skelett3", "alt/gloeckner"]
 	for x in Leute.L: if not ("menschen/" + x.m) in n: n.append("menschen/" + x.m)
 	for x in Wesen.ART.values(): for m in x.m: if not m in n: n.append(m)
@@ -69,7 +71,7 @@ func _laden(c: Node) -> void:
 	for i in n.size():
 		if not Figur.lager.has(n[i]): Figur.lager[n[i]] = load("res://assets/" + n[i] + ".gltf")
 		Figur.neu(n[i]).free()
-		if i % 3 == 0: b.value = 100.0 * i / n.size(); await get_tree().process_frame
+		if i % 3 == 0: b.value = 40.0 * i / n.size(); await get_tree().process_frame
 	var hand := []; for x in ResourceLoader.list_directory("res://assets/dinge"): var k := x.get_basename(); if x.ends_with(".gltf") and (k.begins_with("w_") or k.begins_with("schild_") or k.begins_with("zeug_")): hand.append(k)
 	for i in hand.size(): Figur.ding(hand[i]); if i % 3 == 0: await get_tree().process_frame
 	Ton.vorladen()
@@ -79,12 +81,12 @@ func _rundgang() -> void:
 	var ab := Vector2(S.d.pos[0], S.d.pos[1]) if S.d.has("pos") and S.d.pos is Array and S.d.pos.size() > 1 else Vector2(W.dorf("E").v[0], W.dorf("E").v[1])
 	for z in W.orte_(): if Vector2(z.v[0], z.v[1]).distance_to(ab) < W.NETZ_AN: W._netz(z); await get_tree().process_frame
 	for z in W.orte_(): _umkreis(z)
-	Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: ProgressBar = _lade.get_child(0).get_child(1); var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
+	Engine.max_fps = 0; var kopf := DisplayServer.get_name() == "headless"; var bal: Range = _lade.balken; var schau := Node3D.new(); add_child(schau); var l := []; var n := Figur.lager.keys()
 	if not kopf:
 		held.setz(_platz(Vector3(14, 0, 26))); var p := held.position; var i := 0
 		for x in n:
 			var f := Figur.neu(x); schau.add_child(f); f.position = p + Vector3((i % 9 - 4) * 1.1, 0, 5.0 + i / 9 * 1.6); f.position.y = W.H(f.position.x, f.position.z); f.spiel("steh"); f.schritt(0.1); l.append(f); i += 1
-			if i % 6 == 0: bal.value = 100.0 * i / n.size() * 0.5; await get_tree().process_frame
+			if i % 6 == 0: bal.value = 45.0 + 30.0 * i / n.size(); await get_tree().process_frame
 		# alle Schriftzeichen der Meldungen einmal zeichnen: sonst rechnet sie das Handy erst im Moment des Sieges
 		var ab_ := "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789+-.,:!?/%()„“‘’ "
 		var sch := Control.new(); ui.add_child(sch); ui.move_child(sch, 0)
@@ -104,7 +106,7 @@ func _rundgang() -> void:
 		for o in orte:
 			held.setz(_platz(o[0]) if o[0].z != 26 else p); held.kyaw = PI if o[0].z == 26 else 0.6; u.stunde = o[1]; u.regen = 0.5; W.flut = 0.0; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false}
 			held.kd = 4.0; u.schritt(0.02, held.position); u.sofort(held.position); for k in 4: held.schritt(0.02, leer); u.schritt(0.02, held.position); wetter.schritt(0.03); stimmung.schritt(0.02); unsch.visible = k == 1; await get_tree().process_frame
-			bal.value += 7.0
+			bal.value += 3.5
 		unsch.visible = false; for f in l: f.queue_free()
 		wetter.raeumen(); Efk.raeumen(); zauber.raeumen(); ball.raeumen(); glanz.raeumen(); zuege.raeumen(); for c in stimmung.luft.values(): c.emitting = false
 		ringe.clear(); W.kerker = null; u.regen = 0.0; u.blitz = 0.0; held.wackel = 0.0; u.stunde = float(S.d.stunde)
@@ -122,15 +124,19 @@ func hauptmenue() -> void:
 	ui.zu(); Engine.time_scale = 1.0; sichern()
 	if Netz.offen(): Netz.trenne()
 	if kerker: _raus()
+	_leer_alles(); ui.blende(); titel()
+func _leer_alles() -> void:
 	for k in leute.keys(): leute[k].queue_free()
 	leute.clear(); _leere(); if hund: hund.queue_free(); hund = null
-	partner = null; aktion = null; auftrag = {}; ui.blende(); titel()
+	partner = null; aktion = null; auftrag = {}
 # gemacht: Die Charaktererstellung hat den neuen Spielstand schon angelegt
 func beginne(neu: bool, gemacht := false) -> void:
 	if ui.menue: ui.menue.queue_free(); ui.menue = null
 	if kerker: _raus()
 	if neu: u.stunde = 9.0
 	if neu and not gemacht: S.neu()
+	if neu: S.d["tore"] = []
+	elif not S.d.has("tore"): Grenznebel.alt(S.d)
 	Sprengfels.raeumen(); Sprengfels.da.clear()
 	for k in leute.keys(): leute[k].queue_free()
 	leute.clear(); _leere(); zustand = "spiel"; ui.los(); held.st = "frei"; held.ruest()
@@ -140,7 +146,8 @@ func beginne(neu: bool, gemacht := false) -> void:
 	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben); Lager.stelle(self)
 	if S.d.hund or S.neben("funke") == 2: _hund(held.position)
 	Netz.los()
-	if neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
+	if neu and gemacht and DisplayServer.get_name() != "headless": load("res://skripte/vorspann.gd").new(self).auf()
+	elif neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 # Beute, Auftrag und Speichern verteilen sich auf mehrere Bilder, statt alle in den Moment des Sieges zu fallen
 var _gleich: Array[Callable] = []; var _gleicht := 0.0
@@ -148,6 +155,7 @@ func gleich(c: Callable) -> void: _gleich.append(c)
 func _alles_gleich() -> void: while _gleich.size(): (_gleich.pop_front() as Callable).call()
 func sichern_bald() -> void: if _gleicht <= 0.0: _gleicht = 1.2
 func sichern() -> void:
+	if zustand == "film" and film is Betrachter: return
 	_gleicht = 0.0; _alles_gleich()
 	var p := oben; S.d.pos = [p.x, p.z, held.yaw]; S.d.stunde = u.stunde; S.speichern()
 # Nach jedem geschafften Auftrag: eigener Speicherpunkt. Mehrere im selben Moment zählen einmal
@@ -484,7 +492,10 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if w.art == "skelett": S.neben_plus("wache"); gleich(fx.bind("seele", mitte))
 	if w.art == "graumaul" and S.neben("grau") == 1: S.neben_plus("grau")
 	gleich(_boss_tat.bind(w.art))
-	if kerker and w == kerker.boss_da: S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % kerker.th.n, "gross"); Ton.spiel("level"); checkpoint()
+	if kerker and w == kerker.boss_da:
+		S.d.kerker.append(kerker.id); S.erfahrung(60); S.sag("%s bezwungen" % (kerker.th.n if not kerker is Riesenhoehle else w.a.n), "gross"); Ton.spiel("level")
+		if kerker is Riesenhoehle: kerker.beute()
+		checkpoint()
 	if w.has_meta("ueberfall"): _ueberfall_pruef()
 # Erfahrung, Stoffe und Fundstücke. Wer weit unter der eigenen Stufe jagt, lernt kaum noch etwas
 func _beute(w: Wesen) -> void:
@@ -519,6 +530,8 @@ func _bereite() -> void:
 	var f := func(p: Vector3, d: Dictionary) -> void: d["p"] = p; fest.append(d)
 	var o := func(id: String, dx := 0.0, dz := 0.0) -> Vector3: var q = W.ort(id); return _platz(Vector3(q.x + dx, 0, q.z + dz))
 	for k in Kerker.THEMA: if not W.ort(k).is_empty(): f.call(o.call(k, 0, 3), {"art": "eingang", "id": k, "txt": Kerker.THEMA[k].n + " betreten", "r": 5.0, "bau": 1})
+	for k in Riesenhoehle.HOEHLEN: for hint in [0, 1]:
+		var t: Dictionary = Riesenhoehle.HOEHLEN[k]; var q := Riesenhoehle.ort(k, hint == 1); q.y = W.HL(q.x, q.z); f.call(q, {"art": "eingang", "id": k + ("_aus" if hint else ""), "txt": "Hinab in den %s" % t.n + (", ab Stufe %d" % t.st if not hint else ""), "r": 5.5, "bau": 1}); for w in [[-5.2, -3.4, 2.5], [5.2, -3.4, 2.5], [0.0, -7.0, 4.6]]: W.hindernis([q.x + w[0], q.z + w[1], w[2], 0, 0, 7.0])
 	for z in W.ORD + ["H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
 	for q in W.info.get("fernrohr", []): f.call(Vector3(q.x, W.H(q.x, q.z), q.z), {"art": "fernrohr", "id": "fernrohr_" + str(q.name), "txt": "Durchs Fernrohr blicken", "bau": 1, "r": 3.0, "ziel": Vector3(q.zx, q.zy, q.zz)})
 	if W.info.has("himmelstieg"): var hs: Dictionary = W.info.himmelstieg; f.call(_platz(Vector3(hs.x, 0, hs.z + 8.5)), {"art": "truhe", "id": "himmelsburg", "txt": "Truhe des Himmelsburgvogts öffnen"})
@@ -715,8 +728,13 @@ func handle(d: Dictionary) -> void:
 		"fund": Fundorte.nutze(self, d)
 		"neben": Neben.nutze(self, d)
 		"mini": Mini.nutze(self, d)
-		"eingang": _rein(d.id)
-		"ausgang": _raus()
+		"eingang":
+			if Riesenhoehle.HOEHLEN.has(d.id.trim_suffix("_aus")): Riesenhoehle.betrete(self, d.id.trim_suffix("_aus"), d.id.ends_with("_aus"))
+			else: _rein(d.id)
+		"ausgang":
+			if kerker is Riesenhoehle: kerker.ausgang(d)
+			else: _raus()
+		"hohl": kerker.nutze(d)
 		"tuer": Innen.klopf(self, d)
 		"innen": kerker.nutze(d)
 		"lager": d.n3.nutze()
@@ -793,6 +811,7 @@ func _angeln(ort: String) -> void:
 func kutschfahrt(o: Dictionary) -> void: u.stunde = fmod(u.stunde + 1.0, 24.0); reise(o)
 func reise(o: Dictionary) -> void:
 	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return
+	if Grenznebel.zu(o.x, o.z): S.sag("Dorthin kommst du erst, wenn du die Riesenhöhle davor durchquert hast."); ui.zu(); return
 	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.sofort(oben); u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
 	if hund: hund.komm(held.position)
 func _rein(k: String, tuer := {}) -> void:
@@ -930,13 +949,14 @@ func _tornado() -> Node3D:
 func _auftrag() -> void:
 	var d := S.d; var best := {}; var bd := 1e9
 	if kerker is Arena: auftrag = {"n": kerker.th.n, "t": kerker.auftragstext()}; return
+	if kerker is Riesenhoehle: auftrag = {"n": kerker.th.n, "t": kerker.aufgabe()}; return
 	if kerker is Innen: auftrag = kerker.auftrag(); return
 	if kerker: auftrag = {"n": kerker.th.n, "t": "Finde den Schlüssel zum Tor" if kerker.boss_da and is_instance_valid(kerker.boss_da) and not kerker.schluessel else "Besiege den Herrn dieses Ortes" if not kerker.id in d.kerker else "Geschafft. Zurück ans Tageslicht"}; return
 	if splitter() == S.ZID.size() and int(d.ende) == 0: auftrag = {"n": "Kreuzweg", "p": Vector3.ZERO, "r": 14.0, "t": "Bring die fünf Herzsplitter zum Kreuzweg in der Mitte"}; return
 	# Selbst gewählter Auftrag zuerst, sonst der nächste Hauptauftrag. p und r beschreiben den Umkreis, in dem es etwas zu tun gibt
 	var folge: String = str(d.get("folge", ""))
 	if folge != "" and not folge.begins_with("haupt_"):
-		for e in Neben.ziele(self): if e.id == folge: auftrag = _bereich(e); return
+		for e in Neben.ziele(self): if e.id == folge: auftrag = _bereich(_umleit(e)); return
 		d["folge"] = ""; folge = ""
 	for z in S.ZID:
 		if folge.begins_with("haupt_") and folge != "haupt_" + z and int(d.q.get(folge.trim_prefix("haupt_"), 4)) < 4: continue
@@ -951,7 +971,17 @@ func _auftrag() -> void:
 			"F": ziele = fest.filter(func(x): return x.art == "feuer" and not x.id in d.feuer).map(func(x): return x.p)
 		else: for o in W.info.poi: if o.get("boss", "") == q.boss[0]: ziele = [Vector3(o.x, 0, o.z)]
 		for v in ziele: var l := Vector2(v.x - held.position.x, v.z - held.position.z).length() + (0 if s > 0 else 3000 * int(q.get("kapitel", 1))); if l < bd: bd = l; best = {"id": "haupt_" + z, "n": q.name, "p": _suchkreis(v, z) if s == 1 else v, "t": S.haupt_text(z), "r": 10.0 if s in [0, 3] else 40.0 if s == 1 else 32.0}
-	auftrag = _bereich(best) if not best.is_empty() else best
+	auftrag = _bereich(_umleit(best)) if not best.is_empty() else best
+# Liegt das Ziel hinter der Nebelgrenze, führt der Auftrag zuerst zur Riesenhöhle davor
+func _umleit(e: Dictionary) -> Dictionary:
+	if not e.has("p") or not Grenznebel.zu(e.p.x, e.p.z): return e
+	var l := Grenznebel.land(e.p.x, e.p.z)
+	for z in ["D", "S", "F"]:
+		if Riesenhoehle.offen_(z): if z == l: break
+		if Riesenhoehle.offen_(z): continue
+		var k: String = Riesenhoehle.nach(z); var t: Dictionary = Riesenhoehle.HOEHLEN[k]; var a := e.duplicate(); a["p"] = Riesenhoehle.ort(k); a["r"] = 14.0; a["id"] = str(e.get("id", "")) + k
+		a["t"] = "Der Weg dorthin führt durch den %s%s" % [t.n, "" if int(S.d.stufe) >= int(t.st) else ". Du brauchst Stufe %d (jetzt %d)" % [t.st, S.d.stufe]]; return a
+	return e
 # Mitte des Suchkreises liegt neben der gesuchten Stelle, damit noch etwas zu suchen bleibt
 func _suchkreis(v: Vector3, k: String) -> Vector3: var w := fposmod(hash(k + str(int(v.x)) + str(int(v.z))) * 0.001, TAU); return v + Vector3(cos(w), 0, sin(w)) * 19.0
 var _drin := ""
@@ -976,6 +1006,8 @@ func _orte() -> void:
 
 # ── Takt ──
 func _process(dt: float) -> void:
+	if zustand == "film": film.takt(minf(dt, 0.05)); return
+	if zustand == "spiel": S.d.zeit = float(S.d.get("zeit", 0.0)) + dt
 	_punkt_takt(dt)
 	dt = _glatt(dt); zeit += dt; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false, "aktion": false, "pause": false, "karte": false}
 	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; held.schritt(dt, leer); u.schritt(dt, held.position); Ton.lage({"titel": true}, dt); stimmung.schritt(dt); return
@@ -988,7 +1020,7 @@ func _process(dt: float) -> void:
 	if _gleich.size(): (_gleich.pop_front() as Callable).call()
 	elif _gleicht > 0.0: _gleicht -= dt; if _gleicht <= 0.0: sichern()
 	vorbei.schritt(dt)
-	held.schritt(dt, e); _durch_tuer(dt, e); Navi.schritt(held.position); Sprengfels.takt(self, dt); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
+	held.schritt(dt, e); grenze.takt(dt); _durch_tuer(dt, e); Navi.schritt(held.position); Sprengfels.takt(self, dt); if kerker == null: oben = held.position; lose.schritt(dt); zerst.schritt(dt); Mini.schritt(self, dt); W.netz_schritt(oben)
 	else: zerst.truemmer(dt)
 	u.schritt(dt, held.position); if u.stunde < st: S.d.tag = int(S.d.tag) + 1
 	if e.aktion and aktion: partner = null; handle(aktion)
@@ -1089,7 +1121,7 @@ func _klang(dt: float) -> void:
 				if W.HL(p.x + o.x, p.z + o.y) < W.wasser(p.x + o.x, p.z + o.y): _ufer += 0.34
 				_lava += W.mask(p.x + o.x, p.z + o.y, 3) * 0.3
 	var leben: float = float(S.d.hp) / S.max_hp()
-	Ton.lage({"gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null and gebiet != "F" else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
+	Ton.lage({"stueck": kerker.musikstueck() if kerker != null and not kerker is Innen else "", "gebiet": gebiet, "tag": u.tag(), "kerker": kerker != null, "kampf": not ruhig and zustand == "spiel", "dorf": _indorf and kerker == null, "gefahr": 1.0 if spuk != null and spuk.x == 2 else clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": u.regen if kerker == null and gebiet != "F" else 0.0, "sturm": (1.0 if katart == 3 else 0.7) if gebiet == "S" and kerker == null and katart in [0, 3] else 0.0, "feuer": nah, "wasser": minf(_ufer, 1.0), "lava": minf(_lava, 1.0), "tornado": clampf(1.0 - p.distance_to(tornado.position) / 70.0, 0.0, 1.0) if tornado else 0.0, "pos": p}, dt)
 var _ufer := 0.0
 var _ufer_t := 0.0
 var _lava := 0.0

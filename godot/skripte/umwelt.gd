@@ -489,6 +489,7 @@ func schritt(dt: float, p: Vector3) -> void:
 	umg.adjustment_saturation = mix4(g, [1.10, 1.20, 0.86, 1.0, 0.94]); umg.adjustment_contrast = mix4(g, [0.98, 0.98, 1.02, 1.04, 1.03]); umg.adjustment_brightness = 1.0; umg.adjustment_contrast = lerpf(1.04, umg.adjustment_contrast, t); umg.tonemap_exposure = lerpf(1.15 - 0.35 * g[4], 0.84 - 0.06 * g[4], t)
 	if kerk:
 		sonne.light_energy = 0.0; umg.ambient_light_color = W.kerker.licht; umg.ambient_light_energy = 0.55; umg.fog_light_color = W.kerker.licht * 0.10; umg.fog_density = 0.022; umg.adjustment_contrast = 1.05; umg.adjustment_saturation = 1.0; umg.tonemap_exposure = 1.25; umg.background_mode = Environment.BG_COLOR; umg.fog_sun_scatter = 0.0; umg.background_color = Color(0.008, 0.008, 0.012); if W.kerker.stil: _kerkerluft(W.kerker)
+		if W.kerker is Riesenhoehle: W.kerker.luftbild(umg)
 	elif umg.background_mode != Environment.BG_SKY: umg.background_mode = Environment.BG_SKY
 	if kerk != ausgeblendet:
 		ausgeblendet = kerk; bauhaus.visible = not kerk

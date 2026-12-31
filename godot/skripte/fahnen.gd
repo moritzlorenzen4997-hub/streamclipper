@@ -30,6 +30,9 @@ func _neu(a: Vector3, b: Vector3, tal: String) -> void:
 	ar[Mesh.ARRAY_VERTEX] = _ecken(l); ar[Mesh.ARRAY_COLOR] = fa; ar[Mesh.ARRAY_TEX_UV] = uv; ar[Mesh.ARRAY_INDEX] = ix
 	l.netz = ArrayMesh.new(); l.netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE); l.netz.custom_aabb = AABB(Vector3.ONE * -lang * 0.5 - Vector3.ONE, Vector3.ONE * (lang + 2.0))
 	l.mi = MeshInstance3D.new(); l.mi.mesh = l.netz; l.mi.material_override = stoff; l.mi.position = l.m; l.mi.visibility_range_end = 190.0; l.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(l.mi); leinen.append(l)
+# Stürzt ein Haus ein, fallen auch die Leinen, die daran hingen
+func haus(o: Vector3, r: float, weg: bool) -> void:
+	for l in leinen: for e in [l.p0[0], l.p0[l.seil - 1]]: var q: Vector3 = l.m + e; if Vector2(q.x - o.x, q.z - o.z).length() < r: l.mi.visible = not weg
 func _nr(l: Leine, i: int, r: int, s: int) -> int: return i * 2 + 1 + s if r == 0 else l.seil + i * (REIHEN - 1) * 2 + (r - 1) * 2 + s
 func _ecken(l: Leine) -> PackedVector3Array:
 	var v := PackedVector3Array(); for i in l.seil: v.append(l.p[i] + Vector3(0, 0.016, 0)); v.append(l.p[i] - Vector3(0, 0.016, 0))

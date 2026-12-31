@@ -142,6 +142,7 @@ static func kutsche(h: Haupt, z: String) -> void:
 	for q in alle(): if q.id != z: l.append([q, q.name])
 	for q in W.info.zonen: l.append([q, q.dorf])
 	for q in l:
+		if Grenznebel.zu(q[0].v[0], q[0].v[1]): continue
 		var o: Dictionary = q[0]; var d := Vector2(o.v[0] - s.v[0], o.v[1] - s.v[1]).length(); var p := 10 + roundi(d * 0.02)
 		h.ui._reihe(v, "%s, Stufe %d%s" % [q[1], W.stufe(o.v[0], o.v[1]), " (Stadt)" if o.has("laeden") else ""], "%d Gold" % p, func():
 			if not h.ruhig: S.sag("Nicht, solange jemand hinter dir her ist."); return

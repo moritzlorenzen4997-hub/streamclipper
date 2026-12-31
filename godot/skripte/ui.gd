@@ -197,7 +197,7 @@ func pause() -> void:
 	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Gesprochene Dialoge"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
 	if d.opt.fps: text(v, h.hakbericht(), 16, St.MATT)
 	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
-	if FileAccess.file_exists(S.PUNKT): _reihe(v, "Zurück zum letzten Checkpoint (nach jedem geschafften Auftrag). Was danach war, geht verloren.", "Checkpoint laden", func(): h.punkt_laden())
+	if FileAccess.file_exists(S.punktdatei()): _reihe(v, "Zurück zum letzten Checkpoint (nach jedem geschafften Auftrag). Was danach war, geht verloren.", "Checkpoint laden", func(): h.punkt_laden())
 	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung sowie viele Geräusche: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.68, 0.62, 0.55))
 func schalter(p: Node, an: bool, f: Callable) -> Button:
 	var b := Button.new(); b.toggle_mode = true; b.button_pressed = an; b.text = "An" if an else "Aus"; b.custom_minimum_size = Vector2(96, 46); b.mouse_filter = MOUSE_FILTER_PASS; b.toggled.connect(func(x): b.text = "An" if x else "Aus"; Ton.spiel("ui"); f.call(x)); p.add_child(b); return b

@@ -53,6 +53,7 @@ var tuecke: KerkerTuecke = null
 var zelle := PackedInt32Array()     # Rasterzelle -> Raumnummer + 1, 0 = Gang
 var nisch := {}                     # sichtbare, aber geschlossene Nischen: Zelle -> [Art, Richtung zur Öffnung]
 var tiefe := {}                     # Becken und Rinnen: Zelle -> Tiefe
+var _still := 0.0
 var geheim := {}                    # Zellen des vermauerten Gangs (für den Aufbau)
 var leucht := {}                    # Fackelort -> [Farbe, Stärke, Flackern]; leer: gewöhnliche Fackeln
 var luft: CPUParticles3D = null
@@ -163,7 +164,9 @@ func _bau() -> void:
 			for i in anz:
 				var w = h.setze(th.g[r.randi() % th.g.size()], m + Vector3(r.randf_range(-4, 4), 0, r.randf_range(-4, 4)), true)
 				if id == "hoehle": w.setz_stufe(maxi(1, w.stufe - 1)); w.mhp *= 0.85; w.hp = w.mhp
-			if q in seite: h.ding({"p": m, "art": "truhe", "id": id + str(q), "txt": "Truhe öffnen", "key": 1 if q == seite[0] else 0, "geheim": 1 if riss.x >= 0 and q == seite[-1] else 0, "k": 1})
+			if q in seite:
+				var ge := 1 if riss.x >= 0 and q == seite[-1] else 0; var tr: Dictionary = h.ding({"p": m, "art": "truhe", "id": id + str(q), "txt": "Truhe öffnen", "key": 1 if q == seite[0] else 0, "geheim": ge, "k": 1})
+				if ge == 1 and not tr.id in S.d.truhen: Riesenhoehle.summ(self, tr)   # man hört sie durch die Wand
 	if seite.is_empty(): schluessel = true
 	elif (id + str(seite[0])) in S.d.truhen: schluessel = true
 	if schatz in S.d.truhen: set_meta("ruhe", 1)
@@ -259,6 +262,7 @@ func oeffne() -> bool:
 	tor = []; tor_n = []; Ton.spiel("tuer"); return true
 func schritt(dt: float) -> void:
 	var p: Vector3 = h.held.position; if luft: luft.position = p + Vector3(0, 1.8, 0)
+	_still += dt; if _still > 1.0: _still = 0.0; Riesenhoehle.still(self)
 	if tuecke: tuecke.schritt(dt); p = h.held.position
 	for x in ausl:
 		if p.distance_to(x.p) < x.r:
@@ -282,4 +286,8 @@ func schritt(dt: float) -> void:
 			if not f.hit and p.distance_to(welt(f.c.x, f.c.y)) < 1.5: f.hit = true; h.held.schaden(14.0, p); Ton.spiel("klirr")
 		else: f.hit = false
 
-func tritt(_p: Vector3) -> String: return {"pflaster": "stein", "dunkel": "stein", "asche": "kies", "wald": "erde", "erde": "erde", "matsch": "erde", "sand": "erde", "wiese": "gras", "schnee": "schnee"}.get(th.get("boden", ""), "stein")
+# Musik: Gruftchor bei den Toten, sonst das schleichende Stück
+func musikstueck() -> String: return "V" if id in Vorbei.DUNGEON else "G"
+func tritt(_p: Vector3) -> String: return _boden_art()
+func _boden_art() -> String:
+	return {"dielen": "holz", "pflaster": "stein", "dunkel": "stein", "asche": "kies", "wald": "erde", "erde": "erde", "matsch": "erde", "sand": "erde", "wiese": "gras", "schnee": "schnee"}.get(th.get("boden", ""), "stein")

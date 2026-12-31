@@ -2,16 +2,16 @@ extends Node
 # Klänge, Musik, Umgebung und Gerätestimme. Dateien aus tools/klang.py und tools/aufnahmen.py (echte Aufnahmen).
 # Je Bild Ton.lage(...) rufen; geregelt wird hier in _process, höchstens alle 0,05 s.
 const PFAD := "res://assets/ton/"
-const UMG := ["wind", "regen", "feuer", "voegel", "grillen", "hoehle", "amb_wald", "amb_wiese", "amb_dunkel", "amb_sturm", "amb_dorf", "amb_nacht", "tornado", "lava", "wasser", "unheil", "herz"]
+const UMG := ["wind", "regen", "feuer", "voegel", "grillen", "hoehle", "amb_wald", "amb_wiese", "amb_dunkel", "amb_sturm", "amb_dorf", "amb_nacht", "tornado", "lava", "wasser", "unheil", "herz", "summen"]
 const EINZEL := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "ast",
 	"uhu", "kauz", "rabe", "wolf_fern", "knarren", "kette", "schritte_hinter", "kichern", "atmen", "schreck1", "schreck2", "stinger_fund", "stinger_gefahr", "specht", "biene", "frosch", "kuckuck", "hahn",
 	"glocke_dorf", "hammer_fern", "lachen_dorf", "fall", "fall_schwer", "knochen", "stein_zerfall", "pflanze_tod", "schrei_m", "schrei_f", "hieb_fleisch", "huf", "platsch",
 	"schritt_gras1", "schritt_gras2", "schritt_gras3", "schritt_stein1", "schritt_stein2", "schritt_stein3", "schritt_erde1", "schritt_erde2", "schritt_erde3", "schritt_wasser1", "schritt_wasser2",
-	"amboss", "baa", "bark", "bell", "boom", "cast", "chicken", "dig", "fluester", "ghost", "gold", "growl", "hit", "howl", "hurt", "klirr", "level", "moo", "potion", "quest", "roar", "roll", "schrei", "swing", "tuer", "ui"]
+	"amboss", "baa", "bark", "bell", "boom", "cast", "chicken", "dig", "fluester", "ghost", "gold", "growl", "schwarm", "hit", "howl", "hurt", "klirr", "level", "moo", "potion", "quest", "roar", "roll", "schrei", "swing", "tuer", "ui"]
 # Alte Namen auf neue Klänge
 const ERSATZ := {"thunder": ["donner_nah1", "donner_nah2"], "rumble": ["beben"], "step": ["schritt_erde1", "schritt_erde2", "schritt_erde3"]}
 const ALTLIED := {"musik0": "E", "musik1": "B", "musik2": "D", "musik3": "S"}
-const GEBIETE := ["E", "B", "D", "S", "H", "K"]
+const GEBIETE := ["E", "B", "D", "S", "H", "K", "G", "V", "R", "L"]
 const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf", "einsturz", "baum_reisst", "baum_auf"]
 const VARIANTEN := {"gras": 6, "stein": 4, "erde": 6, "holz": 4, "kies": 6, "schnee": 6}
 # Klänge mit mehreren Aufnahmen: nie zweimal dieselbe hintereinander
@@ -26,7 +26,7 @@ const ZUFALL := {
 	"S": ["steinschlag", "rabe", "ast", "vulkan", "vulkan", "donner_fern1", "donner_fern2", "donner_fern3"],
 	"F": ["ast", "rabe", "wolf_fern", "knarren", "uhu", "steinschlag"],
 	"Htag": ["rabe", "specht", "kuckuck", "huf", "ast"], "Hnacht": ["uhu", "kauz", "wolf_fern", "knarren"],
-	"dorf": ["hahn", "hammer_fern", "lachen_dorf", "hammer_fern", "lachen_dorf", "glocke_dorf", "huf"], "kerker": ["kette", "knarren", "steinschlag", "kette", "knarren"]}
+	"dorf": ["hahn", "hammer_fern", "lachen_dorf", "hammer_fern", "lachen_dorf", "glocke_dorf", "huf"], "kerker": ["kette", "knarren", "steinschlag", "kette", "fluester", "schritte_hinter", "atmen", "knarren", "steinschlag"]}
 
 var pool: Array[AudioStreamPlayer] = []
 var raum: Array[AudioStreamPlayer3D] = []
@@ -87,7 +87,7 @@ func _ready() -> void:
 	for n in UMG: var p := AudioStreamPlayer.new(); p.bus = "Umgebung"; p.volume_db = -70; add_child(p); umg[n] = p; ziel[n] = 0.0; ist[n] = 0.0
 	for k in 2: fach.append(_fach())
 	kfach = _fach()
-	mund = AudioStreamPlayer.new(); mund.bus = "Stimmen"; add_child(mund); zuruf = AudioStreamPlayer3D.new(); zuruf.bus = "Stimmen"; zuruf.unit_size = 9.0; zuruf.max_distance = 45.0; zuruf.panning_strength = 0.8; add_child(zuruf)
+	set_process(true); mund = AudioStreamPlayer.new(); mund.bus = "Stimmen"; add_child(mund); zuruf = AudioStreamPlayer3D.new(); zuruf.bus = "Stimmen"; zuruf.unit_size = 9.0; zuruf.max_distance = 45.0; zuruf.panning_strength = 0.8; add_child(zuruf)
 	stich = AudioStreamPlayer.new(); stich.bus = "Musik"; add_child(stich)
 func _fach() -> Dictionary:
 	var p := AudioStreamPlayer.new(); p.bus = "Musik"; p.volume_db = -60; add_child(p); return {"p": p, "n": "", "v": 0.0, "mel": 0.0}
@@ -159,8 +159,8 @@ func schritt(boden: String, lauf: bool, ort = null, schwer := 1.0) -> void:
 	var n: String = ("schritt_wasser%d" % _andere("wasser", 2)) if boden == "wasser" else "schritt_%s_%s%d" % [boden, "r" if lauf else "g", _andere(boden, VARIANTEN.get(boden, 6))]
 	var h := (0.03 if lauf else -0.02) - (schwer - 1.0) * 0.16
 	if ort == null:
-		spiel(n, 0.85 if lauf else 0.55, h); if randf() < (0.75 if lauf else 0.45): spiel("zeug", randf_range(0.10, 0.17) * (1.5 if lauf else 1.0))
-	else: bei(n, ort, (0.6 if lauf else 0.36) * schwer, h)
+		spiel(n, (0.62 if lauf else 0.42) * randf_range(0.88, 1.0), h); if randf() < 0.14: spiel("zeug", randf_range(0.05, 0.09))
+	else: bei(n, ort, (0.46 if lauf else 0.28) * schwer, h)
 func stinger(n: String) -> void:
 	var s := lade("stinger_" + n if ResourceLoader.exists(PFAD + "stinger_" + n + ".ogg") else n)
 	if s == null or laut() <= 0.001: return
@@ -182,9 +182,9 @@ func lage(l: Dictionary, dt: float) -> void:
 	var regen: float = l.get("regen", 0.0); var sturm: float = l.get("sturm", 0.0); var feuer: float = l.get("feuer", 0.0); var wasser: float = l.get("wasser", 0.0)
 	gefahr = l.get("gefahr", 0.0); kampf = l.get("kampf", false) and not titel
 	_wo.gebiet = g; _wo.tag = tag; _wo.kerker = kerker; _wo.dorf = dorf; _wo.wasser = wasser; _wo.pos = l.get("pos", Vector3.ZERO); _wo.titel = titel; _frisch = 0.5
-	var neu: String = "E" if titel else "K" if kerker else "H" if g == "F" else g if g in GEBIETE else "E"
+	var neu: String = "I" if l.has("film") else "L" if titel else (String(l.stueck) if l.get("stueck", "") != "" else "K") if kerker else "H" if g == "F" else g if g in GEBIETE else "E"
 	if neu != stueck: stueck = neu; _neu_an()
-	ruhen = not titel
+	ruhen = not titel and not l.has("film"); if l.has("film"): ziel.wind = 0.3; return
 	if titel: ziel.amb_wiese = 0.5; ziel.amb_wald = 0.3; return
 	if kerker:
 		ziel.hoehle = 0.75; ziel.amb_dunkel = 0.25; ziel.feuer = feuer * 0.45; ziel.unheil = gefahr * 0.55

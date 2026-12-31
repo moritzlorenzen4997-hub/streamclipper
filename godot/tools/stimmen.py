@@ -23,6 +23,7 @@ def figur(wer, leute):
     if wer == 'geist' or wer in ('mina1', 'mina2') or p and p['geist']:
         w = wer.startswith('mina') or bool(p and p['f']); kind = 'mina' in wer
         return dict(basis=r.choice(F if w else M), f0=1.3 if kind else 1.0, form=1.14 if kind else 0.98, tempo=1.16, hauch=0.45, geist=1)
+    if wer == 'erz': return dict(basis='emo', f0=.88, form=.95, tempo=1.1, hauch=.06)
     if wer in ('m', 'f', 'm2', 'f2'): return dict(m2=dict(basis='karlsson-low', f0=1.06, form=1.02, tempo=.97), f2=dict(basis='kerstin-low', f0=1.05, form=1.03, tempo=.97), m=dict(basis='emo', f0=.96, form=.97, tempo=1.0), f=dict(basis='eva_k-x-low', f0=1.0, form=1.0, tempo=1.0), k=dict(basis='eva_k-x-low', f0=1.34, form=1.17, tempo=.95))[wer]
     if wer == 'q_name' or p and p['b'] == 'kind' or re.search(r'Kind|Zwilling|q_rennen|q_bande', n + wer):
         return dict(basis=r.choice(F), f0=r.uniform(1.2, 1.38), form=r.uniform(1.10, 1.17), tempo=r.uniform(.9, 1.0))
@@ -125,6 +126,7 @@ def liste(datei):
         if len(r) < 3 or '%' in r or not re.search(r'[ .!?…]', r) or re.match(r'^(m|f|k)_', r): continue
         if art == 'mf' and not re.search(r'[.!?…]', r): continue
         for w in (['m', 'f', 'm2', 'f2'] if art == 'mf' else [art] if art else [wer]): o[(w, schluessel(r))] = t
+    for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../daten/geschichte.json')))['film']: o[('erz', schluessel(rein(t)))] = t
     # Zurufe und Gespräche, die direkt in den Skripten stehen
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../skripte/*.gd'))):
         if re.search(r'(ui_|netz|kerker|raumbau|moebel|rpg|neben|leute|umwelt|welt|ton|figur)', os.path.basename(f)): continue

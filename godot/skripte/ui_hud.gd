@@ -237,7 +237,7 @@ func ansage(t: String, unter := "", dauer := 3.2, klein := false) -> void:
 
 # ── Takt ──
 func takt(dt: float) -> void:
-	var zu: String = h.zustand; var da: bool = h.held != null and zu not in ["titel", "ende", "menue"]; visible = da or ui.schwarz > 0.0 or ui.schreck > 0.0
+	var zu: String = h.zustand; var da: bool = h.held != null and zu not in ["titel", "ende", "menue", "film"]; visible = da or ui.schwarz > 0.0 or ui.schreck > 0.0
 	blitz.visible = ui.schreck > 0.0; if blitz.visible: blitz.color = Color(0.75, 0.88, 1.0, maxf(0.0, ui.schreck - 0.75) * 2.4) if ui.schreck > 0.75 else Color(0, 0, 0.02, 0.35 * minf(1.0, ui.schreck * 2.0))
 	schwarz.visible = ui.schwarz > 0.0 and da; if schwarz.visible: schwarz.color.a = minf(1.0, ui.schwarz)
 	schwebe.visible = da; kopf.visible = da and zu != "rede"; if not da: wund.visible = false; fluch.visible = false; gross.visible = false; return

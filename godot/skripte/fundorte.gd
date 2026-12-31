@@ -435,6 +435,14 @@ static func _teich(n: Node3D, _h, ort: String, r: float) -> void:
 const EINGANG := {"hoehle": "fels", "grab": "wurzel", "krypta": "gruft", "mine": "stollen", "keller": "stollen", "stock": "wurzel", "beinhaus": "gruft", "schmelze": "stollen", "wolfsbau": "fels", "glashaus": "wurzel", "eisgruft": "fels", "thron": "gruft",
 	"suhle": "schlamm", "baerenhoehle": "baer", "pilz": "pilz", "bad": "bad", "bibliothek": "buch", "verlies": "gitter", "kristall": "kristall", "kathedrale": "eis"}
 # Öffnung je Bauart: [Bodenbild, Farbe, Breite, Höhe, Rauheit, eckig]
+# Tor zu einer Riesenhöhle: hoher Schlund im Fels, Lichter, ein Wegstein mit Namen und Stufe
+static func _grossmund(h, n: Node3D, id: String, hint: bool) -> void:
+	var t: Dictionary = Riesenhoehle.HOEHLEN[id]; var o: Array = {"moosdom": ["fels", Color(0.78, 0.80, 0.66)], "nebelgrund": ["fels", Color(0.80, 0.70, 0.58)], "himmelsbruch": ["fels", Color(0.86, 0.94, 1.05)]}[id]
+	var m := _an(n, _mund("mund_gross", 6.4, 6.6, 5.4, 0.55, false), Vector3(0, -0.15, -1.6), 0.0, 1.0, 300.0); m.set_surface_override_material(0, _fels(o[0], o[1]))
+	for s in [-3.6, 3.6]: _an(n, netz("fackel", _fackel(Color(0.25, 0.17, 0.1))), Vector3(s, 0, 1.0)); var l: Node3D = h.u.leuchtpunkt(Color(1, 0.55, 0.18, 0.9), 2.4); l.position = Vector3(s, 1.95, 1.1); n.add_child(l)
+	var g: Node3D = h.u.leuchtpunkt(Color(0.5, 0.9, 0.7, 0.5) if id == "moosdom" else Color(1.0, 0.7, 0.4, 0.4) if id == "nebelgrund" else Color(0.6, 0.85, 1.0, 0.6), 7.0); g.position = Vector3(0, 2.6, -3.0); n.add_child(g)
+	_an(n, netz("wegstein", [["k", Color(0.13, 0.12, 0.12), Vector3(2.3, 1.8, 0.35), Vector3(0, 0.8, 0), Vector3(-0.12, 0, 0.03)]]), Vector3(-5.4, 0, 2.6))
+	var l := Label3D.new(); l.text = "%s\n%s" % [t.n, "Nach %s\nAb Stufe %d" % [t.hin, t.st] if not hint else "Ausgang"]; l.font = h.ui.f2; l.font_size = 60; l.pixel_size = 0.0056; l.modulate = Color(1.0, 0.9, 0.66); l.outline_size = 8; l.outline_modulate = Color(0.1, 0.08, 0.06); l.position = Vector3(-5.4, 0.95, 2.88); l.rotation = Vector3(-0.12, 0, 0.03); l.visibility_range_end = 40.0; n.add_child(l)
 const MUND := {"fels": ["fels", Color(0.8, 0.76, 0.7), 2.5, 2.75, 0.3, false], "wurzel": ["matsch", Color(0.8, 0.72, 0.6), 2.5, 2.75, 0.3, false], "gruft": ["pflaster", Color(0.75, 0.75, 0.8), 2.5, 2.75, 0.05, true], "stollen": ["fels", Color(0.7, 0.66, 0.62), 2.5, 2.75, 0.3, true],
 	"schlamm": ["matsch", Color(0.62, 0.5, 0.38), 3.1, 2.3, 0.45, false], "baer": ["fels", Color(0.66, 0.6, 0.52), 3.3, 3.2, 0.5, false], "pilz": ["matsch", Color(0.72, 0.66, 0.78), 2.5, 2.9, 0.4, false], "bad": ["pflaster", Color(0.72, 0.9, 0.86), 3.0, 2.9, 0.03, true], "buch": ["pflaster", Color(0.5, 0.48, 0.58), 2.4, 3.3, 0.02, true], "gitter": ["pflaster", Color(0.5, 0.5, 0.5), 2.4, 2.5, 0.12, true], "kristall": ["fels", Color(0.55, 0.55, 0.72), 2.6, 3.0, 0.55, false], "eis": ["fels", Color(0.78, 0.92, 1.1), 2.6, 3.6, 0.2, false]}
 static func _mund(name: String, breit: float, hoch: float, tiefe: float, rau: float, eckig: bool) -> Mesh:
@@ -459,6 +467,7 @@ static func _fels(t: String, f: Color) -> StandardMaterial3D:
 	var k := "fels_" + t + f.to_html(); if _fest.has(k): return _fest[k]
 	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/boden/" + t + ".webp"); m.normal_enabled = true; m.normal_texture = load("res://assets/boden/" + t + "_n.webp"); m.roughness = 0.92; m.albedo_color = f; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; _fest[k] = m; return m
 static func eingang(h, n: Node3D, id: String) -> void:
+	if Riesenhoehle.HOEHLEN.has(id.trim_suffix("_aus")): _grossmund(h, n, id.trim_suffix("_aus"), id.ends_with("_aus")); return
 	# n steht drei Meter südlich der Ortsmitte; der Mund öffnet sich nach Süden (+z)
 	var art: String = EINGANG.get(id, "fels"); var u = h.u; var holz := Color(0.25, 0.17, 0.1); var stein := Color(0.42, 0.41, 0.42); var schein := func(c: Color, g: float, p: Vector3) -> void: var l: Node3D = u.leuchtpunkt(c, g); l.position = p; n.add_child(l)
 	var o: Array = MUND[art]

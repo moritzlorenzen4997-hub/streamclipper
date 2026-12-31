@@ -1,6 +1,6 @@
 """Bruch-, Hack- und Schrittgeräusche aus echten Aufnahmen (0 A.D., CC BY-SA 3.0), geschichtet und angeglichen.
-Aufruf: python3 tools/aufnahmen.py <0ad>/binaries/data/mods/public/audio assets/ton"""
-import subprocess, sys, os, numpy as np
+Aufruf: python3 tools/aufnahmen.py <0ad>/binaries/data/mods/public/audio assets/ton [nur diese Anfänge, mit Komma]"""
+import subprocess, sys, os, zlib, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 A, Z = sys.argv[1], sys.argv[2]; R = 44100; _l = {}
 HOLZ, BAU, FELS, FUSS, WUCHT = 'resource/lumbering/', 'resource/construction/', 'resource/mining/', 'actor/singlesteps/', 'attack/destruction/'
@@ -54,23 +54,30 @@ for q in range(5): neu(f'klapper_holz{q+1}', [(w(2 + q * 3), 0, 1, r.uniform(.7,
 for q in range(5): neu(f'klapper_stein{q+1}', [(s(5 + q * 3), 0, 1, r.uniform(.6, .85)), (s(6 + q * 3), .10, .45, 1.0), (s(1 + q), .2, .2, 1.2)], .6, .7, hall=.1)
 # Haus stürzt ein: Balken brechen, dann Mauerwerk
 for q in range(2): neu(f'einsturz{q+1}', [(WUCHT + 'building_collapse_large_0%d' % (q + 1), 0, 1, .92), (sturz(2), .1, .5, .9), (sturz(4), .9, .4, .8), ('attack/impact/siegeprojectilehit_04', .5, .6, .7)] + [(s(1 + k * 2), .8 + k * .28, .35 * .92 ** k, .7) for k in range(11)], 5.5, .95, saett=2.2, hall=.2)
-# Schritte: g = gehen (weicher), r = rennen (härter, mit mehr Körper)
+# Schritte: g = gehen, r = rennen. Kurz und körperhaft: Ferse, beim Gehen der Ballen hinterher, darunter ein dumpfer Aufsatz.
+# Die Aufnahmen rauschen lange nach; bei schnellem Lauf wird daraus ein Dauerzischen. Darum klingt jede Lage nach wenigen Hundertstel aus.
 f = lambda art, i: FUSS + 'fs_' + art + str(i)
-SCH = {'gras': ([f('grass', i) for i in (1, 3, 4, 5, 6, 7)], 0), 'kies': ([f('gravel', i) for i in (2, 3, 4, 5, 7, 8)], 1), 'erde': ([f('sand', i) for i in (1, 2, 4, 5, 6, 8)], 2), 'schnee': ([f('snow_', i) for i in (11, 12, 13, 14, 15, 18)], 3), 'holz': ([f('wood', i) for i in (1, 2, 3, 4)], 4), 'stein': ([f('wood', i) for i in (1, 2, 3, 4)], 5)}
-for art, (l, k) in SCH.items():
-    for q, n in enumerate(l):
-        for z in 'gr':
-            ren = z == 'r'; la = [(n, 0, 1, 1.06 if ren else .97)]
-            if art == 'erde': la.append((f('gravel', 1 + q), 0, .5, .9))
-            if art == 'schnee': la.append((f('snow_', 11 + (q + 1) % 3), .03, .6, .8)); la.append((f('wood', 1 + q % 4), 0, .25, .8))
-            if art == 'holz': la += [(w(1 + q * 3), .0, .20 if ren else .10, .55), (w(2 + q * 3), .10, .06, .8)]
-            if art == 'stein': la += [(BAU + 'con_stone_0%d' % (1 + q), .0, .16 if ren else .08, .7), (f('sand', 1 + q), .02, .10, 1.2)]
-            if ren: la.append((f('wood', 1 + q % 4), 0, .35, .9))
-            neu(f'schritt_{art}_{z}{q+1}', la, .34 if ren else .42, .62, tief=70 if art != 'stein' else 95, hoch=9000 if ren else 5200)
-# Kleidung und Ausrüstung: Stoff reibt, eine Schnalle klickt
+# Boden: Aufnahmen, Ausklang (s), obere Grenze (Hz), Anteil Aufnahme, dumpfer Aufsatz (Hz, Anteil), Resonanzen (Hz, Ausklang, Anteil), Lautheit
+SCH = {'gras': ([f('grass', i) for i in (1, 3, 4, 5, 6, 7)], .050, 3600, .75, (82, .55), [], .120), 'kies': ([f('gravel', i) for i in (2, 3, 4, 5, 7, 8)], .048, 5200, .85, (95, .45), [], .125),
+    'erde': ([f('sand', i) for i in (1, 2, 4, 5, 6, 8)], .030, 2600, .55, (78, .85), [(190, .030, .20)], .135), 'schnee': ([f('snow_', i) for i in (11, 12, 13, 14, 15, 18)], .075, 3400, .9, (88, .35), [], .115),
+    'holz': ([f('wood', i) for i in (1, 2, 3, 4)], .034, 3800, .75, (92, .50), [(168, .055, .42), (262, .040, .24), (415, .026, .12)], .140), 'stein': ([f('wood', i) for i in (1, 2, 3, 4)], .018, 5600, .85, (110, .40), [(640, .010, .16), (1500, .007, .12)], .115)}
+def tritt(art, q, ren):
+    l, aus, ob, ant, (bf, bg), res, lt = SCH[art]; n = int((.20 if ren else .26) * R); t = np.arange(n) / R; y = np.zeros(n); z = np.random.default_rng(zlib.crc32(f'{art}{q}{ren}'.encode()))
+    def auf(t0, g, dunkel):
+        x = tonh(lad(l[(q + (2 if t0 else 0)) % len(l)]), z.uniform(.94, 1.06) * (1.0 if ren else .94)); x = filt(np.pad(x, (0, max(0, n - len(x))))[:n], 120, ob * dunkel); x /= np.abs(x).max()
+        u = np.maximum(t - .010, 0); k = x * np.exp(-u / (aus * (.9 if ren else 1.15))) * ant * g
+        fr = bf * z.uniform(.94, 1.06) * (1 + .7 * np.exp(-t / .012)); k += np.sin(2 * np.pi * np.cumsum(fr) / R) * np.exp(-t / .030) * np.minimum(1, t / .0015) * bg * .38 * g * (1.25 if ren else 1.0); k += np.sin(2 * np.pi * np.cumsum(fr * 2.6) / R) * np.exp(-t / .020) * np.minimum(1, t / .001) * bg * .42 * g
+        for a, d, v in res: k += np.sin(2 * np.pi * a * z.uniform(.95, 1.05) * t + z.uniform(0, 6)) * np.exp(-t / d) * np.minimum(1, t / .001) * v * g
+        i = int(t0 * R); y[i:] += k[:n - i]
+    auf(0, 1.0, 1.0)
+    if not ren: auf(z.uniform(.066, .082), .38, .7)
+    y *= lt / np.sqrt(np.mean(y[:int(.12 * R)] ** 2)); y = np.tanh(y * 1.15) / 1.15; a = int(.05 * R); y[-a:] *= np.linspace(1, 0, a) ** 2; return y
+for art, w_ in SCH.items():
+    for q in range(len(w_[0])):
+        for z in 'gr': J.append((f'schritt_{art}_{z}{q+1}', tritt(art, q, z == 'r')))
+# Ausrüstung: ein Riemen, der kurz knarzt. Selten und leise
 for q in range(6):
-    n = int(.26 * R); t = np.arange(n) / R; x = filt(r.normal(size=n), 700, 3600) * np.sin(np.pi * t / t[-1]) ** 1.5 * (1 + .6 * np.sin(2 * np.pi * r.uniform(9, 16) * t)); x /= np.abs(x).max()
-    for g in (r.uniform(2100, 2700), r.uniform(3300, 4100)): x += .16 * np.sin(2 * np.pi * g * t) * np.exp(-np.maximum(t - .09, 0) * 60) * (t > .09)
-    J.append((f'zeug{q+1}', x / np.abs(x).max() * .5))
+    n = int(.15 * R); t = np.arange(n) / R; x = filt(r.normal(size=n), 300, 1500) * np.sin(np.pi * t / t[-1]) ** 2; x /= np.abs(x).max(); fr = r.uniform(230, 330) * (1 + .15 * t / t[-1]); x = .5 * x + .5 * np.sign(np.sin(2 * np.pi * np.cumsum(fr * .22) / R)) * np.sin(2 * np.pi * np.cumsum(fr) / R) * np.sin(np.pi * t / t[-1]) ** 3; x = filt(x, 180, 1800); J.append((f'zeug{q+1}', x / np.abs(x).max() * .4))
+NUR = sys.argv[3] if len(sys.argv) > 3 else ''; J = [j for j in J if j[0].startswith(tuple(NUR.split(',')))] if NUR else J
 with ThreadPoolExecutor(4) as t: list(t.map(lambda j: schreib(*j), J))
 print(len(J), 'Klänge', sum(os.path.getsize(f'{Z}/{n}.ogg') for n, _ in J) // 1024, 'kB')

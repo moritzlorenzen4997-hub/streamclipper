@@ -79,6 +79,7 @@ func _nimm(nr: int) -> void:
 	W.stufen_aus(nr, true); var n = h.u.knoten.get(nr); if n: n.visible = false
 	h.u._kort = Vector3(1e9, 0, 0); if h.lose: h.lose.fort(nr, true)
 func _heil(nr: int) -> void:
+	if art(nr) == "h": h.u.fahnen.haus(_wo(nr).origin, maass(nr).length() * 0.45, false)
 	h.u.weg.erase(nr); for k in koll.get(nr, []): W.hindernis(k)
 	W.stufen_aus(nr, false); var n = h.u.knoten.get(nr); if n: n.visible = true
 	else: h.u.nachstellen(nr)
@@ -306,7 +307,13 @@ func _aufbau(nr: int, ts: Array, steht) -> Dictionary:
 		var e: Vector3 = Vector3(absf(t.b.x.x), absf(t.b.x.y), absf(t.b.x.z)) * t.hb.x + Vector3(absf(t.b.y.x), absf(t.b.y.y), absf(t.b.y.z)) * t.hb.y + Vector3(absf(t.b.z.x), absf(t.b.z.y), absf(t.b.z.z)) * t.hb.z; ab.append(AABB(t.m - e, e * 2.0).grow(0.13 / s)); w.na.append([])
 	for i in ts.size(): for j in range(i + 1, ts.size()): if ab[i].intersects(ab[j]): w.na[i].append(j); w.na[j].append(i)
 	for i in ts.size(): w.st[i] = null
-	w.c0 = _last(w); w.st.clear(); w["max"] = ts.size(); var gr := 0
+	w.c0 = _last(w); w["an"] = {}
+	# Teile ohne eigene Verbindung (Zierrat, Vordächer) hängen am nächsten getragenen Stück
+	for i in ts.size():
+		if w.c0[i] < 1e6: continue
+		var bd := 1e9
+		for j in ts.size(): if w.c0[j] < 1e6: var d: float = (ab[j] as AABB).get_center().distance_to(ab[i].get_center()) - ts[j].hb.length() * 0.5; if d < bd: bd = d; w.an[i] = j
+	w.st.clear(); w["max"] = ts.size(); var gr := 0
 	for i in ts.size(): if ts[i].y * s < 0.7: gr += 1
 	w["fuss"] = gr
 	for i in ts.size():
@@ -403,13 +410,13 @@ func _statik(nr: int, w: Dictionary) -> void:
 	var c := _last(w); var raus := 0; var fuss := 0; var los := {}; for x in plan: if x[0] == nr: los[x[1]] = true
 	for i in w.st.keys():
 		if w.ts[i].y * w.s < 0.7: fuss += 1
-		var c0: float = w.c0[i]; if los.has(i) or c0 >= 1e6 and w.na[i].any(func(j): return w.st.has(j)): continue
+		var c0: float = w.c0[i]; if los.has(i) or c0 >= 1e6 and w.st.has(w.an.get(i, -1)) and not los.has(w.an[i]): continue
 		if c[i] > c0 * 1.45 + 1.3 or c0 >= 1e6: raus += 1; plan.append([nr, i, _t + 0.05 + randf() * 0.30 + w.ts[i].y * w.s * 0.05, Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))])
 	if raus > 0: h.fx("staub", w.mitte + Vector3(0, 1.5, 0)); Ton.bei("knarren", w.mitte, 1.0); w["pruef"] = _t + 0.45
 	if w.st.size() < w.max * 0.5 or fuss < w.fuss * 0.5: _einsturz(nr, w)
 	else: stand().get_or_add("t", {})[str(nr)] = w.st.keys()
 func _einsturz(nr: int, w: Dictionary) -> void:
-	w.aus = true; w.erase("pruef"); stand().get_or_add("t", {}).erase(str(nr)); stand().o[str(nr)] = int(S.d.tag); var o: Array = W.info.obj[nr]; var g := maass(nr); var mi: Vector3 = w.wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter; var vom_held: bool = w.get("held", false)
+	h.u.fahnen.haus(w.wo.origin, maass(nr).length() * 0.45, true); w.aus = true; w.erase("pruef"); stand().get_or_add("t", {}).erase(str(nr)); stand().o[str(nr)] = int(S.d.tag); var o: Array = W.info.obj[nr]; var g := maass(nr); var mi: Vector3 = w.wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter; var vom_held: bool = w.get("held", false)
 	Ton.bei("einsturz", mi, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(1.5 - h.held.position.distance_to(mi) / 30.0, 0.0, 1.2)); for i in 3: we._an(we._naechst("s", we.staub), w.wo * (Vector3([-g.x, g.x, 0.0][i] * 0.3, 0.6, 0.0) / float(w.s)))
 	we._an(we._naechst("r", we.rauch), mi); we._an(we._naechst("g", we.glut), mi)
 	# wer dicht dran steht, bekommt es ab
@@ -454,6 +461,7 @@ func _ruine(nr: int) -> void:
 	zerlege(W.info.obj[nr][0], true, func(ts):
 		if not h.u.weg.has(nr): return
 		var l = stand().get_or_add("t", {}).get(str(nr)); if l != null: l = l.map(func(i): return int(i))
+		else: h.u.fahnen.haus(_wo(nr).origin, maass(nr).length() * 0.45, true)
 		_aufbau(nr, ts, l))
 
 # Explosion: zerbricht Kleines, fällt Bäume und beschädigt Häuser. kraft 1 = ein Meteor
