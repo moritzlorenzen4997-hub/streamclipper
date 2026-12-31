@@ -9,6 +9,7 @@ var _feuer: Vector3
 static func _da(h): return h.get_node_or_null("Lager")
 static func grund(h) -> String:        # leer = hier geht es
 	var p: Vector3 = h.held.position
+	if h.held.reitet: h.pferd.ab(0)
 	if h.kerker: return "Unter einem Dach macht man kein Lagerfeuer."
 	if h.zustand != "spiel" or h.held.st != "frei": return "Jetzt nicht."
 	if not h.ruhig: return "Nicht, solange Gegner in der Nähe sind."

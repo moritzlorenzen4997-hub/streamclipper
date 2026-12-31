@@ -17,6 +17,7 @@ func _an() -> void:
 	kam = Camera3D.new(); kam.near = 0.15; kam.far = h.held.kam.far; kam.fov = 60.0; h.add_child(kam); kam.make_current(); h.u.kam = kam; h.held.visible = false
 	if h.hund: h.hund.visible = false
 	_sl = ColorRect.new(); _sl.color = Color(0.01, 0.008, 0.02, 1); _sl.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_sl); _sl.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	if h.held.reitet: h.pferd.ab(0)
 	h.zustand = "film"; h.film = self; h.ui.los(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _aus() -> void:
 	h.film = null; h.held.visible = true; h.held.kam.make_current(); h.u.kam = h.held.kam; kam.queue_free(); queue_free()

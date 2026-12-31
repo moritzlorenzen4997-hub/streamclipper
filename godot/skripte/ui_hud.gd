@@ -49,6 +49,7 @@ class Knopf extends Control:
 			if art == "sprung":      # Stiefelsprung: zwei Winkel über einem Bogen
 				for u in 2: var fa := Color(0.05, 0.03, 0.03, 0.9) if u == 0 else Color(1.0, 0.88, 0.58) * f; var b := 11.0 if u == 0 else 6.0; for y in [-0.36, -0.06]: draw_polyline([z + Vector2(-0.34, y + 0.24) * r, z + Vector2(0, y - 0.08) * r, z + Vector2(0.34, y + 0.24) * r], fa, b, true)
 				for u in 2: draw_arc(z + Vector2(0, r * 0.98), r * 0.62, -PI * 0.78, -PI * 0.22, 18, Color(0.05, 0.03, 0.03, 0.9) if u == 0 else Color(0.80, 0.62, 0.36) * f, 9.0 if u == 0 else 4.5, true)
+			elif art == "pferd": Pferd.hufeisen(self, z, r * 0.50 * s, f)
 			else: St.mal(self, bild, z, r * (1.04 if r < 36 else 1.16) * s, f)
 	func _z(t: String, p: Vector2, g: int, mitte := false) -> void:
 		var f: Font = St.schrift("alegreya-700"); if mitte: p.x -= f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x * 0.5
@@ -75,7 +76,7 @@ func _ready() -> void:
 	mini = ColorRect.new(); mini.mouse_filter = MOUSE_FILTER_IGNORE; mini.size = Vector2(MR, MR) * 2.0; var mm := ShaderMaterial.new(); mm.shader = load("res://shader/ui_minikarte.gdshader"); mm.set_shader_parameter("karte", ui.karte); mini.material = mm; kopf.add_child(mini); mini_z = _teil(kopf, _m_mini); mini.visible = false; mini_z.visible = false
 	boss = _teil(kopf, _m_boss); boss.visible = false
 	knuepp = _teil(kopf, _m_knuepp); knuepp.visible = false
-	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause", "lager", "sprung"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
+	for n in ["schlag", "rolle", "magie", "zauber1", "zauber2", "trank", "aktion", "element", "held", "karte", "pause", "lager", "pferd", "sprung"]: var k := Knopf.new(n); kopf.add_child(k); kn[n] = k
 	kn.rolle.bild = "i_rolle"; kn.trank.bild = "st_trank"; kn.pause.bild = "i_menue"; kn.karte.bild = "i_karte"; kn.held.bild = "i_beutel"; kn.lager.bild = "i_flamme"
 	pustering = _teil(kn.rolle, _m_pustering); wutring = _teil(kn.schlag, _m_wutring); kombo = _teil(kn.schlag, _m_kombo); kombo.visible = false
 	akt_p = PanelContainer.new(); akt_p.add_theme_stylebox_override("panel", St.Rahmen.new("karte9", 20, Vector4(14, 4, 14, 5))); akt_p.mouse_filter = MOUSE_FILTER_IGNORE; kopf.add_child(akt_p); akt_l = St.text(akt_p, "", 19, St.PAPIER, "", false); akt_p.visible = false
@@ -99,13 +100,14 @@ var _lagen := {}
 func _knopflage() -> void:
 	# Alles eng in der Ecke, damit rechts möglichst viel Fläche zum Umsehen frei bleibt
 	var g := size; var f := clampf(float(S.d.opt.get("knopf", 1.0)), 0.8, 1.2); var a := Vector2(g.x - 96 * f - re * 0.8, g.y - 88 * f); var o := func(x: float, y: float, r: float) -> Array: return [a + Vector2(x, y) * f, r * f]
-	_lagen = {"schlag": o.call(0, 0, 62), "rolle": o.call(-118, 34, 38), "magie": o.call(-108, -46, 37), "zauber1": o.call(-50, -108, 34), "zauber2": o.call(24, -114, 34), "trank": o.call(-196, 44, 32), "element": o.call(-112, -107, 22), "aktion": o.call(-300, 34, 42) if _sprung() else o.call(-200, -40, 42), "sprung": o.call(-222, -44, 52), "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0], "lager": [Vector2(g.x - 236 - re * 0.8, 42), 27.0]}
+	_lagen = {"schlag": o.call(0, 0, 62), "rolle": o.call(-118, 34, 38), "magie": o.call(-108, -46, 37), "zauber1": o.call(-50, -108, 34), "zauber2": o.call(24, -114, 34), "trank": o.call(-196, 44, 32), "element": o.call(-112, -107, 22), "aktion": o.call(-300, 34, 42) if _sprung() else o.call(-200, -40, 42), "sprung": o.call(-222, -44, 52), "pause": [Vector2(g.x - 44 - re * 0.8, 42), 27.0], "karte": [Vector2(g.x - 108 - re * 0.8, 42), 27.0], "held": [Vector2(g.x - 172 - re * 0.8, 42), 27.0], "lager": [Vector2(g.x - 236 - re * 0.8, 42), 27.0], "pferd": [Vector2(g.x - 300 - re * 0.8, 42), 27.0]}
 	for n in _lagen: kn[n].position = _lagen[n][0]; kn[n].r = _lagen[n][1]; kn[n].queue_redraw()
 func knoepfe() -> Dictionary:
 	if _lagen.is_empty(): _knopflage()
 	var o := _lagen.duplicate(); if not h.aktion: o.erase("aktion")
 	if not _elem(): o.erase("element")
 	if not _lager(): o.erase("lager")
+	if not _pferd(): o.erase("pferd")
 	if not _sprung(): o.erase("sprung")
 	return o
 
@@ -300,6 +302,7 @@ func _m_mini(c: Control) -> void:
 	for w in h.wesen:
 		if not w.lebt() or w.a.has("tier") and w.st != "jagd" and w.st != "angriff": continue
 		var q := _mp(w.position - p); if q.length() < MR - 5.0 and (w.st != "ruhe" and w.st != "geh" or q.length() < MR * 0.42): c.draw_circle(q, 4.6 if w.boss() else 3.2, Color(0.12, 0.02, 0.02)); c.draw_circle(q, 3.6 if w.boss() else 2.3, Color(1.0, 0.25, 0.18))
+	if h.pferd and h.kerker == null and Pferd.hat() and h.held.reitet == null: var q := _mp(h.pferd.position - p); if q.length() < MR - 6.0: Pferd.hufeisen(c, q, 6.5)
 	c.draw_arc(Vector2.ZERO, MR, 0, TAU, 56, Color(0.10, 0.06, 0.04), 7.0, true); c.draw_arc(Vector2.ZERO, MR, 0, TAU, 56, Color(0.78, 0.58, 0.28), 3.2, true); c.draw_arc(Vector2.ZERO, MR - 3.4, 0, TAU, 56, Color(0.30, 0.20, 0.09), 1.2, true)
 	var no := _mp(Vector3(0, 0, -MW)); c.draw_circle(no, 9.0, Color(0.13, 0.07, 0.04)); c.draw_arc(no, 9.0, 0, TAU, 20, Color(0.78, 0.58, 0.28), 1.4, true); _s(c, no + Vector2(0, 5), "N", 14, St.PAPIER, "alegreya-700", true, 2)
 	# außerhalb des Umkreises zeigt ein Pfeil am Rand die Richtung
@@ -309,13 +312,14 @@ func _m_mini(c: Control) -> void:
 	c.draw_set_transform(Vector2.ZERO, wrapf(float(_alt.get("yaw", 0.0)) - h.held.yaw, -PI, PI), Vector2.ONE); St.mal(c, "i_pfeil", Vector2.ZERO, 25, Color(1.1, 0.95, 1.7)); c.draw_set_transform(Vector2.ZERO)
 var _offen := []
 func _lager() -> bool: return h.kerker == null and h.ruhig and (h.u.stunde > 18.5 or h.u.stunde < 6.0)     # abends und nachts
+func _pferd() -> bool: return h.kerker == null and Pferd.hat() and (h.ruhig or h.held.reitet != null)
 func _sprung() -> bool: return h.kerker is Riesenhoehle and h.kerker.parkour and h.zustand == "spiel"
 func _elem() -> bool: return "bolzen" in S.d.zauber and not S.d.elem.is_empty()
 func _knoepfe_takt(dt: float) -> void:
 	if _wert("sprung", _sprung()): _knopflage(); kn.sprung.hell = 1.0
 	if kn.sprung.hell > 0.35: kn.sprung.hell = maxf(0.35, kn.sprung.hell - dt * 0.8); kn.sprung.queue_redraw()
 	for n in kn:
-		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null) and (n != "element" or _elem()) and (n != "lager" or _lager()) and (n != "sprung" or _sprung()); if not k.visible: continue
+		var k: Knopf = kn[n]; k.visible = ui.touch and (n != "aktion" or h.aktion != null) and (n != "element" or _elem()) and (n != "lager" or _lager()) and (n != "pferd" or _pferd()) and (n != "sprung" or _sprung()); if not k.visible: continue
 		var an: bool = n in ui.halten.values() or n == ui.druck; if an != k.an: k.an = an; k.queue_redraw()
 	var ak = h.aktion; var at: String = ak.get("txt", "") if ak != null else ""
 	if _wert("akt", at):

@@ -927,6 +927,32 @@ def _():
         leg(y, holz(f, 0.14), t, v); leg(y, tp(knall(0.07, 0.04, 60, 1000), 700), t, v * 0.8)
     return hall(y, 0.5, 0.15, 4000)[:N(1.0)]
 
+# Reitpferd: einzelne Hufschläge auf weichem und hartem Grund, Pfiff, Wiehern, Schnauben
+for _i in range(1, 5):
+    @klang("huf_w%d" % _i, 0.6)
+    def _():
+        y = np.zeros(N(0.24)); leg(y, wumms(0.18, U(105, 130), U(48, 58)), 0, 1.0); leg(y, tp(knall(0.09, 0.05, 60, 900, 0.004), U(420, 620)), 0.002, 0.9)
+        leg(y, bp(rausch(0.12), 900, 3800) * huell(0.12, 0.012, 0.09), 0.012, 0.07); return y * huell(0.24, 0.001, 0.08)
+    @klang("huf_h%d" % _i, 0.55)
+    def _():
+        y = np.zeros(N(0.3)); f = U(560, 760); leg(y, holz(f, 0.12), 0, 1.0); leg(y, metall(U(1900, 2500), 0.10), 0.001, 0.10); leg(y, stein(None, 0.08), 0.004, 0.45); leg(y, tp(knall(0.06, 0.03, 60, 900), 600), 0, 0.6)
+        return hall(y, 0.3, 0.10, 4500)[:N(0.3)] * huell(0.3, 0.001, 0.1)
+@klang("pferdepfiff", 0.5)
+def _():
+    a = pfiff(0.24, kurve(0.24, [(0, 1500), (0.10, 2300), (0.24, 2250)]), huell(0.24, 0.02, 0.06)); b = pfiff(0.62, kurve(0.62, [(0, 2350), (0.12, 1750), (0.30, 2500), (0.62, 2050)]), huell(0.62, 0.03, 0.25))
+    y = np.zeros(N(1.1)); leg(y, a, 0.0, 1.0); leg(y, b, 0.30, 1.0); leg(y, bp(rausch(0.9), 1800, 4200) * huell(0.9, 0.02, 0.4), 0, 0.03); return hall(y, 1.1, 0.22, 5000)[:N(1.6)] * huell(1.6, 0.001, 0.5)
+for _i, (_f, _s) in enumerate([(1.0, 1.5), (0.88, 1.15)], 1):
+    @klang("wiehern%d" % _i, 0.62)
+    def _(f=_f, s=_s):
+        t = zeit(s); q = t / s; tief = np.interp(q, [0, .15, .45, 1], [.02, .05, .16, .22]); takt = 10.5 - 3.5 * q; zit = np.sin(TAU * np.cumsum(takt) / SR)
+        f0 = f * kurve(s, [(0, 520), (s * .12, 1050), (s * .35, 900), (s * .7, 560), (s, 300)]) * (1 + tief * zit)
+        y = stimme(s, f0, ["i", "e", "a", "o"], 0.72, 0.30, 0.05); y = np.tanh(y * 2.0) * (1 - np.clip(tief * 2.6, 0, .55) * (0.5 - 0.5 * zit)) * huell(s, 0.05, s * 0.4)
+        return hall(y, 0.9, 0.2, 4200)[:N(s + .4)] * huell(s + .4, 0.002, 0.35)
+@klang("schnauben", 0.45)
+def _():
+    s = 0.85; q = zeit(s); fl = 0.5 + 0.5 * np.sin(TAU * np.cumsum(kurve(s, [(0, 34), (s, 17)])) / SR); y = bp(rausch(s), 180, 2600) * (0.25 + 0.75 * fl ** 2) * huell(s, 0.04, 0.5) + 0.35 * tp(rausch(s), 220) * fl * huell(s, 0.05, 0.4)
+    return y
+
 def spritzer(s, n, v):
     y = np.zeros(N(s))
     k = fahrt(knall(min(s, 0.45), 0.25, 150, 9000, 0.008), kurve(min(s, 0.45), [(0, 1200), (0.05, 6000), (0.45, 1500)]))

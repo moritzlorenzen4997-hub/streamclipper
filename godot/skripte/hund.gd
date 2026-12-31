@@ -28,7 +28,7 @@ func schritt(dt: float) -> void:
 	if not h.kerker is Innen: visible = true
 	var alt := position
 	if l > 24.0 or l > 9.0 and _hing > 1.2 or absf(position.y - W.H(position.x, position.z)) > 6.0: _hing = 0.0; komm(p); return
-	if l > 0.7 or (l > 0.3 and fig.akt == "lauf"): v = minf(7.6, l * 2.4); yaw = lerp_angle(yaw, atan2(r.x, r.z), minf(1, dt * 9)); position = W.geh(position, r / l * v * dt, 0.25)
+	if l > 0.7 or (l > 0.3 and fig.akt == "lauf"): v = minf(7.6 if h.held.reitet == null else 13.5, l * 2.4); yaw = lerp_angle(yaw, atan2(r.x, r.z), minf(1, dt * 9)); position = W.geh(position, r / l * v * dt, 0.25)
 	_hing = _hing + dt if v > 1.0 and position.distance_to(alt) < v * dt * 0.35 else maxf(0.0, _hing - dt * 2.0)
 	if cd < 0.8: fig.spiel("lauf" if v > 2.6 else "geh" if v > 0.3 else "steh", clampf(v / 5.0, 0.7, 1.5) if v > 2.6 else 1.0)
 	if t > 7.0:

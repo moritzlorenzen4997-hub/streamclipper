@@ -63,6 +63,26 @@ func ruest() -> void:
 
 func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO; fessel = 0.0; _boden()
 
+# ── Im Sattel: Das Pferd lenkt (pferd.gd), hier sitzt nur die Figur ──
+var reitet = null
+var _rk := 0.0                # Kamera: 0 zu Fuß, 1 im Sattel
+func zuegelhand() -> Vector3: return fig.sk.global_transform * fig.sk.get_bone_global_pose(_knochen("b10")).origin
+func _sitz(dt: float) -> void:
+	var gr := fig.scale.y; var sz: Vector3 = reitet.punkt(Pferd.RUMPF, Pferd.SITZ); var eil := clampf(reitet.tempo / Pferd.SPITZE, 0.0, 1.0)
+	if st != "trink": fig.spiel("steh")
+	fig.schritt(dt, 0.0); fig.rotation = Vector3(0.0, yaw, reitet.fig.rotation.z * 0.6); var ort := sz - position - Vector3(0, 0.87 * gr, 0); var a: float = reitet._auf
+	if a < 1.0: var q := smoothstep(0.0, 1.0, a); ort = (reitet._von - position as Vector3).lerp(ort, q) + Vector3(0, sin(q * PI) * 0.35, 0)
+	fig.position = ort; if a < 0.55: return
+	# Oberkörper vor, im Galopp tiefer; Füße in die Bügel, eine Hand am Zügel, die Klinge seitlich nach hinten
+	var sk := fig.sk; var vor := 0.05 + 0.30 * eil * eil; for b in ["b1", "b2"]: var k := _knochen(b); sk.set_bone_pose_rotation(k, sk.get_bone_pose_rotation(k) * Quaternion(Vector3.RIGHT, vor * 0.5))
+	var n := _knochen("b3"); sk.set_bone_pose_rotation(n, sk.get_bone_pose_rotation(n) * Quaternion(Vector3.RIGHT, -vor * 0.6)); var inv := sk.global_transform.affine_inverse()
+	for s in [1.0, -1.0]:
+		var z: Vector3 = inv * (reitet.punkt(Pferd.RUMPF, Pferd.BUEGEL * Vector3(s, 1, 1)) + Vector3(0, 0.10, 0)); z.z -= 0.05
+		_glied("b0", ["b11", "b12", "b13"] if s > 0.0 else ["b14", "b15", "b16"], z, Vector3(0.75 * s, 0.25, 1.0), Basis(Vector3.UP, 0.30 * s) * Basis(Vector3.RIGHT, -0.12), 1.0, 0.42, 0.41)
+	if st == "trink": return
+	var hz: Vector3 = inv * reitet.punkt(Pferd.RUMPF, Pferd.KNAUF + Vector3(-0.05, 0.17, 0.02)); _arm(["b8", "b9", "b10"], hz, Vector3(-1, -0.7, -0.4), Basis(Vector3.RIGHT, -0.9), 1.0)
+	var kl := Vector3(0.42, -0.30 + 0.25 * eil, -0.86).normalized(); _arm(["b5", "b6", "b7"], Vector3(0.44, 1.02 + 0.10 * eil, -0.10), Vector3(0.7, 0.1, -1), Basis(Quaternion(Vector3.BACK, kl)), 1.0)
+
 # ── Springen: Wer auf einen Zaun, Stamm oder eine Bank zuläuft, setzt von selbst hinüber. Ein Hieb aus vollem Lauf wird zum Sprungangriff ──
 var luft := 0.0               # Höhe über dem Boden, nur die Figur hebt ab, position bleibt am Grund
 var satz_cd := 0.0
@@ -70,26 +90,28 @@ var _sp := {"von": Vector3.ZERO, "nach": Vector3.ZERO, "a": 0.0, "d": 0.5}
 var _spt := 0.0
 func fliegt() -> bool: return st == "sprung" or st == "satz" and not getroffen
 func _boden() -> void:
+	if reitet: reitet.ab(0)
 	luft = 0.0; fig.position.y = 0.0; for f in fuss: f.fest = false; f.w = Vector3.ZERO
 	if st in ["sprung", "satz"]: st = "frei"; t = 0.0
 # Sprung über das, was in Richtung v im Weg steht; false = nichts da oder zu hoch
 var _spk := 0.0               # Sprungknopf: gilt noch einen Augenblick nach, damit ein zu früher Druck zählt
 func _huepf(v: Vector3) -> bool:
 	if W.kerker or schwimmt or fluch > 0.0 and tempo < 2.0: return false
-	var y := W.HL(position.x, position.z); var weit := 0.50 + tempo * 0.09; var oben := 0.0; var da := false; var s := 0.30
-	while s < 4.0:
+	var y := W.HL(position.x, position.z); var weit := 0.50 + tempo * 0.09 if reitet == null else 1.15 + tempo * 0.10; var oben := 0.0; var da := false; var s := 0.30
+	while s < (4.0 if reitet == null else 6.0):
 		var p := position + v * s; if W.hoch_hier(p.x, p.z, 0.30) >= 99.0: return false
 		var k := W.hoch_hier(p.x, p.z, 0.10)
 		if k > 0.0: da = true; oben = maxf(oben, W.HL(p.x, p.z) + k - y)
 		elif da:
-			if W.frei(p.x, p.z, 0.42): return absf(W.HL(p.x, p.z) - y) < 1.2 and W.steil(p.x, p.z) > 0.72 and _ab(p, maxf(0.55, oben - 0.12))
+			if W.frei(p.x, p.z, 0.42 if reitet == null else 0.85): return absf(W.HL(p.x, p.z) - y) < 1.2 and W.steil(p.x, p.z) > 0.72 and _ab(p, maxf(0.55, oben - 0.12))
 		elif s > weit: break
 		s += 0.15
 	return false
 func _ab(p: Vector3, a: float) -> bool:
 	if a > 1.75: return false
 	_sp = {"von": position, "nach": p, "a": a, "d": clampf(maxf(position.distance_to(p) / maxf(tempo, 4.2), 2.0 * sqrt(2.0 * a / 19.0)), 0.40, 0.95)}
-	st = "sprung"; t = 0.0; yaw = atan2(p.x - position.x, p.z - position.z); dreh = 0.0; fig.spiel("renn", 0.25); Ton.spiel("swing", 0.35, -0.2); return true
+	st = "sprung"; t = 0.0; yaw = atan2(p.x - position.x, p.z - position.z); dreh = 0.0; if reitet: return true
+	fig.spiel("renn", 0.25); Ton.spiel("swing", 0.35, -0.2); return true
 # Sprungangriff: ein Satz auf den Gegner zu, die Klinge kommt von oben
 func _satz() -> bool:
 	if satz_cd > 0.0 or tempo < 5.4 or schwimmt or zaeh > 0.3 or not S.waffe().art in ["hieb", "stich"]: return false
@@ -106,7 +128,7 @@ func _schwing() -> void:
 	# auch mitten im Sprung über ein Hindernis: der Rest des Flugs wird zum Ausholen
 	var r: float = _sp.d - t; st = "satz"; kombo = 0; schlagnr += 1; satz_cd = 2.4; getroffen = false; dreh = 0.0; fig.in_zeit("slam", r + 0.42, r / (r + 0.42)); Ton.spiel("swing", 0.9)
 func _fliege(e: Dictionary) -> void:
-	var q := minf(1.0, t / float(_sp.d)); position = (_sp.von as Vector3).lerp(_sp.nach, q); luft = 4.0 * float(_sp.a) * q * (1.0 - q)
+	var q := minf(1.0, t / float(_sp.d)); position = (_sp.von as Vector3).lerp(_sp.nach, q); luft = 4.0 * float(_sp.a) * q * (1.0 - q) + float(_sp.get("h", 0.0)) * (1.0 - q * q)
 	if st == "sprung" and e.schlag and q > 0.05 and q < 0.75 and satz_cd <= 0.0 and S.waffe().art in ["hieb", "stich"]: _schwing()
 	if q < 1.0: return
 	luft = 0.0; for f in fuss: f.fest = false; f.w = Vector3.ZERO
@@ -170,6 +192,8 @@ func schaden(n: float, von: Vector3, art := "", stufe := 0, wer = null) -> void:
 	if art == "brand": brand = 3.0
 	h.fx("blut", position + Vector3(0, 1.2, 0))
 	if S.d.hp <= 0.0: _boden(); st = "tod"; t = 0.0; leiche = Tod.neu(h, self, fig, {"art": "held", "yaw": yaw, "von": von, "wucht": clampf(n / 60.0, 0.0, 1.0)}); h.held_tot()
+	elif reitet:
+		if n > S.max_hp() * 0.16: reitet.abwurf(); st = "treffer"; t = 0.0; luft = 0.0; fig.in_zeit("treffer", 0.4)
 	elif n > S.max_hp() * 0.04 and st not in ["schlag", "zauber", "wank", "sprung", "satz"] and randf() > 0.2 * S.rang("standfest"): st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
 
 func schritt(dt: float, e: Dictionary) -> void:
@@ -186,6 +210,8 @@ func schritt(dt: float, e: Dictionary) -> void:
 		fessel -= dt; if e.schlag or e.rolle: fessel -= 0.32; fig.ruck(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(), 0.7); Ton.spiel("swing", 0.3)
 		if st == "rolle" or st == "schlag": st = "frei"; dreh = 0.0
 		e = e.duplicate(); e.lauf = Vector2.ZERO; e.schlag = false; e.rolle = false; e.magie = false; e["zauber"] = -1; tempo = 0.0
+	_rk = move_toward(_rk, 1.0 if reitet else 0.0, dt * 1.8)
+	if reitet and reitet.lenke(dt, e): _im_sattel(dt, e); return
 	_wehrt(dt, e); var v: Vector2 = e.lauf; var l := minf(1.0, v.length()); var w := kyaw + PI
 	var b := Vector3(sin(w), 0, cos(w)) * v.y + Vector3(-cos(w), 0, sin(w)) * v.x
 	var frei := st == "frei"; var tief := W.wasser(position.x, position.z) - position.y; schwimmt = tief > 0.9
@@ -266,6 +292,9 @@ func schritt(dt: float, e: Dictionary) -> void:
 	flamme.set_shader_parameter("kraft", (0.75 if S.waffe().m == "" else 0.5) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
 
+func _im_sattel(dt: float, e: Dictionary) -> void:
+	schwimmt = false; _sitz(dt); zug = zug.lerp(Vector3(0, 0, -clampf(tempo * 0.09, 0.0, 0.85)), minf(1, dt * 6)); umhang.set_shader_parameter("flieh", 0.0); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(tempo, 9.0) * 0.07); _yalt = fig.rotation.y
+	flamme.set_shader_parameter("kraft", 0.75 if S.waffe().m == "" else 0.5); _kamera(dt, e)
 func _zauberwahl(e: Dictionary) -> String:
 	var n := int(e.get("zauber", -1)); if n < 0 and e.magie: n = 0
 	return S.d.zauber[n] if n >= 0 else ""
@@ -427,7 +456,7 @@ func _kamera(dt: float, e: Dictionary) -> void:
 	kyaw = wrapf(kyaw - zieh.x, -PI, PI); kpitch = clampf(kpitch - zieh.y, -1.1, 0.55); wackel = maxf(0.0, wackel - dt * 1.6)
 	if h.zustand == "rede" and h.partner != null and is_instance_valid(h.partner):
 		var q: Vector3 = h.partner.position; yaw = lerp_angle(yaw, atan2(q.x - position.x, q.z - position.z), minf(1, dt * 6)); kyaw = lerp_angle(kyaw, yaw + PI + 0.42, minf(1, dt * 4)); kpitch = lerpf(kpitch, -0.02, minf(1, dt * 4))
-	var ziel := position + Vector3(0, 1.62 + luft * 0.35, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); var weit := kdist if h.zustand != "rede" else 2.3
+	var ziel := position + Vector3(0, 1.62 + luft * 0.35 + 0.72 * _rk, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); var weit := kdist + 1.7 * _rk if h.zustand != "rede" else 2.3 + _rk
 	# über die Schulter schauen, auf der mehr Platz ist
 	var fr := W.strahl(ziel, (d * 1.6 + re).normalized(), 2.6); var fl := W.strahl(ziel, (d * 1.6 - re).normalized(), 2.6)
 	if fr < 2.3 and fl > fr + 0.3: seite = -1.0
@@ -442,7 +471,7 @@ func fernblick(z: Vector3) -> void:
 	_fern = z; _fz = 0.0; _fo = position; var v := (z - position - Vector3(0, 1.62, 0)).normalized(); kyaw = atan2(-v.x, -v.z); kpitch = clampf(-asin(v.y), -1.1, 0.55); S.sag("Das Fernrohr holt die Berge heran. Geh weiter, um abzusetzen.")
 func _fernrohr(dt: float, _e: Dictionary) -> void:
 	if _fern == null:
-		if kam.fov != 64.0: kam.fov = move_toward(kam.fov, 64.0, dt * 90.0)
+		var fz := 64.0 + (7.0 * clampf((tempo - 6.0) / 6.0, 0.0, 1.0) if reitet else 0.0); if kam.fov != fz: kam.fov = move_toward(kam.fov, fz, dt * (90.0 if kam.fov < 50.0 else 9.0))
 		return
 	_fz += dt; kam.fov = lerpf(kam.fov, 17.0, minf(1.0, dt * 3.5)); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); kam.position = position + Vector3(0, 1.75, 0) - d * 0.8; kam.look_at(kam.position - d * 5.0); fig.visible = false
 	if h.zustand != "spiel" or position.distance_to(_fo) > 0.5: _fern = null; fig.visible = true

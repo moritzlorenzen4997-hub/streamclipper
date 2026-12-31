@@ -15,7 +15,7 @@ const GEBIETE := ["E", "B", "D", "S", "H", "K", "G", "V", "R", "L", "J"]
 const WEIT := ["donner_nah1", "donner_nah2", "donner_fern1", "donner_fern2", "donner_fern3", "einschlag", "explosion1", "explosion2", "meteor", "vulkan", "beben", "steinschlag", "wolf_fern", "glocke_dorf", "einsturz", "baum_reisst", "baum_auf", "lawine", "herde", "geysir", "sternfall", "eis_kracht", "tiefe_ruft", "bruecke_reisst"]
 const VARIANTEN := {"gras": 6, "stein": 4, "erde": 6, "holz": 4, "kies": 6, "schnee": 6}
 # Klänge mit mehreren Aufnahmen: nie zweimal dieselbe hintereinander
-const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6, "eis_kracht": 2, "eis_bricht": 2,
+const MEHR := {"hack_holz": 6, "hack_stein": 6, "bruch_holz": 5, "bruch_stein": 5, "klapper_holz": 5, "klapper_stein": 5, "baum_reisst": 3, "baum_auf": 2, "einsturz": 2, "zeug": 6, "huf_w": 4, "huf_h": 4, "wiehern": 2, "eis_kracht": 2, "eis_bricht": 2,
 	"swing": 6, "hit": 6, "hieb_fleisch": 6, "hieb_knochen": 6, "klirr": 6, "knochen": 4, "schrei_m": 8, "schrei_f": 6, "schmerz_m": 6, "schmerz_f": 4, "hurt": 6}
 const OBERFLAECHE := ["ui", "quest", "level", "gold"]      # Meldungen: gehen nicht durch Hall und Dämpfung
 const HOECHSTENS := 5            # gleichzeitig hörbare Umgebungsschleifen

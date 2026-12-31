@@ -24,6 +24,7 @@ var kerker: Kerker = null
 var geschosse := []
 var ringe := []
 var hund: Hund = null
+var pferd: Pferd = null
 var beg: Begegnungen = null
 var ereig: Ereignisse = null
 var spukt := 14.0
@@ -128,7 +129,7 @@ func hauptmenue() -> void:
 	_leer_alles(); ui.blende(); titel()
 func _leer_alles() -> void:
 	for k in leute.keys(): leute[k].queue_free()
-	leute.clear(); _leere(); if hund: hund.queue_free(); hund = null
+	leute.clear(); _leere(); Pferd.weg(self); if hund: hund.queue_free(); hund = null
 	partner = null; aktion = null; auftrag = {}
 # gemacht: Die Charaktererstellung hat den neuen Spielstand schon angelegt
 func beginne(neu: bool, gemacht := false) -> void:
@@ -140,7 +141,7 @@ func beginne(neu: bool, gemacht := false) -> void:
 	elif not S.d.has("tore"): Grenznebel.alt(S.d)
 	Sprengfels.raeumen(); Sprengfels.da.clear()
 	for k in leute.keys(): leute[k].queue_free()
-	leute.clear(); _leere(); zustand = "spiel"; ui.los(); held.st = "frei"; held.ruest()
+	leute.clear(); _leere(); Pferd.weg(self); zustand = "spiel"; ui.los(); held.st = "frei"; held.ruest()
 	var p: Array = S.d.pos; var z = W.dorf("E")
 	if p.size() == 3: held.setz(Vector3(p[0], 0, p[1]), p[2])
 	else: held.setz(Vector3(z.v[0] + 10, 0, z.v[1] + 34), PI + 0.3)
@@ -737,16 +738,20 @@ func _durch_tuer(dt: float, e: Dictionary) -> void:
 var _tuer_sperre := 0.0
 func _suche_aktion() -> void:
 	aktion = null; if zustand != "spiel" or held.st == "tod": return
+	if held.reitet: aktion = {"art": "pferd", "txt": "Absitzen"}; return
 	var p := held.position; var bd := 1e9
 	for d in dinge: if d.get("txt", "") != "" and _da(d) and not d.get("id", "") in S.d.lampen and not d.get("id", "") in S.d.steine and not d.get("id", "") in S.d.feuer: var l: float = d.p.distance_to(p) - (0.0 if d.art in ["holz", "pflanze", "erz"] else -0.6 if d.art == "tuer" else 1.2); if l < d.get("r", 2.6) and l < bd: bd = l; aktion = d
 	for b in leute.values(): if (b.lebt() or b.geist) and b.st in ["frei", "rede"]: var l: float = b.position.distance_to(p) - 0.4; if l < 2.6 and l < bd: bd = l; aktion = {"art": "mensch", "b": b, "txt": b.b.n}
 	if kerker == null and Vector2(p.x, p.z).length() < 5 and splitter() == S.ZID.size() and int(S.d.ende) == 0: aktion = {"art": "altar", "txt": "Herzsplitter zusammenlegen"}
 	if aktion == null: aktion = Netz.aktion(p)
 	if aktion and wesen.any(func(w): return w.lebt() and w.st == "jagd" and w.position.distance_to(p) < 6.0) and aktion.art != "ausgang": aktion = null
+	if aktion == null and pferd and kerker == null and pferd.nah(p): aktion = {"art": "pferd", "txt": "Auf %s aufsitzen" % Pferd.name_()}
 func handle(d: Dictionary) -> void:
 	var s := S.d; Ton.spiel("ui"); var weg: Dictionary = s.get_or_add("weg", {})
 	match d.art:
 		"begegnung": beg.nutze(d)
+		"pferd": if held.reitet: pferd.ab(1)
+		else: pferd.auf()
 		"arena": Arena.nutze(self)
 		"spieler": GildeUi.new(self).spieler(d.pid)
 		"mensch": sprich(d.b)
@@ -1044,6 +1049,7 @@ func _process(dt: float) -> void:
 	if e.pause: ui.pause(); return
 	if e.karte and kerker == null: ui.kartenbild(); return
 	if e.get("lager", false): Lager.bau(self)
+	if e.get("pferd", false): Pferd.ruf(self)
 	if kerker == null and _evort.distance_squared_to(held.position) > 625.0: _ev_takt()      # nach einem Sprung sofort wissen, was hier steht
 	if _gleich.size(): (_gleich.pop_front() as Callable).call()
 	elif _gleicht > 0.0: _gleicht -= dt; if _gleicht <= 0.0: sichern()
@@ -1059,6 +1065,7 @@ func _process(dt: float) -> void:
 		elif w.has_meta("rache") and w.lebt() and zustand == "spiel": w._geh(dt, held.position, 4.6); w.rotation.y = 0; if w.position.distance_to(held.position) < 1.0 and w.cd < 0: w.cd = 1.0; held.schaden(2, w.position)
 	for b in leute.values(): b.schritt(dt); if b.fertig(): leute.erase(b.id); b.queue_free()
 	if hund: hund.schritt(dt)
+	Pferd.takt(self, dt)
 	if kerker and zustand == "spiel": kerker.schritt(dt)
 	_flieg(dt); zuege.schritt(dt); zauber.schritt(dt); ball.schritt(dt); glanz.schritt(dt); _spuk(dt); _kata(dt); wetter.schritt(dt); stimmung.schritt(dt); beg.schritt(dt); ereig.schritt(dt); Neben.takt(self, dt); _spawn_takt(); _takt += dt; _sich += dt
 	# Die Rundgänge verteilen sich reihum auf einzelne Bilder, statt alle in dasselbe zu fallen
@@ -1159,7 +1166,8 @@ func _kamwisch(dt: float) -> void:
 	rand.material.set_shader_parameter("staerke", u.mix4(W.gewichte(held.position.x, held.position.z), [0.48, 0.45, 0.85, 0.70, 0.60]))
 	var k := held.kam; var n := k.global_transform; if not S.d.opt.unschaerfe or u.qual == 0 or zustand != "spiel": unsch.visible = false; _alt = n; return
 	var d := _alt.basis.inverse() * n.basis; var e := d.get_euler(); var f := 0.55 * minf(1.0, 0.0167 / maxf(dt, 0.004)); var v := Vector2(e.y / 1.9, e.x / 1.1) * f * 1.5; var z := clampf((n.origin - _alt.origin).dot(-n.basis.z) * f * 0.55, 0.0, 0.10); if held.st == "rolle": z += 0.05
-	v = v.limit_length(0.06); unsch.visible = v.length() > 0.003 or z > 0.045; unsch.material.set_shader_parameter("dreh", v); unsch.material.set_shader_parameter("vor", z); _alt = n
+	v = v.limit_length(0.06); if held.reitet: z = minf(z, 0.048)
+	unsch.visible = v.length() > 0.003 or z > 0.045; unsch.material.set_shader_parameter("dreh", v); unsch.material.set_shader_parameter("vor", z); _alt = n
 func _leistung(dt: float) -> void:
 	# Automatik: selten und in kleinen Schritten regeln. Ein gleichmäßiger Takt wirkt flüssiger als ein schwankender,
 	# darum lieber feste 30 Bilder als ein ständiges Springen zwischen 35 und 60.

@@ -94,7 +94,7 @@ func _input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_LEFT: gedrueckt["schlag"] = true
 		elif e.button_index == MOUSE_BUTTON_RIGHT: gedrueckt["magie"] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		var k = {KEY_SPACE: "rolle", KEY_E: "aktion", KEY_Q: "magie", KEY_1: "magie", KEY_2: "zauber1", KEY_3: "zauber2", KEY_R: "trank", KEY_M: "karte", KEY_ESCAPE: "pause", KEY_J: "schlag", KEY_I: "held", KEY_TAB: "held", KEY_F: "element", KEY_L: "lager", KEY_C: "sprung"}.get(e.keycode); if k: gedrueckt[k] = true
+		var k = {KEY_SPACE: "rolle", KEY_E: "aktion", KEY_Q: "magie", KEY_1: "magie", KEY_2: "zauber1", KEY_3: "zauber2", KEY_R: "trank", KEY_M: "karte", KEY_ESCAPE: "pause", KEY_J: "schlag", KEY_I: "held", KEY_TAB: "held", KEY_F: "element", KEY_L: "lager", KEY_C: "sprung", KEY_H: "pferd"}.get(e.keycode); if k: gedrueckt[k] = true
 # zauber: -1 oder Platz 0..2; halten: Angriffsknopf wird festgehalten (Bogen spannen)
 func eingabe() -> Dictionary:
 	var v := Vector2.ZERO
@@ -103,7 +103,7 @@ func eingabe() -> Dictionary:
 	if v.length() > 1.0: v = v.normalized()
 	if stick >= 0 and v.length() < 0.15: v = Vector2.ZERO
 	var o := {"lauf": v, "blick": blick, "renn": not Input.is_key_pressed(KEY_SHIFT), "zauber": -1}
-	for k in ["schlag", "rolle", "magie", "trank", "aktion", "pause", "karte", "lager", "sprung"]: o[k] = gedrueckt.get(k, false)
+	for k in ["schlag", "rolle", "magie", "trank", "aktion", "pause", "karte", "lager", "pferd", "sprung"]: o[k] = gedrueckt.get(k, false)
 	for i in 3:
 		if not gedrueckt.get(["magie", "zauber1", "zauber2"][i], false): continue
 		if Rpg.KOENNEN.has(str(S.d.zauber[i])): o.zauber = i
