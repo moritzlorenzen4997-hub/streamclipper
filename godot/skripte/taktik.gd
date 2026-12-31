@@ -277,6 +277,8 @@ func schau(dt: float) -> void:
 	aus_cd -= dt; if aus_cd > 0.0 or w.fessel > 0.0: return
 	var p: float = FLINK.get(w.art, 0.0); if p <= 0.0: return
 	p = minf(0.6, p + 0.006 * w.stufe + (0.12 if w.elite else 0.0)); var hd = h.held; var v: Vector3 = w.position - hd.position; v.y = 0; var l := v.length()
+	if hd.st == "satz" and hd.schlagnr != gesehen and hd.t > 0.16 and hd.fliegt() and l < 5.5:
+		gesehen = hd.schlagnr; if randf() < p * 0.8: _weiche(v.normalized().rotated(Vector3.UP, 1.2 if randf() < 0.5 else -1.2), 2.9); return
 	if hd.st == "schlag" and hd.schlagnr != gesehen and hd.t < 0.2 and l < float(S.waffe().r) + 1.4 and S.waffe().art in ["hieb", "stich"] and (hd.kombo == 2 or v.normalized().dot(Vector3(sin(hd.yaw), 0, cos(hd.yaw))) > 0.3):
 		gesehen = hd.schlagnr; if randf() > p: return
 		if (w.schild or FECHTER.has(w.art) and w.waffe_ != "" or w.art in ["graf", "aufgeschoben", "frostkoenig"]) and randf() < (0.55 if w.schild else float(FECHTER[w.art])): deckt = 0.75; w.konter = false; aus_cd = randf_range(1.2, 2.6); w.st = "block"; w.t = 0.0; w.yaw = atan2(-v.x, -v.z); w.fig.spiel("kampf"); return

@@ -526,7 +526,7 @@ func _entlass(f: Fall, dank := "") -> void:
 func _puppe(w, dt: float, ziel: Vector3, v: float, clip: String) -> float:
 	# führt ein ruhiggestelltes Wesen von Hand
 	var l: float = w._geh(dt, ziel, v); w.position.y = W.H(w.position.x, w.position.z); w.fig.rotation.y = w.yaw; w.fig.spiel(clip); return l
-func _schlag(f: Fall) -> bool: return h.held.st in ["schlag", "magie"] and _fern(f) < 9.0
+func _schlag(f: Fall) -> bool: return h.held.st in ["schlag", "satz", "magie"] and _fern(f) < 9.0
 
 # 1 Hilferuf im Wald: Wölfe, oder die Frau ist der Köder
 func _b_hilfe(f: Fall) -> void:

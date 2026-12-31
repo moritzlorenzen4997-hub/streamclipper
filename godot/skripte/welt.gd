@@ -152,6 +152,24 @@ func schieb(p: Vector3, r: float) -> Vector3:
 			p.x = k[0] + u * c + v * s; p.z = k[1] - u * s + v * c
 	return p if Sprengfels.da.is_empty() else Sprengfels.schieb(p, r)
 
+# Was steht hier im Weg? 0 = nichts, sonst die Höhe eines überspringbaren Dings, 99 = kein Durchkommen
+const UEBER := ["fence_", "palisade_", "bench", "stone_pile", "wood", "gravestone", "column_doric_fallen", "brick_pile", "plank_pile", "fels", "hay_large", "campfire"]
+var _ueber := {}
+func hoch_hier(x: float, z: float, r: float) -> float:
+	var fe := Vector2i(floori(x / FELD), floori(z / FELD)); var fi := _feld(fe); var o := 0.0
+	if fi >= 0: for i in range(stamm_ab[fi], stamm_ab[fi + 1]): if stamm[i * 3 + 2] > 0.0 and Vector2(x - stamm[i * 3], z - stamm[i * 3 + 1]).length() < stamm[i * 3 + 2] + r: return 99.0
+	var l = gitter.get(fe)
+	if l: for k in l:
+		var dx: float = x - k[0]; var dz: float = z - k[1]; var c := cos(k[4]); var s := sin(k[4]); var a := maxf(0.0, absf(dx * c - dz * s) - k[2]); var b := maxf(0.0, absf(dx * s + dz * c) - k[3])
+		if (Vector2(dx, dz).length() - k[2] if k[3] == 0 else sqrt(a * a + b * b)) >= r: continue
+		var geht: bool = k[5] <= 1.0 and k[5] > 0.0
+		if k.size() > 6:
+			var nr := int(k[6]); if not _ueber.has(nr): var n := String(info.obj[nr][0]).get_file() if nr >= 0 and nr < info.obj.size() else ""; _ueber[nr] = UEBER.any(func(q): return n.begins_with(q))
+			geht = _ueber[nr] and k[5] <= 1.6
+		if not geht: return 99.0
+		o = maxf(o, k[5])
+	return o if Sprengfels.da.is_empty() or Sprengfels.schieb(Vector3(x, 0, z), r).distance_squared_to(Vector3(x, 0, z)) < 1e-5 else 99.0
+
 func frei(x: float, z: float, r := 0.5) -> bool:
 	var p := Vector3(x, 0, z); return schieb(p, r).distance_squared_to(p) < 1e-5 and (kerker != null or HL(x, z) > 0.3)
 

@@ -162,7 +162,7 @@ func _bau() -> void:
 			if id == "hoehle": anz = mini(anz, 2)
 			for i in anz:
 				var w = h.setze(th.g[r.randi() % th.g.size()], m + Vector3(r.randf_range(-4, 4), 0, r.randf_range(-4, 4)), true)
-				if id == "hoehle": w.setz_stufe(maxi(1, w.stufe - 1))
+				if id == "hoehle": w.setz_stufe(maxi(1, w.stufe - 1)); w.mhp *= 0.85; w.hp = w.mhp
 			if q in seite: h.ding({"p": m, "art": "truhe", "id": id + str(q), "txt": "Truhe öffnen", "key": 1 if q == seite[0] else 0, "geheim": 1 if riss.x >= 0 and q == seite[-1] else 0, "k": 1})
 	if seite.is_empty(): schluessel = true
 	elif (id + str(seite[0])) in S.d.truhen: schluessel = true

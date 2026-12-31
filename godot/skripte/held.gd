@@ -61,7 +61,61 @@ func ruest() -> void:
 	var fi: Dictionary = S.d.figur; var um: Array = load("res://skripte/ui_neu.gd").UMHANG; umhang.set_shader_parameter("farbe", um[clampi(int(fi.get("umhang", 0)), 0, um.size() - 1)][1]); fig.scale = Vector3.ONE * clampf(float(fi.get("gr", 1.0)), 0.9, 1.1)
 	var f: Array = Zauber.farben(); flamme.set_shader_parameter("innen", f[0]); flamme.set_shader_parameter("aussen", f[1])
 
-func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO; fessel = 0.0
+func setz(p: Vector3, y := 0.0) -> void: position = Vector3(p.x, W.H(p.x, p.z), p.z); yaw = y; kyaw = y + PI; kd = 1.5; zug = Vector3.ZERO; fessel = 0.0; _boden()
+
+# ── Springen: Wer auf einen Zaun, Stamm oder eine Bank zuläuft, setzt von selbst hinüber. Ein Hieb aus vollem Lauf wird zum Sprungangriff ──
+var luft := 0.0               # Höhe über dem Boden, nur die Figur hebt ab, position bleibt am Grund
+var satz_cd := 0.0
+var _sp := {"von": Vector3.ZERO, "nach": Vector3.ZERO, "a": 0.0, "d": 0.5}
+var _spt := 0.0
+func fliegt() -> bool: return st == "sprung" or st == "satz" and not getroffen
+func _boden() -> void:
+	luft = 0.0; fig.position.y = 0.0; for f in fuss: f.fest = false; f.w = Vector3.ZERO
+	if st in ["sprung", "satz"]: st = "frei"; t = 0.0
+# Sprung über das, was in Richtung v im Weg steht; false = nichts da oder zu hoch
+func _huepf(v: Vector3) -> bool:
+	if W.kerker or schwimmt or fluch > 0.0 and tempo < 2.0: return false
+	var y := W.HL(position.x, position.z); var weit := 0.50 + tempo * 0.09; var oben := 0.0; var da := false; var s := 0.30
+	while s < 4.0:
+		var p := position + v * s; if W.hoch_hier(p.x, p.z, 0.30) >= 99.0: return false
+		var k := W.hoch_hier(p.x, p.z, 0.10)
+		if k > 0.0: da = true; oben = maxf(oben, W.HL(p.x, p.z) + k - y)
+		elif da:
+			if W.frei(p.x, p.z, 0.42): return absf(W.HL(p.x, p.z) - y) < 1.2 and W.steil(p.x, p.z) > 0.72 and _ab(p, maxf(0.55, oben - 0.12))
+		elif s > weit: break
+		s += 0.15
+	return false
+func _ab(p: Vector3, a: float) -> bool:
+	if a > 1.75: return false
+	_sp = {"von": position, "nach": p, "a": a, "d": clampf(maxf(position.distance_to(p) / maxf(tempo, 4.2), 2.0 * sqrt(2.0 * a / 19.0)), 0.40, 0.95)}
+	st = "sprung"; t = 0.0; yaw = atan2(p.x - position.x, p.z - position.z); dreh = 0.0; fig.spiel("renn", 0.25); Ton.spiel("swing", 0.35, -0.2); return true
+# Sprungangriff: ein Satz auf den Gegner zu, die Klinge kommt von oben
+func _satz() -> bool:
+	if satz_cd > 0.0 or tempo < 5.4 or schwimmt or zaeh > 0.3 or not S.waffe().art in ["hieb", "stich"]: return false
+	var z = h.naechster(position, 8.0, yaw, 0.55); var v := Vector3(sin(yaw), 0, cos(yaw)); var weit := 3.2
+	if z: v = z.position - position; v.y = 0.0; weit = v.length() - 1.2 - z.rad; v = v.normalized()
+	if weit < 1.1: return false
+	var p := position
+	for i in ceili(minf(weit, 5.4) / 0.25):
+		var q := W.geh(p, v * 0.25, 0.38); if (q - p).dot(v) < 0.16: break
+		p = q
+	if p.distance_to(position) < 1.0: return false
+	_sp = {"von": position, "nach": p, "a": 1.05, "d": clampf(p.distance_to(position) / 8.5, 0.42, 0.62)}; yaw = atan2(v.x, v.z); t = 0.0; _schwing(); return true
+func _schwing() -> void:
+	# auch mitten im Sprung über ein Hindernis: der Rest des Flugs wird zum Ausholen
+	var r: float = _sp.d - t; st = "satz"; kombo = 0; schlagnr += 1; satz_cd = 2.4; getroffen = false; dreh = 0.0; fig.in_zeit("slam", r + 0.42, r / (r + 0.42)); Ton.spiel("swing", 0.9)
+func _fliege(e: Dictionary) -> void:
+	var q := minf(1.0, t / float(_sp.d)); position = (_sp.von as Vector3).lerp(_sp.nach, q); luft = 4.0 * float(_sp.a) * q * (1.0 - q)
+	if st == "sprung" and e.schlag and q > 0.05 and q < 0.75 and satz_cd <= 0.0 and S.waffe().art in ["hieb", "stich"]: _schwing()
+	if q < 1.0: return
+	luft = 0.0; for f in fuss: f.fest = false; f.w = Vector3.ZERO
+	h.fx("staub", position); Ton.schritt(Ton.untergrund(position), true)
+	if st == "sprung": st = "frei"; t = 0.0; _bw = 0.3; tempo = maxf(tempo * 0.85, 2.0); return
+	getroffen = true; rampe = 1.8; wackel = maxf(wackel, 0.35); Ton.spiel("boom", 0.35, 0.4); h.hieb(self)
+# Beine in der Luft: eins vorn angezogen, eins hinten
+func _flug() -> void:
+	if luft < 0.02: return
+	var g := smoothstep(0.02, 0.45, luft); _glied("b0", ["b11", "b12", "b13"], Vector3(0.11, 0.56, 0.30), Vector3(0.1, 0, 1), Basis(Vector3.RIGHT, 0.15), g, 0.42, 0.41); _glied("b0", ["b14", "b15", "b16"], Vector3(-0.11, 0.42, -0.26), Vector3(-0.1, 0, 1), Basis(Vector3.RIGHT, 0.95), g, 0.42, 0.41)
 
 # ── Abwehr: halten = blocken, im letzten Augenblick heben = Parade ──
 var puste := 1.0              # Ausdauer für die Deckung
@@ -114,13 +168,13 @@ func schaden(n: float, von: Vector3, art := "", stufe := 0, wer = null) -> void:
 	if art == "fluch": fluch = 8.0 * (0.5 if S.hat("ring") else 1.0)
 	if art == "brand": brand = 3.0
 	h.fx("blut", position + Vector3(0, 1.2, 0))
-	if S.d.hp <= 0.0: st = "tod"; t = 0.0; leiche = Tod.neu(h, self, fig, {"art": "held", "yaw": yaw, "von": von, "wucht": clampf(n / 60.0, 0.0, 1.0)}); h.held_tot()
-	elif n > S.max_hp() * 0.04 and st not in ["schlag", "zauber", "wank"] and randf() > 0.2 * S.rang("standfest"): st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
+	if S.d.hp <= 0.0: _boden(); st = "tod"; t = 0.0; leiche = Tod.neu(h, self, fig, {"art": "held", "yaw": yaw, "von": von, "wucht": clampf(n / 60.0, 0.0, 1.0)}); h.held_tot()
+	elif n > S.max_hp() * 0.04 and st not in ["schlag", "zauber", "wank", "sprung", "satz"] and randf() > 0.2 * S.rang("standfest"): st = "treffer"; t = 0.0; fig.in_zeit("treffer", 0.4)
 
 func schritt(dt: float, e: Dictionary) -> void:
 	if leiche and st == "tod": leiche.schritt(dt); _kamera(dt, e); return
 	elif leiche: leiche.loesen(); leiche = null
-	t += dt; letzter += dt; sperre = maxf(0.0, sperre - dt); schutz = maxf(0.0, schutz - dt); rampe = maxf(0.0, rampe - dt * 2.0); var d := S.d
+	t += dt; letzter += dt; sperre = maxf(0.0, sperre - dt); satz_cd = maxf(0.0, satz_cd - dt); schutz = maxf(0.0, schutz - dt); rampe = maxf(0.0, rampe - dt * 2.0); var d := S.d
 	if fluch > 0.0: fluch -= dt; d.hp = maxf(1.0, d.hp - dt * 1.6)
 	if brand > 0.0: brand -= dt; d.hp = maxf(1.0, d.hp - dt * 4.0)
 	if st != "tod": d.mp = minf(S.max_mp(), d.mp + dt * (3.2 if fluch <= 0.0 else 0.8) * (1.0 + 0.2 * S.rang("quelle")) * (1.0 + 0.012 * int(S.att.geist)))
@@ -139,6 +193,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 		if e.rolle and (frei or st == "wehr" or (st == "schlag" and t / dauer > 0.45)) and not schwimmt:
 			st = "rolle"; t = 0.0; Ton.spiel("roll"); fig.in_zeit("rolle", 0.6)
 			if l > 0.15: yaw = atan2(b.x, b.z)
+		elif e.schlag and frei and sperre <= 0.0 and l > 0.5 and _satz(): pass
 		elif e.schlag and (frei or (st == "schlag" and kombo < 2 and t / dauer > 0.6)) and sperre <= 0.0:
 			var wf: Dictionary = S.waffe(); kombo = (kombo + 1) % 3 if letzter < (0.8 if wf.art in ["bogen", "stab"] else 0.6) or st == "schlag" else 0; st = "schlag"; t = 0.0; schlagnr += 1; sturm = kombo == 2 and S.d.wut >= 1.0; dauer = ((1.0 if sturm else 1.3 if wf.art != "bogen" else 1.05) if kombo == 2 else 0.5 if wf.art != "bogen" else 0.58) / (float(wf.t) * (1.0 + 0.004 * int(S.att.geschick))); getroffen = false; gewirkt = false; var weit: bool = wf.art in ["bogen", "stab"]; fig.in_zeit("magie" if weit and kombo < 2 or wf.art == "bogen" else "hieb" if wf.art == "stich" and kombo < 2 else ["hieb", "hieb2", "hieb3"][kombo], dauer, 0.36); var z = h.naechster(position, 28.0 if weit else 5.0, (kyaw + PI if weit else yaw) if l < 0.15 or weit else atan2(b.x, b.z), 0.55 if weit else -0.2)
 			if z == null and not weit and l < 0.15: z = h.naechster(position, 3.4, yaw, -1.01)
@@ -155,6 +210,8 @@ func schritt(dt: float, e: Dictionary) -> void:
 				if k == "schritt": _sprung(b if l > 0.15 else Vector3(sin(yaw), 0, cos(yaw)))
 				var z = h.naechster(position, 24.0, kyaw + PI, 0.3); yaw = atan2(z.position.x - position.x, z.position.z - position.z) if z else kyaw + PI
 		elif e.trank and frei: trink()
+		elif frei and wehr == 0 and l > 0.7 and tempo > 3.0:
+			_spt -= dt; if _spt <= 0.0 and absf(angle_difference(yaw, atan2(b.x, b.z))) < 0.45: _spt = 0.05; _huepf(b.normalized())
 	var g := 0.0; var laufart := "steh"
 	match st:
 		"frei":
@@ -181,6 +238,9 @@ func schritt(dt: float, e: Dictionary) -> void:
 			if t > 0.32 and not gewirkt: gewirkt = true; h.zauber.loese(wirkt)
 			if wirkt == "wirbel": dreh = TAU * 3.0 * smoothstep(0.05, 0.8, t)
 			if t > (0.8 if wirkt in ["wirbel", "erdschlag"] else 0.35 if wirkt == "schritt" else 0.75): st = "frei"; dreh = 0.0
+		"sprung", "satz":
+			if fliegt(): _fliege(e)
+			elif t > float(_sp.d) + 0.40: st = "frei"; t = 0.0; letzter = 9.0; sperre = 0.18; tempo = 0.0
 		"treffer": if t > 0.4: st = "frei"
 		"wank": if t > 0.9: st = "frei"
 		"wehr":
@@ -191,13 +251,14 @@ func schritt(dt: float, e: Dictionary) -> void:
 		"tod": pass
 	var alt := position
 	if g > 0.02 and st != "tod" and h.zustand == "spiel": position = W.geh(position, Vector3(sin(yaw), 0, cos(yaw)) * g * dt, 0.38)
-	if st != "tod" and h.zustand == "spiel": _ausweichen(dt)
+	if st != "tod" and h.zustand == "spiel" and not fliegt(): _ausweichen(dt)
 	_klemmt(dt, l, b)
+	if fliegt(): stoss = Vector3.ZERO
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, 0.38); stoss = stoss.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15)
 	var echt := (position - alt).length() / maxf(dt, 0.001); if st not in ["schlag", "magie"]: dreh = 0.0
-	fig.rotation.y = yaw + dreh
-	fig.schritt(dt, 0.0); _beine(dt, tempo if echt > tempo * 0.4 else 0.0); _arme(dt)
+	fig.rotation.y = yaw + dreh; fig.position.y = luft
+	fig.schritt(dt, 0.0); _flug(); _beine(dt, tempo if echt > tempo * 0.4 else 0.0); _arme(dt)
 	var lok := Vector3(sin(yaw), 0, cos(yaw)); zug = zug.lerp(Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.05, 0, -clampf(echt * 0.13, 0.0, 0.85)), minf(1, dt * 6)); _flieh = lerpf(_flieh, clampf(absf(angle_difference(_yalt, fig.rotation.y)) / maxf(dt, 0.001) * 0.035, 0.0, 0.42), minf(1.0, dt * 7.0)); _yalt = fig.rotation.y; umhang.set_shader_parameter("flieh", _flieh); umhang.set_shader_parameter("zug", zug); umhang.set_shader_parameter("schwung", 0.18 + minf(echt, 7.0) * 0.08); lok = lok
 	flamme.set_shader_parameter("kraft", (0.75 if S.waffe().m == "" else 0.5) + rampe * 0.8 + (0.35 if int(d.ruf) < -30 else 0.0))
 	_kamera(dt, e)
@@ -363,7 +424,7 @@ func _kamera(dt: float, e: Dictionary) -> void:
 	kyaw = wrapf(kyaw - zieh.x, -PI, PI); kpitch = clampf(kpitch - zieh.y, -1.1, 0.55); wackel = maxf(0.0, wackel - dt * 1.6)
 	if h.zustand == "rede" and h.partner != null and is_instance_valid(h.partner):
 		var q: Vector3 = h.partner.position; yaw = lerp_angle(yaw, atan2(q.x - position.x, q.z - position.z), minf(1, dt * 6)); kyaw = lerp_angle(kyaw, yaw + PI + 0.42, minf(1, dt * 4)); kpitch = lerpf(kpitch, -0.02, minf(1, dt * 4))
-	var ziel := position + Vector3(0, 1.62, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); var weit := kdist if h.zustand != "rede" else 2.3
+	var ziel := position + Vector3(0, 1.62 + luft * 0.35, 0); var d := Basis(Vector3.UP, kyaw) * (Basis(Vector3.RIGHT, kpitch) * Vector3(0, 0, 1)); var re := Basis(Vector3.UP, kyaw) * Vector3(1, 0, 0); var weit := kdist if h.zustand != "rede" else 2.3
 	# über die Schulter schauen, auf der mehr Platz ist
 	var fr := W.strahl(ziel, (d * 1.6 + re).normalized(), 2.6); var fl := W.strahl(ziel, (d * 1.6 - re).normalized(), 2.6)
 	if fr < 2.3 and fl > fr + 0.3: seite = -1.0

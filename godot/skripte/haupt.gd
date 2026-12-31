@@ -219,19 +219,19 @@ func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 		"blitz":
 			for w in wesen: if w != q and w.lebt() and not w.a.has("tier") and w.position.distance_to(q.position) < 6.0: zauber._bogen(0, q.position + Vector3(0, q.hoch * 0.6, 0), w.position + Vector3(0, w.hoch * 0.6, 0)); w.treffer(n * 0.4, q.position); break
 func hieb(hd: Held, rund := false) -> void:
-	var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (2.1 if rund else 1.0) * randf_range(0.9, 1.12); var weit := minf(1.3, float(w.r) * 0.5)
-	Mini.hieb(self, held.position); var traf := false; var feind := false; var eng := -2.0 if rund else 0.82 if w.art == "stich" else 0.25
+	var satz := hd.st == "satz"; var w: Dictionary = S.waffe(); var v := Vector3(sin(hd.yaw), 0, cos(hd.yaw)); var n: float = S.schaden() * (2.1 if rund else 1.5 if satz else 1.0) * randf_range(0.9, 1.12); var weit := minf(1.3, float(w.r) * 0.5)
+	Mini.hieb(self, held.position); var traf := false; var feind := false; var eng := -2.0 if rund else 0.0 if satz else 0.82 if w.art == "stich" else 0.25
 	for q in wesen.duplicate():
 		if not q.lebt(): continue
 		var d: Vector3 = q.position - hd.position; d.y = 0
 		if q.st == "jagd" and d.length() < 8: feind = true
-		if d.length() < (clampf(float(w.r) * 1.2, 2.9, 4.2) if rund else float(w.r)) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.7 if hd.gegen > 0.0 else 1.0) * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.5 if rund else 0.0, true)
+		if d.length() < (clampf(float(w.r) * 1.2, 2.9, 4.2) if rund else float(w.r)) + q.rad and (d.normalized().dot(v) > eng or d.length() < 0.9 + q.rad): traf = true; schlag(q, n * (1.7 if hd.gegen > 0.0 else 1.0) * (1.35 if q.art in w.get("gut", []) else 1.0), hd.position, 0.5 if rund else 0.6 if satz else 0.0, true)
 	if traf: hd.gegen = 0.0
 	if not feind:
 		for q in leute.values():
 			var d: Vector3 = q.position - hd.position; d.y = 0
 			if (q.lebt() or q.geist) and d.length() < minf(4.0, float(w.r)) + 0.3 and d.normalized().dot(v) > maxf(eng, 0.45): q.treffer(n, hd.position); traf = true
-	var wt := String(S.waffending().typ); var kraft := 2.0 if rund or wt in ["hammer", "zweihammer", "grossaxt"] else 1.0
+	var wt := String(S.waffending().typ); var kraft := 2.0 if rund or satz or wt in ["hammer", "zweihammer", "grossaxt"] else 1.0
 	if kerker: kerker.hieb(hd.position); traf = kerker.schlag_an(hd.position + v * weit * (0.4 if rund else 0.8), 1.9 if rund else 1.05, kraft, rund) or traf
 	elif w.art != "bogen":
 		# erst der Schaden, dann der Stoß: sonst flöge die Kiste davon, bevor die Klinge sie trifft
@@ -768,9 +768,9 @@ func _ei(k: String, n: String) -> void: if not k in S.d.eier: S.d.eier.append(k)
 func _easter(d: Dictionary) -> void:
 	match d.id:
 		"kreis":
-			if int(S.d.ruf) >= 35 or splitter() >= 3:
+			if splitter() >= 3:
 				S.gib_einzig("koenig"); _ei("kreis", "Das Schwert im Stein"); u.blitz = 1.0; Ton.spiel("thunder"); if S.anlegen(S.d.inv[-1].u): held.ruest()
-			else: ui.rede("Der Stein", ["*Die Klinge rührt sich nicht. Im Fels steht:* »Nicht wie stark du bist. Wie man von dir spricht.«"])
+			else: ui.rede("Der Stein", ["*Die Klinge rührt sich nicht. Im Fels steht:* »Erst wer drei Herzen heimgebracht hat, darf mich heben.« *Du trägst %d von 3 Herzsplittern.*" % splitter()])
 		"schnee": ui.rede("Der einsame Schneemann", ["…", "*Er steht hier oben, wo sonst nichts steht. Jemand hat ihm einen Schal umgelegt. Er ist noch warm.*", ["Der Schneemann schweigt sehr freundlich.", ["Eine Weile bei ihm bleiben", func(): _ei("schnee", "Nicht mehr ganz so einsam"); S.d.hp = S.max_hp(); S.ruf(3)], ["Weitergehen", func(): pass]]])
 		"wunder": ui.rede("Der Rat der Steine", ["*Du lauschst. Sehr lange passiert nichts.*", "*Dann, ganz leise, sagt der siebte Stein:* »Dagegen.«", "*Die übrigen brauchen vermutlich noch ein Jahrhundert.*"], func(_a): _ei("wunder", "Protokoll der Steine"))
 		"blitz": u.blitz = 1.0; Ton.spiel("thunder"); held.wackel = 1.0; S.d.mp = S.max_mp(); _ei("blitz", "Vom Himmel geküsst"); S.nimm("essenz", 3)

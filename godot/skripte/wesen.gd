@@ -103,7 +103,7 @@ func koerper_() -> String: return "knochen" if "skelett" in modell else "stein" 
 
 func _init(haupt: Haupt, k: String, p: Vector3) -> void:
 	h = haupt; art = k; tak = Taktik.new(self); a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[(_letzt.get(k, randi()) + 1 + randi() % maxi(1, a.m.size() - 1)) % a.m.size()]; _letzt[k] = a.m.find(modell); fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
-	mhp = float(a.hp) * (1.7 if boss() else 1.0); hp = mhp; setz_stufe(int(h.kerker.th.get("st", 1)) + randi_range(-2, 0) if h.kerker and "th" in h.kerker else W.stufe(p.x, p.z) + (randi_range(-1, 1) if not boss() else 1)); cd = randf_range(0.8, 2.0)
+	mhp = float(a.hp) * (1.7 if boss() else 1.0); hp = mhp; setz_stufe(int(h.kerker.th.get("st", 1)) + randi_range(-2, 0) if h.kerker and "th" in h.kerker else _draussen(W.stufe(p.x, p.z)) + (randi_range(-1, 1) if not boss() else 1)); cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): waffe_ = a.waffe[randi() % a.waffe.size()]; fig.gib(waffe_)
 	if a.has("ton"): _toene()
 	if a.has("geist"): fig.geist_a(a.geist)
@@ -127,8 +127,10 @@ func _toene() -> void:
 			var n: BaseMaterial3D = q.duplicate(); n.albedo_color = q.albedo_color * a.ton; n.albedo_color.a = q.albedo_color.a; if le != Color.BLACK: n.emission_enabled = true; n.emission = le; n.emission_energy_multiplier = 1.0; n.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
 			m.set_surface_override_material(i, n)
 
+# Auch in alten Gebieten wachsen die Gegner ein Stück mit: höchstens 7 Stufen über das Gebiet, immer 3 unter dem Helden
+func _draussen(s: int) -> int: return s if boss() or a.has("tier") else maxi(s, mini(int(S.d.stufe) - 3, s + 7))
 func setz_stufe(s: int, e := false) -> void:
-	stufe = clampi(s, 1, 60); elite = e and not boss() and not a.has("tier"); mhp = float(a.hp) * (minf(3.6, 1.6 + 0.055 * stufe) * Endgegner.haerte(art, stufe).x if boss() else 1.0) * (1.0 + 0.22 * (stufe - 1)) * (2.2 if elite else 1.0) * (0.65 + 0.12 * stufe if stufe < 4 else 1.0 if a.has("tier") else 1.0 + 0.22 * clampf((stufe - 11) / 14.0, 0.0, 1.0)); hp = mhp; name_ = a.n
+	stufe = clampi(s, 1, 60); elite = e and not boss() and not a.has("tier"); mhp = float(a.hp) * (minf(3.6, 1.6 + 0.055 * stufe) * Endgegner.haerte(art, stufe).x if boss() else 1.0) * (1.0 + 0.22 * (stufe - 1)) * (2.2 if elite else 1.0) * (0.65 + 0.12 * stufe if stufe < 4 else 1.0 if a.has("tier") else 1.0 + (0.22 * clampf((stufe - 11) / 14.0, 0.0, 1.0) if boss() else 0.35 * clampf((stufe - 3) / 7.0, 0.0, 1.0))); hp = mhp; name_ = a.n
 	if elite: name_ = {"gauner": "Bandenführer", "wolf": "Leittier", "skelett": "Ahnherr", "ranke": "Alte Ranke", "golem": "Urgolem", "brand": "Brandmeister"}.get(art, a.n + ", uralt"); fig.scale = Vector3.ONE * 1.16
 func kraft() -> float: return (Endgegner.haerte(art, stufe).y if boss() else 1.0) * float(a.get("d", 5)) * (1.0 + 0.13 * (stufe - 1)) * (1.3 if elite else 1.0) * Rpg.einsteck(stufe, int(S.d.stufe))
 # Nebenwirkung von Zaubern und Klingen

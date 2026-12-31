@@ -39,6 +39,7 @@ func _datei(n: String, t: String) -> void:
 # Checkpoint: eigener Stand nach jedem geschafften Auftrag, den das laufende Speichern nicht überschreibt
 const PUNKT := "user://checkpoint.json"
 func punkt() -> void:
+	_koenig()
 	d["punkt"] = [d.pos.duplicate(), int(d.tag)]; _sperre.lock(); _ptext = JSON.stringify(d); _sperre.unlock(); speichern()
 func punkt_laden() -> bool:
 	if not FileAccess.file_exists(PUNKT): return false
@@ -56,6 +57,7 @@ func laden(datei := DATEI) -> void:
 		for k in ["kopfgeld", "q", "n"]:   # Spielstände von vor der Frostkrone
 			if not d[k].has("F"): d[k]["F"] = 0
 		if alt: _umzug(x)
+		_koenig()
 		rechne()
 
 # Spielstände vor dem Rollenspielausbau: Waffen und Rüstung in Gegenstände umwandeln, Punkte nachreichen
@@ -89,6 +91,14 @@ var _waffe := {}
 func splitter() -> int: return ZID.filter(func(z): return int(d.q[z]) == 4).size()
 func an(platz: String) -> Dictionary: return _an.get(platz, {})
 func rang(k: String) -> int: return int(d.koennen.get(k, 0))
+# Die Königsklinge gehört ins späte Spiel. Wer sie in einem alten Spielstand schon früh gezogen hat, behält sie, aber sie schläft bis zum dritten Herzsplitter
+func _koenig() -> void:
+	Rpg.held = int(d.stufe)
+	for i in d.inv: if i.get("id", "") == "koenig":
+		var wach := splitter() >= 3
+		if not wach and not i.has("schlaf"): i.schlaf = [int(i.st), int(i.q), i.w.duplicate()]; i.st = clampi(int(d.stufe) - 4, 1, int(i.st)); i.q = 1; i.w = {"kraft": 1}; sag("Die Königsklinge schläft ein. Sie erwacht mit dem dritten Herzsplitter.", "fund")
+		elif wach and i.has("schlaf"): var n: Dictionary = Rpg.einzig("koenig", maxi(int(d.stufe), int(i.schlaf[0]))); i.st = n.st; i.q = n.q; i.w = n.w; i.erase("schlaf"); sag("Die Königsklinge erwacht!", "gross")
+	rechne()
 func waffe() -> Dictionary: return Rpg.WAFFE[_waffe.typ]           # Grundform (Modell, Tempo, Reichweite, Kampfart)
 func waffending() -> Dictionary: return _waffe                      # das Stück selbst (Stufe, Seltenheit, Wirkung e)
 func effekt() -> String: return _waffe.get("e", "")
