@@ -118,7 +118,7 @@ func setz_qual(q: int) -> void: auto_qual = false; u.setz_qual(q)
 
 # ── Titel, Anfang, Ende ──
 func titel() -> void:
-	zustand = "titel"; var z = W.dorf("E"); held.setz(Vector3(z.v[0] + 6, 0, z.v[1] + 26), 2.6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Ton.lied("musik0"); ui.titelbild()
+	zustand = "titel"; var z = W.dorf("E"); held.setz(Vector3(z.v[0] + 6, 0, z.v[1] + 26), 2.6); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Ton.lied("L"); ui.titelbild()
 # Zurück zum Titelbild: sichern, Verbindung lösen, Verlies verlassen und alles Lebendige wegräumen
 func hauptmenue() -> void:
 	if zustand in ["titel", "tot", "ende"]: return
