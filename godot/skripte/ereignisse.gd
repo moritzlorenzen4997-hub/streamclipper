@@ -18,7 +18,7 @@ const ART := {
 const HERDE := {"E": ["schaf", "kuh", "schaf", "pferd"], "B": ["kuh", "schaf", "reh", "pferd"], "S": ["eber", "reh"], "F": ["reh", "reh"], "D": ["reh"]}
 var h: Haupt
 var an := true
-var pause := 150.0           # Sekunden in Bewegung bis zum nächsten Ereignis
+var pause := 110.0           # Sekunden in Bewegung bis zum nächsten Ereignis
 var id := ""                 # läuft gerade
 var p := Vector3.ZERO
 var t := 0.0
@@ -56,7 +56,7 @@ func schritt(dt: float) -> void:
 	if h.kerker: return
 	if id != "":
 		t += dt; if s < 9: call("_" + id, dt)
-		if id != "" and (s >= 9 or p.distance_to(h.held.position) > 190.0): letzte = id; leeren(); pause = randf_range(190.0, 330.0); h.beg.pause = maxf(h.beg.pause, 25.0)
+		if id != "" and (s >= 9 or p.distance_to(h.held.position) > 190.0): letzte = id; leeren(); pause = randf_range(150.0, 270.0); h.beg.pause = maxf(h.beg.pause, 25.0)
 		return
 	if not an or h.zustand != "spiel": return
 	if h.held.tempo > 1.5 and h.ruhig: pause -= dt
@@ -66,9 +66,9 @@ func schritt(dt: float) -> void:
 	var k := _waehle(); if k == "": pause = 6.0; return
 	starte(k)
 func _waehle() -> String:
-	var hp := h.held.position; var l := []; var su := 0.0; var ort := h.beg.im_ort(hp, 26.0); var nacht: bool = h.u.nacht()
+	var hp := h.held.position; var l := []; var su := 0.0; var ort := h.beg.im_ort(hp, 26.0); var nacht: bool = h.u.nacht(); var l3 := chronik.slice(-3).map(func(c): return c[1])
 	for k in ART:
-		var a: Dictionary = ART[k]; if k == letzte or not h.gebiet in a.z or int(S.d.stufe) < int(a.st) or a.has("dorf") != ort: continue
+		var a: Dictionary = ART[k]; if k in l3 or not h.gebiet in a.z or int(S.d.stufe) < int(a.st) or a.has("dorf") != ort: continue
 		if a.has("zeit") and (int(a.zeit) == 1) != nacht or a.has("regen") and h.u.regen < 0.3: continue
 		if a.has("hang") and _hang(float(a.hang)) == Vector3.ZERO: continue
 		if k == "ruine" and _ruine_nah() < 0 or k == "baum" and _baumstelle().is_empty() or k == "blitzbaum" and _stamm(9.0, 24.0) < 0 or k == "ueberfall" and (int(S.d.get("weg", {}).get("ueberfall", 0)) > int(S.d.tag) or S.sterne(h.gebiet) > 0): continue
@@ -335,7 +335,7 @@ func _geisterzug(dt: float) -> void:
 func _an_ueberfall() -> void:
 	var o := {}; for z in W.orte_(): if Vector2(p.x - z.v[0], p.z - z.v[1]).length() < float(z.r) + 34.0: o = z
 	if o.is_empty(): s = 9; return
-	x.o = o; var m := Vector3(o.v[0], 0, o.v[1]); S.d.get_or_add("weg", {})["ueberfall"] = int(S.d.tag) + 1; Ton.bei("glocke_dorf", _bod(m) + Vector3(0, 6, 0), 1.3); Ton.stinger("gefahr"); _satz("Vertreib die Räuber, bevor sie alles anzünden.", "Überfall auf %s!" % o.get("dorf", o.get("name", "das Dorf")))
+	x.o = o; var m := Vector3(o.v[0], 0, o.v[1]); m = p + (m - Vector3(p.x, 0, p.z)).limit_length(24.0); x.m = m; S.d.get_or_add("weg", {})["ueberfall"] = int(S.d.tag) + 1; Ton.bei("glocke_dorf", _bod(m) + Vector3(0, 6, 0), 1.3); Ton.stinger("gefahr"); _satz("Vertreib die Räuber, bevor sie alles anzünden.", "Überfall auf %s!" % o.get("dorf", o.get("name", "das Dorf")))
 	var st := int(S.d.stufe); var l := ["gauner", "brand", "gauner", "jaeger"]; if st > 9: l.append("gauner"); if st > 18: l.append("brand")
 	if h.gebiet == "D": l = ["skelett", "skelett", "skelett", "skelett"] + (["skelett"] if st > 24 else [])
 	var a := randf() * TAU; for i in l.size(): var e := _feind(l[i], h.held.position.lerp(m, 0.3) + Vector3(cos(a + i * 0.28), 0, sin(a + i * 0.28)) * 17.0, i < 3)
@@ -355,7 +355,7 @@ func _ueberfall(dt: float) -> void:
 		for b in h.leute.values(): if z < 3 and b.lebt() and not b.geist and b.position.distance_to(h.held.position) < 45.0: z += 1; b.st = "frei"; h.ui.ruf(b, ["Du hast uns gerettet!", "Die Hühner leben! Alle neun!", "Einen Krug auf unseren Helden!"][z - 1])
 	if s == 2: for k in n: if k is CPUParticles3D: k.emitting = false
 	if s == 2 and t > x.zu + 6.0: s = 9
-	if s == 1 and (t > 200.0 or x.o.has("v") and Vector2(x.o.v[0] - h.held.position.x, x.o.v[1] - h.held.position.z).length() > 95.0): S.sag("Der Rauch über dem Dorf ist noch lange zu sehen.", "boese"); S.ruf(-3); s = 9
+	if s == 1 and (t > 200.0 or x.o.has("v") and Vector2(x.m.x - h.held.position.x, x.m.z - h.held.position.z).length() > 85.0): S.sag("Der Rauch über dem Dorf ist noch lange zu sehen.", "boese"); S.ruf(-3); s = 9
 
 # ── Blitz in den Baum ──
 func _an_blitzbaum() -> void:

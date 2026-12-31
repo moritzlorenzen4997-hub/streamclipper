@@ -73,8 +73,8 @@ func _boden() -> void:
 	luft = 0.0; fig.position.y = 0.0; for f in fuss: f.fest = false; f.w = Vector3.ZERO
 	if st in ["sprung", "satz"]: st = "frei"; t = 0.0
 # Sprung über das, was in Richtung v im Weg steht; false = nichts da oder zu hoch
+var _spk := 0.0               # Sprungknopf: gilt noch einen Augenblick nach, damit ein zu früher Druck zählt
 func _huepf(v: Vector3) -> bool:
-	if W.kerker is Riesenhoehle: return not (fluch > 0.0 and tempo < 2.0) and W.kerker.kante(self, v)
 	if W.kerker or schwimmt or fluch > 0.0 and tempo < 2.0: return false
 	var y := W.HL(position.x, position.z); var weit := 0.50 + tempo * 0.09; var oben := 0.0; var da := false; var s := 0.30
 	while s < 4.0:
@@ -189,9 +189,11 @@ func schritt(dt: float, e: Dictionary) -> void:
 	_wehrt(dt, e); var v: Vector2 = e.lauf; var l := minf(1.0, v.length()); var w := kyaw + PI
 	var b := Vector3(sin(w), 0, cos(w)) * v.y + Vector3(-cos(w), 0, sin(w)) * v.x
 	var frei := st == "frei"; var tief := W.wasser(position.x, position.z) - position.y; schwimmt = tief > 0.9
+	_spk = 0.22 if e.get("sprung", false) else maxf(0.0, _spk - dt)
 	if h.zustand != "spiel": l = 0.0; frei = false
 	elif st != "tod":
-		if e.rolle and (frei or st == "wehr" or (st == "schlag" and t / dauer > 0.45)) and not schwimmt:
+		if _spk > 0.0 and (frei or st == "schlag" and t / dauer > 0.5) and wehr == 0 and W.kerker is Riesenhoehle and W.kerker._st < 0.0 and W.kerker.springe(self, b.normalized() if l > 0.2 else Vector3(sin(yaw), 0, cos(yaw))): _spk = 0.0
+		elif e.rolle and (frei or st == "wehr" or (st == "schlag" and t / dauer > 0.45)) and not schwimmt:
 			st = "rolle"; t = 0.0; Ton.spiel("roll"); fig.in_zeit("rolle", 0.6)
 			if l > 0.15: yaw = atan2(b.x, b.z)
 		elif e.schlag and frei and sperre <= 0.0 and l > 0.5 and _satz(): pass

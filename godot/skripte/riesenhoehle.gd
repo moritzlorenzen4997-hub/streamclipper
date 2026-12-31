@@ -320,7 +320,7 @@ func _zierde(k: String, p: Vector3, figur: String) -> void:
 # ── Laternen, Torbögen, Schreine ──
 # Der Schein der Laternen ist schon im Fels eingerechnet, hier stehen nur Pfosten, Glas und Leuchten
 var _stoff: ShaderMaterial
-const BOGEN := {"moosdom": [52, 160, 356, 540], "nebelgrund": [44, 222, 296, 452, 580], "himmelsbruch": [40, 118, 440, 578]}
+const BOGEN := {"moosdom": [52, 160, 356, 540], "nebelgrund": [44, 222, 296, 438, 580], "himmelsbruch": [40, 118, 440, 578]}
 const SCHREIN := {
 	"moosdom": [[70, -1, "Mora, die Langsame", "Göttin des Mooses", "Sie nimmt nichts, was schnell gegeben wird."], [274, 1, "Uhl, der Zuhörer", "Gott der Eulen und Geheimnisse", "Er hat alles gehört. Auch das von neulich."], [508, 1, "Die Kleine Göttin", "zuständig für Krümel und Hoffnung", "Der Altar ist sehr klein. Daneben liegt ein halbes Butterbrot."]],
 	"nebelgrund": [[90, 1, "Vael, die Laternenfrau", "Göttin aller, die sich verlaufen", "In ihrer Hand brennt etwas, das kein Feuer ist."], [276, -1, "Der Namenlose", "Gott dessen, was hinter dir steht", "Man soll sich hier nicht umdrehen. Das steht zumindest da."], [466, 1, "Grom Hohlbauch", "Gott der Berge und der Brotzeit", "Sein steinerner Bauch ist blank gerieben."]],
@@ -489,21 +489,51 @@ func luftbild(e: Environment) -> void:
 	var n: Color = hd_.nebel; e.fog_light_color = n * lerpf(0.62, 1.25, clampf(l, 0.0, 1.0)); e.fog_density = hd_.dichte; var f: Array = plan.himmel; e.background_color = Color(f[0], f[1], f[2]) * 0.62; e.tonemap_exposure = lerpf(1.55, 1.05, clampf(l * 0.8, 0.0, 1.0)); e.fog_height = Y - 6.0; e.fog_height_density = 0.10 if id == "nebelgrund" else 0.03
 
 # ── Springen: von Kante zu Kante ──
-func kante(hd, v: Vector3) -> bool:
-	var p: Vector3 = hd.position; var s := 0.2; var rand := -1.0; var bis: float = 0.75 + hd.tempo * 0.09
+# Hier springt der Spieler selbst: Der Knopf erscheint an Sprungstellen. Je mehr Anlauf, desto weiter; die Landung wird leicht zurechtgerückt
+var parkour := false
+func _rand_(p: Vector3, v: Vector3, bis: float) -> float:
+	var s := 0.0
 	while s < bis:
-		if abst(p.x + v.x * s, p.z + v.z * s) < 0.45: rand = s; break
-		s += 0.12
-	if rand < 0.0 or not (_leer_(p + v * (rand + 0.9)) or _leer_(p + v * (rand + 1.7)) or _leer_(p + v * (rand + 2.6))): return false
+		if _leer_(p + v * (s + 0.5)): return s
+		s += 0.2
+	return -1.0
+# Landestelle jenseits der Lücke in Laufrichtung, sonst null
+func _landung(p: Vector3, v: Vector3, weit: float):
 	for w in [0.0, 0.14, -0.14, 0.28, -0.28, 0.42, -0.42]:
-		var r := v.rotated(Vector3.UP, w); var t := rand + 0.7
-		while t < 6.6:
+		var r := v.rotated(Vector3.UP, w); var t := _rand_(p, r, weit - 1.0); if t < 0.0: continue
+		t += 0.9
+		while t < weit:
 			var q := p + r * t; var a := abst(q.x, q.z)
 			if a > 0.85 or a > 0.55 and abst(q.x + r.x * 0.25, q.z + r.z * 0.25) < a:
-				q.y = boden(q.x, q.z); if absf(q.y - p.y) < 1.9: return hd._ab(q, clampf(0.75 + 0.12 * t, 0.9, 1.5))
+				q.y = boden(q.x, q.z); if absf(q.y - p.y) < 1.9: return q
 				break
 			t += 0.2
+	return null
+# Steht der Held an der Absprungkante? (für Prüfläufe und den Hinweis)
+func am_rand(p: Vector3, v: Vector3, tempo: float) -> bool:
+	var r := 0.2
+	while r < 0.75 + tempo * 0.09:
+		if abst(p.x + v.x * r, p.z + v.z * r) < 0.45: return _landung(p, v, 6.1 + tempo * 0.28) != null
+		r += 0.12
 	return false
+func springe(hd, v: Vector3) -> bool:
+	var p: Vector3 = hd.position; if hd.fluch > 0.0 and hd.tempo < 1.0: return false
+	var q = _landung(p, v, 6.1 + hd.tempo * 0.28); if q != null: return hd._ab(q, clampf(0.75 + 0.12 * p.distance_to(q), 0.9, 1.5))
+	# nichts in Reichweite: der Satz geht trotzdem los, notfalls ins Leere
+	var weit: float = 1.6 + hd.tempo * 0.45; var t := 0.0; var z := p
+	while t < weit:
+		t += 0.25; var n := p + v * t; if abst(n.x, n.z) < 0.4 and not _leer_(n): break
+		z = n
+	if z.distance_to(p) < 0.4: z = p + v * 0.05
+	z.y = p.y - 0.4 if _leer_(z) else boden(z.x, z.z); return hd._ab(z, 1.0)
+var _pt := 0.0
+func _parkour_takt(p: Vector3, dt: float) -> void:
+	_pt -= dt; if _pt > 0.0: return
+	_pt = 0.2; var da := false
+	for s in saeul: if s[7] < 2.4 and absf(p.z - s[2]) < 9.0 and absf(p.x - s[0]) < 9.0: da = true; break
+	if not da: var hd = h.held; for w in [0.0, 0.5, -0.5]: var v := Vector3(sin(hd.yaw + w), 0, cos(hd.yaw + w)); if _rand_(p, v, 5.0) >= 0.0 and _landung(p + v * maxf(0.0, _rand_(p, v, 5.0) - 0.3), v, 7.0) != null: da = true; break
+	parkour = da
+	if da and not S.d.has("tipp_sprung"): S.d["tipp_sprung"] = 1; S.sag("Hier musst du selbst springen: Nimm Anlauf und drück kurz vor der Kante den Sprungknopf.", "auftrag")
 func _leer_(q: Vector3) -> bool: return tief(q.x, q.z) and abst(q.x, q.z) < 0.4
 
 # ── Ablauf ──
@@ -513,6 +543,7 @@ func schritt(dt: float) -> void:
 	_saeulen(dt); _see(dt); if h.zustand == "film": return
 	p = hd.position
 	if _st < 0.0 and not hd.fliegt() and _lies(luecke, p.x, p.z) > 0.6 and not tief(p.x, p.z): sicher = p
+	_parkour_takt(p, dt)
 	if fmod(_t, 0.3) < dt: _takt(p)
 	for l in leute: _figur(l, dt)
 	_bogentakt(p); _irr(p, dt)
@@ -747,7 +778,7 @@ func _see(dt: float) -> void:
 		_fk -= dt
 		if _fk < 0.0:
 			_fk = randf_range(0.30, 0.65); var q := Vector3(p.x + randf_range(-11, 11), Y + 8.0, _fz - 0.5) if randf() < 0.45 else Vector3(p.x + (1.0 if randf() < 0.5 else -1.0) * randf_range(5.0, 12.0), Y + 8.0, p.z + randf_range(3.0, 15.0)); schollen_(q, 5); Ton.bei("eis_bricht" if randf() < 0.6 else "eis_kracht", q, 1.0, randf_range(-0.12, 0.1))
-			if _rt < 0.0 and randf() < 0.55 and p.z < 322.0: _rt = 0.0; _rp = Vector3(p.x + (1.0 if fmod(_fw, 2.0) < 1.0 else -1.0) * randf_range(7.5, 10.0), Y + 8.0, p.z + randf_range(9.0, 15.0)); _loch(_rp); Ton.bei("tiefe_ruft", _rp, 0.9, 0.2); schollen_(_rp, 9); Input.vibrate_handheld(150)
+			if _rt < 0.0 and randf() < 0.55 and p.z < 322.0: _rt = 0.0; var wz := p.z + randf_range(9.0, 15.0); _rp = Vector3(weg_(wz + 2.0).x + (1.0 if fmod(_fw, 2.0) < 1.0 else -1.0) * randf_range(7.0, 10.0), Y + 8.0, wz); _loch(_rp); Ton.bei("tiefe_ruft", _rp, 0.9, 0.2); schollen_(_rp, 9); Input.vibrate_handheld(150)
 	_buckel(dt)
 	if (p.z < _fz - 0.4 and p.z > 226.0 or _fz > 0.0 and _lo.any(func(l): return Vector2(p.x - l.x, p.z - l.y).length() < l.z - 1.0)) and _st < 0.0 and not hd.fliegt() and absf(_lies(hoehe, p.x, p.z) - 8.0) < 0.6 and hd.st != "tod":
 		_st = 0.0; _sy = Y + 5.0; h.fx("platsch", p); schollen_(p, 6); Ton.spiel("platsch", 1.1); Ton.spiel("eis_bricht", 0.9); Ton.spiel("hurt", 0.8); hd.st = "frei"; _fz = -1.0; var alt := _em; get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(self) and _fz < 0.0: alt.set_shader_parameter("front", -900.0); bestie_(Vector3.ZERO, Vector3.FORWARD, 0.0)); return
