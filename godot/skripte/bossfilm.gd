@@ -4,7 +4,7 @@ const TITEL := {
 	"einauge": "Hauptmann der Straßenräuber", "rankenmutter": "Was unter den Blumen schläft", "gloeckner": "Er läutet für alle", "koloss": "Das Herz im Berg", "frostkoenig": "Der letzte Winter",
 	"hagen": "Eigentümer. Angeblich.", "grossmutter": "Älter als der Wald", "grimbold": "Herr über neunzig Fässer", "borstenkoenig": "Gekrönt im Schlamm", "honigtatze": "Mutter, wütend", "wurzel": "Der Schlaf unter dem Grab",
 	"suesse": "Alle bleiben", "gaertnerin": "Sie jätet gründlich", "sporenfuerst": "Er wächst noch", "ertrunkene": "Sie wartet im warmen Wasser", "graf": "Zwölf Duelle, elf Siege", "aebtissin": "Hüterin der Schädel",
-	"leerseite": "Bibliothekar ohne Gesicht", "kerkermeister": "Die Besuchszeit ist vorbei", "alter": "Er gräbt noch immer", "schmelzer": "Das Feuer ging nie aus", "kristall": "Tausend Gesichter, alle deins", "aufgeschoben": "Er stirbt morgen",
+	"leerseite": "Bibliothekar ohne Gesicht", "kerkermeister": "Die Besuchszeit ist vorbei", "kerkergeist": "Kein Stahl kann ihn halten", "alter": "Er gräbt noch immer", "schmelzer": "Das Feuer ging nie aus", "kristall": "Tausend Gesichter, alle deins", "aufgeschoben": "Er stirbt morgen",
 	"mundschenk": "Er serviert kalt", "winterpriester": "Der Schnee betet mit", "moosvater": "Hüter des Moosdoms", "nebelmutter": "Sie zählt ihre Kinder", "himmelswaechter": "Hüter des Himmelsbruchs", "graumaul": "Der Leitwolf"}
 var w
 var _z := 0.0

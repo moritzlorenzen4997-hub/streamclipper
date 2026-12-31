@@ -21,6 +21,7 @@ const STAND := {
 const NAME := [["Adela", "Brunhild", "Cordula", "Elsbeth", "Frida", "Gisela", "Heilwig", "Irmgard", "Jutta", "Kunigund", "Lioba", "Marthe", "Notburga", "Ottilie", "Roswitha", "Sieglind", "Theda", "Ursel", "Walpurga", "Wiebke"], ["Albrecht", "Bertram", "Corvin", "Detlef", "Eckhart", "Falk", "Gernot", "Hagen", "Ingolf", "Jörg", "Konrad", "Leopold", "Meinhard", "Norbert", "Ortwin", "Pankraz", "Reinald", "Sigmar", "Tilo", "Volkmar"]]
 const BEI := ["Achtfinger", "Bohnenstroh", "Dreizopf", "Eisenhut", "Fassbinder", "Goldzahn", "Hinkelstein", "Immerspät", "Krummnagel", "Lautermund", "Morgenrot", "Nasskopf", "Pfennigfuchs", "Querkopf", "Rübenzahl", "Schnellschuh", "Taubenschlag", "Vierkant", "Wackelzahn", "Zwirnstern"]
 const SPRUCH := ["In der Stadt kostet alles das Doppelte. Dafür ist es halb so gut.", "Ich wohne seit dreißig Jahren in dieser Gasse. Ich habe sie noch nie gefunden.", "Die im Schloss haben Fenster aus Glas. Wir haben Fenster aus Hoffnung.", "Früher war hier alles Wiese. Da war auch nichts los.", "Pass auf deinen Beutel auf. Nicht wegen der Diebe. Wegen der Händler.", "Der Marktplatz ist da, wo es am lautesten ist.", "Man sagt, unter der Stadt liegt noch eine Stadt. Mit besseren Mieten.", "Wenn die Glocke läutet, ist es zu spät. Wofür, weiß keiner.", "Mein Nachbar baut an. Seit elf Jahren. Nach innen.", "Vom Dorf, was? Man sieht es an den Augen. Und am Schlamm."]
+const HOFSPRUCH := ["Die Herrschaft will frische Blumen im Irrgarten. Der letzte Gärtner sucht noch den Ausgang.", "Der Haushofmeister zählt die Löffel. Schon wieder. Stell dich lieber nicht neben die Löffel.", "Unten im Keller geht nachts jemand auf und ab. Mit Schlüsseln. Wir haben dort niemanden angestellt.", "An manchen Abenden wird oben getanzt. Mit Masken, wenn die Verwandtschaft kommt.", "Der Wein ist hervorragend. Man muss ihn nur holen gehen. Das macht keiner mehr freiwillig.", "Im Labyrinth liegt eine Truhe. Und ein Schuh. Der Schuh ist neuer."]
 static var _volk := []
 static var _tal := {}
 static func alle() -> Array: return W.info.get("staedte", [])
@@ -51,7 +52,7 @@ static func volk() -> Array:
 			var st := Vector2(l.stand[0], l.stand[1]); var vt := (st - Vector2(l.h.tx, l.h.tz)).normalized().orthogonal() * 1.75; for w: Vector2 in [st + vt, st - vt]: if W.frei(w.x, w.y, 0.4): st = w; break
 			var a: Dictionary = ART[l.art]; var e := {"laden": "stadt_" + l.art, "art": l.art, "ort": [st.x, st.y], "tuer": [l.h.tx, l.h.tz], "spruch": a.rede}; if l.art == "tempel": e["suehne"] = 1
 			if l.art == "schmied": e["schmiede"] = 1
-			mensch.call("l_" + l.art, a.m, a.has("frau"), a.b, st, e)
+			mensch.call("l_" + l.art + ("_hof" if l.has("hof") else ""), a.m, a.has("frau"), a.b, st, e)
 		var i := 0
 		for q in s.get("staende", []):
 			# hinter dem Stand stehen, Blick zur Kundschaft
@@ -62,6 +63,12 @@ static func volk() -> Array:
 		if s.get("schloss", {}).has("tx"): for d in [-2.4, 2.4]: var v := Vector2(s.schloss.tx - s.schloss.x, s.schloss.tz - s.schloss.z).normalized(); posten.append(Vector2(s.schloss.tx, s.schloss.tz) + v * 2.5 + v.orthogonal() * d)
 		for p in posten: i += 1; mensch.call("w_%d" % i, "m_wache%d" % (1 + i % 2), false, "wache", p, {"fest": 1, "steht": [p.x - c.x, p.y - c.y]})
 		for n in 4: i += 1; mensch.call("w_%d" % i, "m_wache%d" % (1 + i % 2), false, "wache", _strasse(s, r))
+		if s.has("hof"):
+			# Burghof: Torwachen, ein Übungsplatz mit Fechtern und ein paar Leute, die dort arbeiten
+			var o := Vector2(s.hof.x, s.hof.z); var g := Vector2(s.hof.g[0], s.hof.g[1]); var hin := (o - g).normalized()
+			for d in [-2.6, 2.6]: var q: Vector2 = g + hin * 4.0 + hin.orthogonal() * d; mensch.call("hw_%d" % int(d), "m_wache1", false, "wache", q, {"fest": 1, "steht": [q.x - c.x, q.y - c.y]})
+			for n in s.hof.uebung.size(): var q := Vector2(s.hof.uebung[n][0], s.hof.uebung[n][1]); var z: Array = s.hof.uebung[(n + 1) % s.hof.uebung.size()]; mensch.call("hu_%d" % n, "m_wache%d" % (1 + n % 2), false, "wache", q, {"fest": 1, "steht": [q.x - c.x, q.y - c.y], "uebt": [z[0], z[1]] if n < 2 else [s.hof.uebung[0][0], s.hof.uebung[0][1]]})
+			for n in 6: var fr := n % 2 == 0; mensch.call("hb_%d" % n, "f_%d" % (1 + (n + r.randi() % 3) % 8) if fr else ["m_adel", "m_bauer4", "m_bauer6"][n / 2], fr, "magd" if n in [0, 4] else "bummel", o + Vector2.from_angle(n * 1.05) * 13.0, {"hof": 1, "spruch": [HOFSPRUCH[n]], "v": r.randf_range(1.15, 1.5), "bleib": r.randf_range(6, 20)})
 		for n in 22:
 			var fr := r.randf() < 0.5; var be: String = "kind" if n < 4 else "magd" if n < 6 else "laterne" if n == 6 else "bummel"; var m: String = "k_%d" % (1 + n) if be == "kind" else "f_%d" % r.randi_range(1, 8) if fr or be == "magd" else ["m_bauer1", "m_bauer2", "m_bauer3", "m_bauer4", "m_bauer5", "m_bauer6", "m_bauer7", "m_alter", "m_adel"][r.randi() % 9]
 			mensch.call("b_%d" % n, m, m.begins_with("f"), be, _strasse(s, r), {"spruch": [SPRUCH[(n * 3 + r.randi() % 3) % SPRUCH.size()]], "v": 3.0 if be == "kind" else r.randf_range(1.15, 1.6), "bleib": r.randf_range(4, 20)})
@@ -80,6 +87,7 @@ static func platz(h: Haupt, b: Dictionary, tun: String) -> Array:
 		var p := h._platz(Vector3(b.ort[0], 0, b.ort[1]), 0.35); var bl = b.get("blick"); if b.beruf == "schmied": return [p, "bau", null, "zeug_hammer"]
 		return [p, "bet" if b.beruf == "priester" else "stehf2" if b.has("frau") else ["steh2", "steh3"][absi(hash(b.id)) % 2], null if bl == null else Vector3(bl[0], 0, bl[1])]
 	var a := anker(b); var ziel := a
+	if b.has("hof"): var hf: Dictionary = s.hof; ziel = Vector2(hf.x, hf.z) + Vector2.from_angle(randf() * TAU) * randf_range(5.0, 24.0); return [h._platz(Vector3(ziel.x, 0, ziel.y), 0.35), "beeren" if b.beruf == "magd" and randf() < 0.4 else st, null]
 	if tun == "abend" and absi(hash(b.id)) % 2 and b.beruf != "kind":
 		var t := laden(s, "taverne"); if not t.is_empty(): ziel = Vector2(t.stand[0], t.stand[1]) + Vector2.from_angle(randf() * TAU) * randf_range(1.5, 4.0); return [h._platz(Vector3(ziel.x, 0, ziel.y), 0.35), ["steh2", "steh3", "jubel"].pick_random() if not b.has("frau") else ["stehf", "stehf2"].pick_random(), null]
 	# schlendern: an einen Marktstand oder ein Stück die Straße hinunter
@@ -95,10 +103,10 @@ static var _schild := {}
 static func schilder(h: Haupt, p: Vector3) -> void:
 	for s in alle():
 		var d := Vector2(p.x - s.v[0], p.z - s.v[1]).length(); var da: bool = _schild.has(s.id) and is_instance_valid(_schild[s.id])
-		if d < float(s.r) + 90.0 and not da:
+		if d < float(s.r) + 170.0 and not da:
 			var n := Node3D.new(); h.add_child(n); _schild[s.id] = n
 			for l in s.laeden: _tafel(n, l)
-		elif da and d > float(s.r) + 140.0: _schild[s.id].queue_free(); _schild.erase(s.id)
+		elif da and d > float(s.r) + 220.0: _schild[s.id].queue_free(); _schild.erase(s.id)
 static func _tafel(n: Node3D, l: Dictionary) -> void:
 	var a := Vector3(l.h.tx - l.h.x, 0, l.h.tz - l.h.z).normalized(); var t := Node3D.new(); n.add_child(t); t.position = Vector3(l.h.tx, W.H(l.h.tx, l.h.tz), l.h.tz) + a.cross(Vector3.UP) * 1.7 + a * 0.35; t.rotation.y = atan2(a.x, a.z)
 	var holz := StandardMaterial3D.new(); holz.albedo_color = Color(0.20, 0.12, 0.07); holz.roughness = 0.85; var eisen := StandardMaterial3D.new(); eisen.albedo_color = Color(0.09, 0.09, 0.10); eisen.metallic = 0.8; eisen.roughness = 0.5

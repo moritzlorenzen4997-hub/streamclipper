@@ -36,6 +36,11 @@ var geheim := {}             # wackliges Regal
 var sperr: PackedByteArray
 var nx := 0
 var nz := 0
+var farbkreis := 0.0
+var bunt := []                # farbig verputzte Räume mit Holzsockel: [Rect2, Farbe]
+var tanz := Vector3.ZERO      # Mitte der Tanzfläche
+var wacht := Vector3.ZERO     # hier geht der Kerkermeister um
+var wackel := {}              # lockere Wand vor einem Geheimgang
 var tischort := Vector3.ZERO  # letzter Tisch, für Zettel darauf
 var fehlt := []              # was keinen Platz fand (für die Prüfung)
 
@@ -76,7 +81,7 @@ func fenster_an(i: int, u: float, bb_ := 0.95, y0 := 0.95, y1 := 2.05) -> void:
 	w.loch.append([u - bb_ * 0.5, u + bb_ * 0.5, y0, y1, "fenster"]); var p: Vector2 = w.o + w.d * u; fenster.append({"p": Vector3(p.x, (y0 + y1) * 0.5, p.y), "n": w.n, "b": bb_, "y0": y0, "y1": y1})
 # Zwischenwand: achse "x" läuft längs x bei z = lage, von..bis; Durchgänge an den Stellen in tl
 func trenn(achse: String, lage: float, von: float, bis: float, tl: Array, br := 1.3, hoch := -1.0) -> void:
-	var hh := hoch if hoch > 0.0 else hoehe_max(); var dk := 0.12; var l := bis - von; var x := achse == "x"; var th := minf(2.15, hh - 0.1)
+	var hh := hoch if hoch > 0.0 else hoehe_max(); var dk := 0.12; var l := bis - von; var x := achse == "x"; var th := minf(2.15 if h < 5.0 else 3.0, hh - 0.1)
 	for s in [-1.0, 1.0]:
 		var o := Vector2(von, lage + s * dk) if x else Vector2(lage + s * dk, von); var d := Vector2(1, 0) if x else Vector2(0, 1); var w := {"o": o, "d": d, "l": l, "n": Vector2(0, s) if x else Vector2(s, 0), "h": hh, "loch": [], "innen": true, "quer": true}
 		for m in tl: w.loch.append([m - von - br * 0.5, m - von + br * 0.5, 0.0, th, "gang"])
@@ -91,10 +96,10 @@ func trenn(achse: String, lage: float, von: float, bis: float, tl: Array, br := 
 func _box(x: float, z: float, hb: float, ht: float, yaw := 0.0) -> void: boxen.append([x, z, hb, ht, cos(yaw), sin(yaw)])
 # höchster Punkt über einer Stelle
 func decke(x: float, z: float) -> float:
-	if dach == "balken": return h
+	if dach in ["balken", "gewoelbe"]: return h
 	if dach == "kegel": return h + (b * 0.5 - Vector2(x, z).length()) * 0.85
 	return h + ((t * 0.5 - absf(z)) if first else (b * 0.5 - absf(x))) * 0.78
-func hoehe_max() -> float: return h if dach == "balken" else h + (t if first else b) * 0.5 * 0.78
+func hoehe_max() -> float: return h if dach in ["balken", "gewoelbe"] else h + (t if first else b) * 0.5 * 0.78
 # Wandstück eines Zimmers als Stellfläche
 func seite(o: Vector2, e: Vector2, n: Vector2) -> Dictionary: var v := e - o; return {"o": o, "d": v.normalized(), "l": v.length(), "n": n, "yaw": atan2(n.x, n.y)}
 var raeume := []             # alle Zimmer mit Fläche, für das Auffüllen
@@ -142,7 +147,7 @@ func an(s: Dictionary, name: String, u := -1.0, vor := 0.65) -> Dictionary:
 		var voll := _rechteck(p, s.yaw, hb + 0.03, 0.0, tf + 0.02)
 		if hang:
 			var bl := false
-			for f in belegt: if f.intersects(voll) and not name in ["wandkerze", "fackel", "bild", "instrument", "schildwand", "kelle", "wandteppich", "banner", "bannerblau"]: bl = true
+			for f in belegt: if f.intersects(voll) and not name in ["wandkerze", "fackel", "bild", "instrument", "schildwand", "kelle", "wandteppich", "banner", "bannerblau", "grossbanner", "gobelin", "kraeuter", "pfannen", "wandbord", "schluesselbrett"]: bl = true
 			for d in tueren: if voll.grow(d[2] * 0.5 + 0.1).has_point(d[0]): bl = true
 			if voll.grow(0.75).has_point(Vector2(start.x, start.z + 1.15)): bl = true
 			if bl: continue
@@ -181,7 +186,7 @@ func tisch(name: String, x: float, z: float, quer := false, sitz := "bank", zwan
 			if verfall: continue
 			for i in ([-0.9, 0.0, 0.9] if hb > 1.2 else [-0.42, 0.42]): plaetze.append({"p": Vector3(q.x + a.x * i, 0.46, q.y + a.y * i), "yaw": hin, "art": "sitz"})
 		else:
-			for i in ([-0.42, 0.42] if hb < 1.2 else [-1.05, -0.35, 0.35, 1.05] if hb < 1.6 else [-1.6, -0.8, 0.0, 0.8, 1.6]):
+			for i in ([-0.42, 0.42] if hb < 1.2 else [-1.05, -0.35, 0.35, 1.05] if hb < 1.6 else [-1.6, -0.8, 0.0, 0.8, 1.6] if hb < 2.5 else [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]):
 				if verfall and r.randf() < 0.6: continue
 				var e: Vector2 = q + a * i; mitte_ohne("stuhl", e - Vector2(sin(hin), cos(hin)) * 0.25, hin + r.randf_range(-0.12, 0.12)); plaetze.append({"p": Vector3(e.x, 0.46, e.y), "yaw": hin, "art": "sitz"})
 	return true
@@ -388,27 +393,9 @@ func _p_stallung() -> void:
 	mass(r.randf_range(12.6, 14.0), r.randf_range(9.6, 10.6), 3.2); bb = Moebel.LEHM; huelle(); reich = true; haustuer(0.0); _fenster_streu(0.4); var z := zimmer(-b / 2, -t / 2, b / 2, t / 2)
 	for s in [-1.0, 1.0]: for k in 2: mitte("pfosten", s * b * 0.20, -t * 0.22 + k * t * 0.4, 0.0, true)
 	an(z.w, "strohhaufen"); an(z.w, "strohhaufen"); an(z.n, "futterkrippe"); an(z.n, "futterkrippe"); an(z.o, "strohhaufen"); an(z.n, "leiter"); kram(z.o, "kiste"); an(z.o, "fass"); an(z.s, "werkzeugwand"); an(z.s, "eimer"); an(z.w, "sack"); an(z.o, "wasserfass"); an(z.s, "wandkerze"); mitte("strohhaufen", b * 0.02, -t * 0.12, 0.7); kram(z.s, "truhe"); lesen(Vector3(-b / 2 + 0.4, 0.55, 1.0), "Zettel an der Kiste lesen"); _brieflage("kiste"); plaetze.append({"p": Vector3(1.6, 0, 1.4), "yaw": -2.4, "art": "steh"}); plaetze.append({"p": Vector3(b * 0.02, 0.45, -t * 0.12), "yaw": 0.7, "art": "tier"}); schutt(-4, 1, 4, 4)
-func _p_burg() -> void:
-	mass(19.0, 25.0, 6.0); _saal(Moebel.QUADER, Color(0.93, 0.90, 0.86), Moebel.PLATTEN); dach = "balken"; huelle(); var g := 4.6; trenn("z", g, -t / 2, t / 2, [-8.0, 0.0, 8.2], 1.6); trenn("x", -3.6, g + 0.12, b / 2, []); trenn("x", 4.2, g + 0.12, b / 2, []); haustuer(-2.4); for k in 5: fenster_an(3, (k + 0.5) * t / 5, 1.0, 2.4, 4.6)
-	fenster_an(1, 3.6, 0.8, 1.9, 3.2); fenster_an(1, 12.4, 0.8, 1.9, 3.2); fenster_an(1, 21.0, 0.6, 2.4, 3.0); var m := (-b / 2 + g) * 0.5; var z := zimmer(-b / 2, -t / 2, g - 0.12, t / 2); var ru := zimmer(g + 0.12, -t / 2, b / 2, -3.72); var tr := zimmer(g + 0.12, -3.48, b / 2, 4.08); var ze := zimmer(g + 0.12, 4.32, b / 2, t / 2)
-	mitte("thron", m, -t / 2 + 1.6, 0.0, true); frei_.append(Rect2(m - 1.2, -t / 2 + 2.1, 2.4, 2.4)); dinge.append({"p": Vector3(m, 0, -t / 2 + 2.3), "was": "thron", "txt": "Auf den Thron setzen", "r": 0.4}); plaetze.append({"p": Vector3(m, 0.62, -t / 2 + 1.55), "yaw": 0.0, "art": "herr"}); for k in 3: teppich(m, -t / 2 + 5.6 + k * 6.0, "laeufer")
-	for s in [-1.0, 1.0]:
-		for k in 4: mitte("saeule", m + s * 4.0, -t / 2 + 4.2 + k * 5.4, 0.0, true)
-		mitte("kerzenstaender", m + s * 1.6, -t / 2 + 1.7, 0.0, true); an(z.n, "banner", z.n.l * 0.5 + s * 2.4); plaetze.append({"p": Vector3(m + s * 2.5, 0, -t / 2 + 3.0), "yaw": 0.0, "art": "wache"}); plaetze.append({"p": Vector3(m + s * 1.9, 0, t / 2 - 2.2), "yaw": PI - s * 0.8, "art": "wache"})
-	tisch("tafel", m - 1.0 - 1.3, -1.6, true, "stuhl"); herdfeuer(z.w, "prunkkamin", t * 0.42); for k in 3: an(z.w, "fackel", 3.0 + k * 9.0)
-	for u in [2.0, 9.6, 15.6, 22.6]: an(z.o, "bannerblau" if u > 9 else "banner", u); an(z.o, "fackel", u + 1.6)
-	leuchter(m, -5.0); leuchter(m, 5.0); an(z.w, "wandteppich"); an(z.w, "schildwand"); kram(z.w, "schrank"); buecher(z.w); an(z.s, "ruestung"); an(z.s, "ruestung"); an(z.o, "ruestung")
-	for w in ["n", "o"]: an(ru[w], "waffenstaender"); an(ru[w], "waffenstaender"); an(ru[w], "schildwand")
-	an(ru.s, "ruestung"); an(ru.s, "ruestung"); an(ru.o, "ruestung"); kram(ru.n, "truhe"); kram(ru.s, "kiste"); an(ru.w, "fackel"); an(ru.n, "fackel"); plaetze.append({"p": Vector3(ru.m.x, 0, ru.m.y), "yaw": -PI / 2, "art": "wache"})
-	an(tr.o, "steintreppe", 3.6, 0.8); _oben(stuecke[-1]); an(tr.n, "fackel"); an(tr.s, "bild"); kram(tr.s, "kommode"); an(tr.n, "fass")
-	# Kerkerzelle: Gitter quer durch den Südraum
-	var gz := 8.0 + 1.2; mitte_ohne("gitter", Vector2(b / 2 - 1.5, gz - 0.05), 0.0); boxen.append([b / 2 - 1.5, gz, 1.5, 0.08, 1.0, 0.0]); belegt.append(Rect2(b / 2 - 3.0, gz - 0.1, 3.0, 0.2)); leg("gitter", Vector3(g + 0.12 + 0.66, 0, gz - 0.05), 0.0, 0, 0.44); boxen.append([g + 0.12 + 0.66, gz, 0.66, 0.08, 1.0, 0.0]); belegt.append(Rect2(g, gz - 0.1, 1.45, 0.2)); an(ze.s, "strohbett", 3.4, 0.0); an(ze.o, "ketten", ze.o.l - 1.6); an(ze.s, "eimer"); extra.append(["dinge/skeleton_propped", Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(b / 2 - 0.5, 0, t / 2 - 1.0))]); dinge.append({"p": Vector3(b / 2 - 1.1, 0, gz), "was": "zelle", "txt": "Durch das Gitter sprechen", "r": 0.4}); plaetze.append({"p": Vector3(b / 2 - 1.6, 0, gz + 1.0), "yaw": PI, "art": "gefangen"}); an(ze.n, "fackel"); an(ze.o, "kiste", 1.0); an(ze.w, "fackel")
-	lesen(tischort + Vector3(0.45, 0.79, 0.08), "Gästeliste lesen"); schutt(-b / 2, 0, g, t / 2); if verfall: plaetze = [{"p": Vector3(m, 0, -t / 2 + 4.4), "yaw": 0.0, "art": "geist"}]
-func _p_burgoben() -> void:
-	mass(15.0, 12.0, 3.5); _saal(Moebel.QUADER, Color(0.96, 0.92, 0.88), D); bf = Color(0.80, 0.75, 0.69); dach = "balken"; huelle(); trenn("z", 1.8, -t / 2, t / 2, [1.4], 1.5); _fenster_streu(0.9); var a := zimmer(-b / 2, -t / 2, 1.68, t / 2); var k := zimmer(1.92, -t / 2, b / 2, t / 2)
-	mitte("luke", b / 2 - 0.85, t / 2 - 1.1, PI, true); dinge.append({"p": Vector3(b / 2 - 0.85, 0, t / 2 - 2.5), "was": "runter", "txt": "Hinuntergehen", "r": 0.6}); start = Vector3(b / 2 - 1.0, 0, t / 2 - 3.2); frei_.append(Rect2(b / 2 - 2.0, t / 2 - 4.0, 2.0, 2.0))
-	bett(a.n, "himmelbett", a.n.l * 0.5); herdfeuer(a.w, "prunkkamin", t * 0.62); teppich(-2.4, 1.4); teppich(-2.4, 3.2); kram(a.n, "kommode"); kram(a.n, "schrank"); kram(a.s, "truhe"); tisch("tisch", a.m.x + 1.6, 3.6, false, "stuhl"); an(a.s, "bild"); an(a.o, "wandteppich"); an(a.n, "banner"); an(a.n, "banner"); an(a.s, "wandkerze"); an(a.o, "wandkerze"); leuchter(a.m.x, 1.0)
-	geheimfach(0, b - 2.6); buecher(k.n); buecher(k.o); buecher(k.o); tisch("tisch", k.m.x - 0.2, -2.8, false, "stuhl"); an(k.n, "wandkerze"); an(k.w, "bild"); kram(k.s, "truhe"); mitte("kerzenstaender", k.m.x + 1.8, -4.4); an(k.s, "ruestung"); an(k.w, "wandkerze"); lesen(tischort + Vector3(0.45, 0.79, 0.08), "Brief des Burgherrn lesen", "offenbuch")
+func _p_burg() -> void: Schlossplan.unten(self)
+func _p_burgoben() -> void: Schlossplan.oben(self)
+func _p_burgkeller() -> void: Schlossplan.keller(self)
 
 # ── Auffüllen: was nach dem Grundriss noch leer ist, bekommt Kleinmöbel, Wandschmuck, Teppiche und Laternen ──
 const FUELL := {
@@ -422,9 +409,9 @@ const FUELL := {
 	"saal": [["sessel", "blumentopf", "kommode", "ruestung", "beistelltisch", "kerzenstaender", "truhe", "waffenstaender", "buchregal", "bank", "krugreihe"], ["wandteppich", "geweih", "banner", "bild", "schildwand"], []],
 	"wache": [["kistenstapel", "waffenstaender", "fass", "sack", "besen", "ruestung", "beistelltisch", "krugreihe", "bank", "seilrolle"], ["schildwand", "geweih", "wandbord", "banner"], []],
 	"gruft": [["kerzenstaender", "krugreihe", "truemmer", "kistenstapel"], ["banner"], []]}
-const KLASSE := {"lager": "lager", "stallung": "stallung", "schmiede": "schmiede", "laden": "laden", "schenke": "schenke", "tempel": "kirche", "kapelle": "kirche", "halle": "saal", "burg": "saal", "burgoben": "saal", "kaserne": "wache", "turm": "wache", "gruft": "gruft"}
+const KLASSE := {"lager": "lager", "stallung": "stallung", "schmiede": "schmiede", "laden": "laden", "schenke": "schenke", "tempel": "kirche", "kapelle": "kirche", "halle": "saal", "burg": "saal", "burgoben": "saal", "kaserne": "wache", "turm": "wache", "gruft": "gruft", "burgkeller": "gruft"}
 func _fuelle() -> void:
-	var fu: Array = FUELL[KLASSE.get(typ, "wohn")]; var am := r.randi() % 5; var hm := r.randi() % 3; var alt := stuecke.size(); var ziel := alt + (46 if typ == "burg" else 32); var rm := raeume
+	var fu: Array = FUELL[KLASSE.get(typ, "wohn")]; var am := r.randi() % 5; var hm := r.randi() % 3; var alt := stuecke.size(); var ziel: int = alt + ({"burg": 70, "burgoben": 64, "burgkeller": 26}.get(typ, 32)); var rm := raeume
 	if rund: rm = [[-b * 0.35, -b * 0.35, b * 0.35, b * 0.35, null]]
 	# große Räume zuerst in der Mitte: Gruppen, um die man herumgehen kann
 	for q in rm:
@@ -439,12 +426,12 @@ func _fuelle() -> void:
 		else: for k in ["n", "w", "o", "s"]: se.append(q[4][k]); um += float(q[4][k].l)
 		for i in int(um / weit): if stuecke.size() < ziel: am += 1; an(se[(i * 5 + am) % se.size()], fu[0][am % fu[0].size()], 1.4 if rund else -1.0, 0.7)
 		for i in int(um / 2.7): hm += 1; an(se[(i * 3 + hm) % se.size()], fu[1][hm % fu[1].size()], 1.4 if rund else -1.0)
-		if verfall: continue
+		if verfall or h > 5.0 or typ == "burgkeller": continue
 		# Teppich, wo noch keiner liegt, und Laternen im Abstand von gut vier Metern
 		var mx: float = (q[0] + q[2]) * 0.5; var mz: float = (q[1] + q[3]) * 0.5
-		if KLASSE.get(typ, "wohn") in ["wohn", "schenke", "wache", "saal"] and not stuecke.any(func(s): return s[0] in ["teppich", "laeufer", "fellteppich"] and absf(s[3].origin.x - mx) < (q[2] - q[0]) * 0.5 and absf(s[3].origin.z - mz) < (q[3] - q[1]) * 0.5): teppich(mx, mz, ["teppich", "fellteppich"][r.randi() % 2], r.randf_range(-0.1, 0.1))
+		if KLASSE.get(typ, "wohn") in ["wohn", "schenke", "wache", "saal"] and not stuecke.any(func(s): return s[0] in ["teppich", "laeufer", "fellteppich", "grossteppich", "parkett"] and absf(s[3].origin.x - mx) < (q[2] - q[0]) * 0.5 and absf(s[3].origin.z - mz) < (q[3] - q[1]) * 0.5): teppich(mx, mz, ["teppich", "fellteppich"][r.randi() % 2], r.randf_range(-0.1, 0.1))
 		var nx_ := maxi(1, roundi((q[2] - q[0]) / 4.6)); var nz_ := maxi(1, roundi((q[3] - q[1]) / 4.6))
 		for i in nx_: for j in nz_:
 			var x: float = lerpf(q[0], q[2], (i + 0.5) / nx_); var z: float = lerpf(q[1], q[3], (j + 0.5) / nz_); if stuecke.any(func(s): return s[0] in ["haengelaterne", "kronleuchter"] and Vector2(s[3].origin.x - x, s[3].origin.z - z).length() < 2.6): continue
 			leg("haengelaterne", Vector3(x, clampf(decke(x, z) - 0.55, 2.12, 2.75 if h < 4.0 else 3.6), z))
-	if not verfall: for s in stuecke.duplicate(): if s[0] in ["tisch", "langtisch", "tafel"] and typ in ["lager", "kaserne", "halle", "burg", "turm"]: var l: Transform3D = s[3]; leg("tischlaterne", l * Vector3(Moebelmasse.M[s[0]][0] * 0.55, 0.79, Moebelmasse.M[s[0]][1] * 0.5 - 0.1), 0.0)
+	if not verfall: for s in stuecke.duplicate(): if s[0] in ["tisch", "langtisch", "tafel"] and typ in ["lager", "kaserne", "halle", "turm"]: var l: Transform3D = s[3]; leg("tischlaterne", l * Vector3(Moebelmasse.M[s[0]][0] * 0.55, 0.79, Moebelmasse.M[s[0]][1] * 0.5 - 0.1), 0.0)

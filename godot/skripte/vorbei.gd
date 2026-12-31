@@ -15,6 +15,7 @@ var _im = null
 func dicht() -> float:
 	var k = h.kerker; if k == null: return 0.0
 	if not k is Innen: return 1.0 if k.id in DUNGEON else 0.0
+	if k.typ == "burgkeller": return 1.0
 	if k.tot: return 1.0 if k.typ in SPUK or k.typ.begins_with("burg") else 0.0
 	return 0.3 if k.typ in SCHLOSS or k.typ.begins_with("burg") else 0.0
 func schritt(dt: float) -> void:

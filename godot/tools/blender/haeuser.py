@@ -366,7 +366,7 @@ class Bau:
         # Prüfsumme im Kopf: Godot liest ein Modell nur neu ein, wenn sich die .gltf selbst ändert
         g['buffers'] = [dict(uri=name + '.bin', byteLength=len(bu))]; g['asset']['extras'] = dict(pruef=zlib.crc32(bu)); open(f'{ordner}/{name}.bin', 'wb').write(bu); json.dump(g, open(f'{ordner}/{name}.gltf', 'w')); P = np.concatenate([e[0] for e in E.values()]); info = dict(hi=[round(float(x), 2) for x in P.max(0)], lo=[round(float(x), 2) for x in P.min(0)], tri=int(sum(len(e[3]) for e in E.values()))); print(name, info); return info
 from bauplaene import PLAENE
-import plaene_d, plaene_m, plaene_f   # Dunkeltal, Mauern und Burgen, Frostkrone
+import plaene_d, plaene_m, plaene_f, plaene_s   # Dunkeltal, Mauern und Burgen, Frostkrone, Schlösser
 class Grob(Bau): grob = True; rw = 0.0
 if __name__ == '__main__':          # name = leichte Fassung, name_nah = alle Einzelheiten
     o = sys.argv[1]; nur = [a for a in sys.argv[2:] if a in ('grob', 'nah')]

@@ -1,7 +1,7 @@
 class_name Innen extends Kerker
 # Begehbare Innenräume: dieselbe Schnittstelle wie ein Dungeon (boden, wand, schieb), aber mit Wänden, Möbeln, Licht und Bewohnern
 const PRIVAT := ["kate", "kammer", "diele", "winkel", "wohnstall", "rund", "buerger", "stein"]
-const HALLEN := ["schenke", "tempel", "kapelle", "gruft", "halle", "burg", "kaserne", "turm"]
+const HALLEN := ["schenke", "tempel", "kapelle", "gruft", "halle", "burg", "burgkeller", "kaserne", "turm"]
 static var alle := []        # Türen aller Häuser
 static var _mat_r: ShaderMaterial
 static var _mat_l: ShaderMaterial
@@ -36,6 +36,7 @@ var _r := RandomNumberGenerator.new()
 var _bauzeit := 0.0          # für die Prüfung
 var _bild_max := 0.0
 var _z := 0.0
+var leben: Schlossleben = null  # Hofstaat, Feste und Spuk in Schlössern
 
 # ── Welche Häuser haben welche Tür? ──
 static func art_fuer(n: String, z: String, k: int) -> String:
@@ -84,6 +85,7 @@ static func tueren(h: Haupt) -> Array:
 		var q: Dictionary = e[0]; var ort: Dictionary = e[1]; var x := float(q.x); var z := float(q.z); var ta := tal(x, z); var zid: String = ort.get("id", ta) if ort.has("dorf") or ort.has("tal") else ta
 		if ort.get("id", "") == "hub": zid = "H"
 		var kenn := "%s_%d_%d" % [q.n, roundi(x), roundi(z)]; var k := absi(hash(kenn)); var art := art_fuer(q.n, zid, k); if q.has("laden"): art = Stadt.ART[q.laden].haus
+		elif q.has("als"): art = q.als
 		elif ort.has("schloss") and q == ort.schloss: art = "burg"
 		if art == "": continue
 		var tuer := _vorn(q); var mitte := Vector3(x, 0, z); var v := tuer - mitte; v.y = 0; v = v.normalized()
@@ -91,6 +93,7 @@ static func tueren(h: Haupt) -> Array:
 		var f: String = ort.get("feind", ""); var t := art == "ruine" or art == "gruft" or f in ["skelett"] and (q.has("burg") or not ort.has("haus")) or (q.n as String).begins_with("destruct")
 		var d := {"p": Vector3(tuer.x, W.HL(tuer.x, tuer.z), tuer.z), "art": "tuer", "id": kenn, "r": 3.8, "haus": art, "n": q.n, "tal": zid, "tot": t, "feind": f if q.has("burg") or art == "burg" else "", "vor": vor, "yaw": atan2(v.x, v.z), "rot": float(q.get("rot", 0.0)), "mitte": mitte, "t": Vector2(tuer.x, tuer.z)}
 		d["txt"] = InnenTexte.RAUM[art][0] + " betreten"; if q.has("laden"): d["laden"] = q.laden; d["schild"] = q.schild; d["txt"] = q.schild + " betreten"
+		elif q.has("name") and q.has("burg"): d["schild"] = q.name; d["txt"] = String(q.name) + " betreten"
 		if d.p.distance_to(vor) > 1.2: d.p = vor
 		var bd := 2.0; d["nr"] = -1
 		for i in nummer.get(q.n, []): var ob: Array = W.info.obj[i]; var e_ := Vector2(float(ob[1]) - x, float(ob[3]) - z).length(); if e_ < bd: bd = e_; d["nr"] = i
@@ -140,7 +143,8 @@ func _init(haupt: Haupt, d: Dictionary, art := "") -> void:
 	super(haupt, "hoehle"); tr = d; typ = art if art != "" else d.haus; hid = d.id if art == "" else d.id + "_" + art; zone = d.tal; tot = d.tot; id = "innen"; fackeln = []; gem = S.d.get_or_add("innen", {})
 	var k := absi(hash(hid)); _r.seed = k; var ta := Leute.tal(zone); rb = Raumbau.new(typ, k, ta, tot)
 	o = Vector3(d.mitte.x, Y, d.mitte.z); start = o + rb.start; process_priority = 5
-	var t: Array = InnenTexte.RAUM[typ]; th = {"n": t[0] if not tot or typ in ["ruine", "gruft"] else "Verlassene " + t[0] if typ != "turm" else "Verlassener Turm", "text": t[1][k % t[1].size()], "g": [], "st": 1}; if d.has("schild"): th.n = d.schild
+	var t: Array = InnenTexte.RAUM[typ]; th = {"n": t[0] if not tot or typ in ["ruine", "gruft"] else "Verlassene " + t[0] if typ != "turm" else "Verlassener Turm", "text": t[1][k % t[1].size()], "g": [], "st": maxi(1, W.stufe(d.mitte.x, d.mitte.z))}; if d.has("schild"): th.n = d.schild if not typ in ["burgoben", "burgkeller"] else "%s: %s" % [d.schild, t[0]]
+	if typ.begins_with("burg"): leben = Schlossleben.new(self)
 	licht = Color(0.5, 0.45, 0.4); schluessel = true; boss_da = null
 	warm = not tot and (typ in HALLEN + ["schenkeoben", "burgoben", "laden", "schmiede"] or h.u.stunde > 16.5 or h.u.stunde < 8.0 or ta == "D"); position = o
 func _bau() -> void: pass
@@ -164,11 +168,22 @@ func innerhalb(p: Vector3, r: float) -> Vector3:
 		var l := Vector2(x, z).length(); var m := rb.b * 0.5 - r - 0.06; if l > m: x *= m / l; z *= m / l
 	else: x = clampf(x, -rb.b * 0.5 + r + 0.03, rb.b * 0.5 - r - 0.03); z = clampf(z, -rb.t * 0.5 + r + 0.03, rb.t * 0.5 - r - 0.03)
 	return Vector3(x + o.x, p.y, z + o.z)
+# Hindernisse nach Feldern von 2 m sortiert, damit große Säle nicht mehr kosten als eine Stube
+var _feld := {}
+var _feld_n := -1
+func neu_raster() -> void: _feld_n = -1
+func _felder() -> void:
+	_feld.clear(); _feld_n = rb.boxen.size()
+	for k in rb.boxen:
+		var g: float = k[2] + k[3] + 0.4 if absf(k[5]) > 0.001 else 0.0; var gx: float = maxf(g, k[2] + 0.4) if g > 0.0 else k[2] + 0.4; var gz: float = maxf(g, k[3] + 0.4) if g > 0.0 else k[3] + 0.4
+		for i in range(int(floor((k[0] - gx) / 2.0)), int(floor((k[0] + gx) / 2.0)) + 1):
+			for j in range(int(floor((k[1] - gz) / 2.0)), int(floor((k[1] + gz) / 2.0)) + 1): (_feld.get_or_add(Vector2i(i, j), []) as Array).append(k)
 func schieb(p: Vector3, r: float) -> Vector3:
 	r = minf(r, 0.34)
+	if _feld_n != rb.boxen.size(): _felder()
 	for lauf in 2:
 		p = innerhalb(p, r)
-		for k in rb.boxen:
+		for k in _feld.get(Vector2i(int(floor((p.x - o.x) / 2.0)), int(floor((p.z - o.z) / 2.0))), []):
 			var dx: float = p.x - o.x - k[0]; var dz: float = p.z - o.z - k[1]; var g: float = k[2] + k[3] + r; if absf(dx) > g or absf(dz) > g: continue
 			var c: float = k[4]; var s: float = k[5]; var u := dx * c - dz * s; var v := dx * s + dz * c; var a: float = k[2] + r; var b: float = k[3] + r
 			if absf(u) < a and absf(v) < b:
@@ -176,13 +191,26 @@ func schieb(p: Vector3, r: float) -> Vector3:
 				else: v = b * (1.0 if v > 0 else -1.0)
 				p.x = o.x + k[0] + u * c + v * s; p.z = o.z + k[1] - u * s + v * c
 	return innerhalb(p, r)
-# Weg durch die nächste Zwischentür
+# Weg durch die Zwischentüren: kürzeste Folge von Türen, die einander sehen
+var _tuernetz := []
 func weg(a: Vector3, b: Vector3) -> PackedVector2Array:
-	var n := PackedVector2Array(); var za := Vector2(a.x - o.x, a.z - o.z); var zb := Vector2(b.x - o.x, b.z - o.z)
-	if not _frei_linie(za, zb):
-		var best := 1e9; var w := za
-		for t in rb.tueren: if _frei_linie(za, t[0]): var l: float = za.distance_to(t[0]) + zb.distance_to(t[0]) + (0.0 if _frei_linie(t[0], zb) else 9.0); if za.distance_to(t[0]) > 0.7 and l < best: best = l; w = t[0]
-		if best < 1e8: var dr := (w - za).normalized() * 0.6; n.append(Vector2(w.x + o.x + dr.x, w.y + o.z + dr.y))
+	var n := PackedVector2Array(); var za := Vector2(a.x - o.x, a.z - o.z); var zb := Vector2(b.x - o.x, b.z - o.z); var m := rb.tueren.size()
+	if m > 0 and not _frei_linie(za, zb):
+		if _tuernetz.is_empty():
+			for i in m: var l := []; for j in m: l.append(rb.tueren[i][0].distance_to(rb.tueren[j][0]) if i != j and _frei_linie(rb.tueren[i][0], rb.tueren[j][0]) else -1.0); _tuernetz.append(l)
+		var kost := []; var vor := []; var fertig := []
+		for i in m: kost.append(zb.distance_to(rb.tueren[i][0]) if _frei_linie(rb.tueren[i][0], zb) else 1e9); vor.append(-1); fertig.append(false)
+		for lauf in m:
+			var x := -1; for i in m: if not fertig[i] and kost[i] < 1e8 and (x < 0 or kost[i] < kost[x]): x = i
+			if x < 0: break
+			fertig[x] = true; for i in m: if _tuernetz[x][i] > 0.0 and kost[x] + _tuernetz[x][i] < kost[i]: kost[i] = kost[x] + _tuernetz[x][i]; vor[i] = x
+		var best := -1; var bl := 1e8
+		for i in m: var l: float = kost[i] + za.distance_to(rb.tueren[i][0]); if l < bl and (za.distance_to(rb.tueren[i][0]) < 0.7 or _frei_linie(za, rb.tueren[i][0])): bl = l; best = i
+		if best >= 0 and za.distance_to(rb.tueren[best][0]) < 0.7:
+			# steht in der Tür: gerade hindurch zum nächsten Punkt
+			best = vor[best]
+		var von := za
+		while best >= 0: var w: Vector2 = rb.tueren[best][0]; var dr := (w - von).normalized() * 0.5; dr = Vector2(0, dr.y) if rb.tueren[best][1] == "x" else Vector2(dr.x, 0); n.append(w + Vector2(o.x, o.z) + dr); von = w; best = vor[best]
 	n.append(Vector2(b.x, b.z)); return n
 func _frei_linie(a: Vector2, b: Vector2) -> bool:
 	var l := a.distance_to(b); var n := int(l / 0.12)
@@ -191,7 +219,7 @@ func _frei_linie(a: Vector2, b: Vector2) -> bool:
 func hieb(_p: Vector3) -> void: pass
 
 # ── Möbel zerschlagen ── alles steckt in einem Netz: ein zerstörtes Stück wird darin ausgelöscht und fliegt in Teilen davon
-const HART := ["treppe", "steintreppe", "luke", "leiter", "pfosten", "saeule", "kamin", "prunkkamin", "herd", "esse", "feuerstelle", "amboss", "gitter", "altar", "opferstock"]
+const HART := ["treppe", "steintreppe", "luke", "leiter", "pfosten", "saeule", "kamin", "prunkkamin", "herd", "esse", "feuerstelle", "amboss", "gitter", "altar", "opferstock", "hochsaeule", "kellerpfeiler", "gurtbogen", "losewand", "seelenkerze", "badewanne"]
 const ZERSTOFF := {"strohhaufen": "stroh", "heuballen": "stroh", "korb": "stroh", "strohbett": "stroh", "sack": "sack", "krugreihe": "ton", "blumentopf": "ton", "ruestung": "metall", "truemmer": "stein", "ketten": "metall", "schildwand": "metall", "pfannen": "metall"}
 var _netz_r: MeshInstance3D
 var _flammen: Moebel
@@ -298,6 +326,9 @@ func _huelle(m: Moebel) -> void:
 			var fd := Vector2(1, 0) if rb.first else Vector2(0, 1)
 			if absf(w.d.dot(fd)) < 0.5: gipfel = true; us.append(absf(w.o.dot(Vector2(fd.y, fd.x))))
 			elif w.innen: gipfel = true
+		if not rb.bunt.is_empty():
+			vs.append(1.2)
+			for q in rb.bunt: for e in [q[0].position, q[0].end]: var pu: float = (e - w.o).dot(w.d); if pu > 0.4 and pu < w.l - 0.4: us.append(pu)
 		us.sort(); vs.sort(); var ul := _dicht(us, 1.7); var vl := _dicht(vs, 1.5); var no := Vector3(w.n.x, 0, w.n.y); var hw_: float = vl[-1]
 		var ad := func(u: float, y: float, oben: float) -> float: return lerpf(0.62, 1.0, smoothstep(-0.1, 0.45, y)) * lerpf(0.70, 1.0, smoothstep(0.0, 0.5, oben - y)) * (lerpf(0.72, 1.0, smoothstep(0.0, 0.36, minf(u, w.l - u))) if not rb.rund else 1.0)
 		var ov := float(absi(hash(w.o)) % 97) * 0.13
@@ -307,6 +338,15 @@ func _huelle(m: Moebel) -> void:
 			for j in vl.size() - 1:
 				var v0: float = vl[j]; var v1: float = vl[j + 1]; if v1 - v0 < 0.004: continue
 				var mu := (u0 + u1) * 0.5; var mv := (v0 + v1) * 0.5; if w.loch.any(func(q): return mu > q[0] and mu < q[1] and mv > q[2] and mv < q[3]): continue
+				if not rb.bunt.is_empty():
+					var mp: Vector2 = w.o + w.d * mu + w.n * 0.3; var zone_: Variant = null
+					for q in rb.bunt: if q[0].has_point(mp): zone_ = q[1]
+					if zone_ != null:
+						var holz := mv < 1.2; var st := Moebel.DIELEN if holz else Moebel.PUTZ; var fa: Color = Moebel.TOENE["dunkel"] * 0.72 if holz else zone_; var g: float = 1.0 / Moebel.MASS[st]
+						m.q4(_eck(w, u0, v0), _eck(w, u1, v0), _eck(w, u1, v1), _eck(w, u0, v1), no, [Vector2(-v0, u0 + ov) * g, Vector2(-v0, u1 + ov) * g, Vector2(-v1, u1 + ov) * g, Vector2(-v1, u0 + ov) * g] if holz else [Vector2(u0 + ov, -v0) * g, Vector2(u1 + ov, -v0) * g, Vector2(u1 + ov, -v1) * g, Vector2(u0 + ov, -v1) * g], st, fa, [ad.call(u0, v0, h0), ad.call(u1, v0, h1), ad.call(u1, v1, h1), ad.call(u0, v1, h0)])
+						if absf(v1 - 1.2) < 0.01 or v0 < 0.01:
+							var lh: float = 1.2 if v0 > 0.01 or v1 > 1.19 else 0.08; var lp: Vector2 = w.o + w.d * mu + w.n * 0.02; m.k(Vector3(u1 - u0, 0.07 if lh > 1.0 else 0.16, 0.06), Vector3(lp.x, lh, lp.y), Vector3(0, atan2(w.n.x, w.n.y), 0), Moebel.HOLZ, fa * 1.05)
+						continue
 				m.q4(_eck(w, u0, v0), _eck(w, u1, v0), _eck(w, u1, v1), _eck(w, u0, v1), no, [Vector2(u0 + ov, -v0) * gm, Vector2(u1 + ov, -v0) * gm, Vector2(u1 + ov, -v1) * gm, Vector2(u0 + ov, -v1) * gm], rb.wb, rb.wf, [ad.call(u0, v0, h0), ad.call(u1, v0, h1), ad.call(u1, v1, h1), ad.call(u0, v1, h0)])
 			if gipfel: m.q4(_eck(w, u0, hw_), _eck(w, u1, hw_), _eck(w, u1, h1), _eck(w, u0, h0), no, [Vector2(u0 + ov, -hw_) * gm, Vector2(u1 + ov, -hw_) * gm, Vector2(u1 + ov, -h1) * gm, Vector2(u0 + ov, -h0) * gm], rb.wb, rb.wf, [ad.call(u0, hw_, h0), ad.call(u1, hw_, h1), 0.6, 0.6])
 		for q in w.loch: _loch(m, w, q, dicke, gm)
@@ -401,7 +441,7 @@ func _fachwerk(m: Moebel, w: Dictionary) -> void:
 	m.t0 = alt
 func _dach(m: Moebel) -> void:
 	var hz: Color = Moebel.TOENE[rb.ton]; var dk := hz * 0.72; dk.a = 1.0; var b := rb.b; var t := rb.t; var hh := rb.h; var gr: bool = b * t > 160.0
-	if rb.dach != "stuhl": _saum(m, hh + 0.02, Vector3.DOWN, Moebel.DIELEN if rb.dach == "balken" else Moebel.STROH, dk)
+	if rb.dach != "stuhl": _saum(m, hh + 0.02, Vector3.DOWN, Moebel.DIELEN if rb.dach == "balken" else Moebel.BRUCH if rb.dach == "gewoelbe" else Moebel.STROH, dk if rb.dach != "gewoelbe" else rb.wf * 0.8)
 	else: _saum(m, hh + 0.02, Vector3.DOWN, Moebel.DIELEN, dk, true)
 	if rb.dach == "kegel":
 		var n := 20; var ra := b * 0.5 + 0.03; var sp := hh + ra * 0.85
@@ -411,6 +451,10 @@ func _dach(m: Moebel) -> void:
 			if i % 2 == 0: var p := Vector3(cos(a) * ra, hh - 0.05, sin(a) * ra); m.rohr([p, Vector3(cos(a) * 0.2, sp - 0.28, sin(a) * 0.2)], 0.075, 0.05, Moebel.HOLZ, hz * 0.85, 7)
 		for i in n: var a := i * TAU / n; var e := (i + 1) * TAU / n; m.rohr([Vector3(cos(a), 0, sin(a)) * ra * 0.55 + Vector3(0, sp - ra * 0.55 * 0.85 - 0.12, 0), Vector3(cos(e), 0, sin(e)) * ra * 0.55 + Vector3(0, sp - ra * 0.55 * 0.85 - 0.12, 0)], 0.04, 0.04, Moebel.HOLZ, hz * 0.8, 6); m.rohr([Vector3(cos(a), 0, sin(a)) * (ra - 0.06) + Vector3(0, hh, 0), Vector3(cos(e), 0, sin(e)) * (ra - 0.06) + Vector3(0, hh, 0)], 0.07, 0.07, Moebel.HOLZ, hz * 0.8, 6)
 		m.k(Vector3(b * 0.99, 0.12, 0.12), Vector3(0, hh + 0.1, -0.2), Vector3.ZERO, Moebel.HOLZ, hz * 0.8); return
+	if rb.dach == "gewoelbe":
+		var xs := _dicht([-b / 2, b / 2], 3.0); var zs := _dicht([-t / 2, t / 2], 3.0); var fa: Color = rb.wf * 0.82
+		for i in xs.size() - 1: for j in zs.size() - 1: var l := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(func(q): return Vector3(xs[q[0]], hh, zs[q[1]])); m.q4(l[0], l[1], l[2], l[3], Vector3.DOWN, l.map(func(p): return Vector2(p.x, p.z) * 0.45), Moebel.BRUCH, fa, [0.7, 0.7, 0.7, 0.7])
+		return
 	if rb.dach == "balken":
 		var xs := _dicht([-b / 2, b / 2], 3.2); var zs := _dicht([-t / 2, t / 2], 3.2); var ma := 1.0 / 2.0
 		for i in xs.size() - 1: for j in zs.size() - 1:
@@ -444,14 +488,16 @@ func _lichtnetz(m: Moebel, weg: Dictionary) -> void:
 	var gr := []            # Kerzen zu Gruppen zusammenfassen
 	for fi in m.fl.size():
 		if weg.has(fi): continue
-		var f: Array = m.fl[fi]; if tot and _r.randf() < 0.86: continue
-		if f[2] >= 0.4 and tot: continue
+		var f: Array = m.fl[fi]; if tot and _r.randf() < (0.30 if leben else 0.86): continue
+		if f[2] >= 0.4 and tot and not leben: continue
 		tafel.call(f[0], f[1], 0.0, Color(1, 1, 1, f[2])); var da := false
-		if f[2] >= 0.4: tafel.call(f[0] + Vector3(0, f[1] * 0.5, 0), f[1] * 3.4, 1.0, Color(1.0, 0.45, 0.14, 0.42)); continue
+		if f[2] >= 0.4: tafel.call(f[0] + Vector3(0, f[1] * 0.5, 0), f[1] * 3.4, 1.0, Color(1.0, 0.45, 0.14, 0.42)); if leben: quellen.append({"p": f[0] + Vector3(0, 0.25, 0), "f": Color(1.0, 0.60, 0.30), "st": 2.0, "rw": 9.0, "art": 1})
+		if f[2] >= 0.4: continue
 		for g in gr: if g[0].distance_to(f[0]) < 1.1: g[0] = (g[0] * g[1] + f[0]) / (g[1] + 1.0); g[1] += 1.0; da = true; break
 		if not da: gr.append([f[0], 1.0])
 	for g in gr: tafel.call(g[0] + Vector3(0, 0.05, 0), 0.55 + 0.25 * sqrt(g[1]), 1.0, Color(1.0, 0.62, 0.28, 0.34)); quellen.append({"p": g[0] + Vector3(0, 0.12, 0), "f": Color(1.0, 0.70, 0.42), "st": 0.95 + 0.30 * minf(4.0, g[1]), "rw": 7.5 if rb.h < 4.0 else 10.0, "art": 1})
 	if not tot: for f in rb.feuer: quellen.append({"p": f.p + Vector3(f.n.x, 0, f.n.y) * 0.75 + Vector3(0, 0.45, 0), "f": Color(1.0, 0.63, 0.34), "st": 3.4 * f.st, "rw": 10.0 if rb.h < 4.0 else 13.0, "art": 0})
+	for si in rb.stuecke.size(): if rb.stuecke[si][0] == "seelenkerze" and not _zu.has(si): var sp: Vector3 = rb.stuecke[si][3] * Vector3(0, 1.15, 0.30); tafel.call(sp, 0.95, 1.0, Color(0.35, 0.62, 1.0, 0.5)); quellen.append({"p": sp + Vector3(0, 0.3, 0), "f": Color(0.42, 0.68, 1.0), "st": 1.9, "rw": 8.0, "art": 0})
 	# Fenster: Lichtfleck am Boden, Strahl, Staub
 	var fl := 0
 	for f in rb.fenster:
@@ -498,10 +544,10 @@ var _schattennetz: MeshInstance3D
 func _regal_beweglich() -> void:
 	if rb.geheim.is_empty(): return
 	var s: Array = rb.geheim.stueck; schrank_n = _stell_netz(Moebel.hol(s[0], s[1], s[2]).netz(_mat_r)); schrank_n.transform = s[3]
-	if hid in gem.get("geheim", []): _regal_auf(true)
+	if hid in gem.get("geheim", []): _regal_auf(true); neu_raster()
 func _lampen() -> void:
 	for i in 6: var l := OmniLight3D.new(); l.shadow_enabled = false; l.omni_attenuation = 1.15; l.light_energy = 0.0; l.light_specular = 0.4; l.visible = false; add_child(l); pool.append({"l": l, "q": null, "e": 0.0})
-	if typ == "schenke" and not tot and ResourceLoader.exists("res://assets/ton/schenke.ogg"): musik = AudioStreamPlayer.new(); var st: AudioStreamOggVorbis = load("res://assets/ton/schenke.ogg"); st.loop = true; musik.stream = st; musik.volume_db = -60; add_child(musik); musik.play(randf() * st.get_length())
+	if typ == "schenke" and not tot or leben and leben.feier != "": musik = AudioStreamPlayer.new(); var st: AudioStreamOggVorbis = load("res://assets/ton/%s.ogg" % ("schenke" if typ == "schenke" else "ball")); st.loop = true; musik.stream = st; musik.volume_db = -60; add_child(musik); musik.play(randf() * st.get_length())
 
 # ── Licht je Bild ──
 func _fensterfarbe() -> Color:
@@ -525,7 +571,7 @@ func _process(dt: float) -> void:
 	e.fog_height_density = 0.0; e.fog_density = 0.004 if not tot else 0.012; e.fog_light_color = (Color(0.10, 0.075, 0.05) if not tot else Color(0.09, 0.11, 0.14)) * (0.4 + hell); e.tonemap_exposure = 1.05; e.adjustment_contrast = 1.06; e.adjustment_saturation = 1.04 if ta != "D" else 0.86
 	_mat_r.set_shader_parameter("fenster", ff * 1.5); _mat_l.set_shader_parameter("fenster", ff * smoothstep(0.12, 0.6, hell)); _mat_l.set_shader_parameter("feuer", 0.95 + 0.08 * sin(_z * 8.0))
 	_licht(dt, ff, hell); _kamera_nah()
-	if musik: musik.volume_db = linear_to_db(maxf(0.0002, float(S.d.opt.musik) * (0.55 if h.zustand != "rede" else 0.2) * minf(1.0, _z * 0.7) * (0.0 if not h.ruhig else 1.0)))
+	if musik: musik.volume_db = linear_to_db(maxf(0.0002, float(S.d.opt.musik) * (0.55 if h.zustand != "rede" else 0.2) * minf(1.0, _z * 0.7) * (leben.laut() if leben else 1.0) * (0.0 if not h.ruhig else 1.0)))
 func _licht(dt: float, ff: Color, hell: float) -> void:
 	var p := h.held.position - o; _pt -= dt
 	if _pt < 0.0 and pool.size():
@@ -560,9 +606,9 @@ func _kamera_nah() -> void:
 func klang(dt: float) -> void:
 	var p := h.held.position - o; _feuer_nah = 0.0
 	if not tot: for f in rb.feuer: _feuer_nah = maxf(_feuer_nah, 1.0 - p.distance_to(f.p) / 11.0)
-	var leben: float = float(S.d.hp) / S.max_hp(); Ton.lage({"gebiet": h.gebiet, "tag": h.u.tag(), "kerker": false, "kampf": not h.ruhig and h.zustand == "spiel", "dorf": false, "gefahr": clampf((0.5 - leben) / 0.4, 0.0, 1.0), "regen": 0.0, "sturm": 0.0, "feuer": minf(1.0, _feuer_nah * 1.7), "wasser": 0.0, "lava": 0.0, "pos": h.held.position}, dt)
+	var heil: float = float(S.d.hp) / S.max_hp(); Ton.lage({"gebiet": h.gebiet, "tag": h.u.tag(), "kerker": typ == "burgkeller", "stueck": "V" if typ == "burgkeller" or tot and typ == "burg" else "", "kampf": not h.ruhig and h.zustand == "spiel", "dorf": false, "gefahr": clampf((0.5 - heil) / 0.4, 0.0, 1.0), "regen": 0.0, "sturm": 0.0, "feuer": minf(1.0, _feuer_nah * 1.7), "wasser": 0.0, "lava": 0.0, "pos": h.held.position}, dt)
 	for n in Ton.ziel: if not n in ["feuer", "herz", "unheil"]: Ton.ziel[n] *= 0.16
-	Ton.ziel.regen = h.u.regen * 0.10; if tot: Ton.ziel.hoehle = 0.22
+	Ton.ziel.regen = h.u.regen * 0.10; if tot or typ == "burgkeller": Ton.ziel.hoehle = 0.22
 	Ton._zt = maxf(Ton._zt, 4.0); if musik: Ton.phase = "ruhe"; Ton.phase_t = 0.0
 
 # ── Verlassen ──
@@ -577,18 +623,18 @@ func ende() -> void:
 		var b: Buerger = _aussen[k]; if _tot_(k) and not b.tot: b.queue_free(); continue
 		h.leute[k] = b; b.visible = true; if not b.tot: b.plan(true)
 	_aussen = {}; h.oben = tr.vor
-func nach(art: String, yaw := PI) -> void:
+func nach(art: String, yaw := PI, vom := "hoch") -> void:
 	# anderes Stockwerk desselben Hauses
 	h.ui.rufe.clear(); h.ui.blende(); Ton.spiel("knarren" if Ton.EINZEL.has("knarren") else "tuer", 0.7); for b in h.leute.values(): b.queue_free()
 	h.leute.clear(); h._leere(); for d in h.dinge.duplicate(): h._weg(d)
 	var n := Innen.new(h, tr, art); n.neu_yaw = yaw
 	if art == "":
-		for d in n.rb.dinge: if d.was == "hoch": n.start = n.o + d.p; n.start = n.schieb(n.start, 0.38)
+		for d in n.rb.dinge: if d.was == vom: n.start = n.o + d.p; n.start = n.schieb(n.start, 0.38)
 		n.neu_yaw = 0.0
 	h.kerker = n; W.kerker = n; h.add_child(n); n.bier = bier; S.sag(n.th.n, "gross"); queue_free()
 
 # ── Was man tun kann ──
-const DIEBSGUT := {"burg": 3.0, "burgoben": 3.5, "buerger": 1.8, "halle": 2.0, "laden": 1.6, "tempel": 1.5, "kate": 0.6, "stallung": 0.5, "lager": 0.8}
+const DIEBSGUT := {"burgkeller": 1.5, "burg": 3.0, "burgoben": 3.5, "buerger": 1.8, "halle": 2.0, "laden": 1.6, "tempel": 1.5, "kate": 0.6, "stallung": 0.5, "lager": 0.8}
 func _dingliste() -> void:
 	var nr := 0; var such: Dictionary = gem.get_or_add("such", {})
 	for x in [["schaukelpferd", "pferd", "Schaukelpferd anstupsen"], ["bild", "bild", "Dem Porträt in die Augen sehen"]]:
@@ -626,7 +672,7 @@ func _aufgaben() -> void:
 func _tischchen(p: Vector3) -> void: rb.leg("hocker", p - Vector3(0, 0, 0.2)); rb._box(p.x, p.z, 0.18, 0.18)
 
 func nutze(d: Dictionary) -> void:
-	var g := gem; h.partner = null
+	var g := gem; h.partner = null; if leben and leben.nutze(d): return
 	match d.was:
 		"such": _such(d)
 		"lies": _lies()
@@ -724,7 +770,7 @@ func _regal_auf(sofort: bool) -> void:
 	var g := rb.geheim; var d := Vector3(g.d.x, 0, g.d.y) * 1.38; var k: Array = rb.boxen[g.box]
 	# nur zur freien Seite schieben
 	var p := Vector2(g.p.x, g.p.z); if not rb._drin(Rect2(p + g.d * 1.38 - Vector2.ONE * 0.7, Vector2.ONE * 1.4)): d = -d
-	k[0] += d.x; k[1] += d.z
+	k[0] += d.x; k[1] += d.z; neu_raster()
 	if schrank_n == null: return
 	var ziel: Vector3 = schrank_n.position + d + Vector3(g.n.x, 0, g.n.y) * 0.03
 	if sofort: schrank_n.position = ziel
@@ -779,12 +825,7 @@ func _wer() -> Array:
 		"halle":
 			if not nacht: beruf.call("amt", ["amt"]); rein.call(_neu("Schreiber " + NAMEN[1][absi(hash(hid)) % 10], "m_adel", "bewohner", 1, ["Ich führe Protokoll. Du hast gerade geatmet. Notiert.", "Der Antrag auf Anträge liegt links."]), ["sitz"]); rein.call(_person(2), ["sitz"])
 		"lager", "stallung": if tt == "arbeit" and absi(hash(hid)) % 3: rein.call(_person(1), ["steh"])
-		"burg":
-			var bh: Array = InnenTexte.BURGHERR[absi(hash(hid)) % InnenTexte.BURGHERR.size()]; var e := _neu(bh[0], "f_4" if "frau" in bh[0] else "m_hauptmann" if "vogt" in bh[0] else "m_adel", "herr", 0, bh[1]); if "frau" in bh[0]: e["frau"] = 1
-			if not nacht: rein.call(e, ["herr"])
-			for i in 5: rein.call(_neu("Burgwache", "m_wache%d" % (1 + i % 2), "wache", 10 + i, ["Der Herr empfängt. Er empfängt nicht gern, aber er empfängt.", "Hände, wo ich sie sehe. Beide."]), ["wache"])
-			rein.call(_neu("Gefangener " + NAMEN[1][(absi(hash(hid)) + 3) % 10], "m_gauner2", "gefangen", 20), ["gefangen"]); if tt != "schlaf": for i in 3: rein.call(_person(i + 1), ["sitz"])
-		"burgoben": if nacht: var bh: Array = InnenTexte.BURGHERR[absi(hash(tr.id)) % InnenTexte.BURGHERR.size()]; rein.call(_neu(bh[0], "f_4" if "frau" in bh[0] else "m_adel", "herr", 0, ["Raus. RAUS. Ich bin im Nachthemd."]), ["schlaf"])
+		"burg", "burgoben", "burgkeller": leben.leute(rein, aus, tt)
 		"schenkeoben": if nacht: rein.call(GAESTE()[int(S.d.tag) % 7], ["schlaf"])
 		_:
 			var heim := volk.filter(func(b): return b.beruf != "wache" and h.tuer(b).distance_to(Vector3(tr.t.x, 0, tr.t.y)) < 1.0); var i := 0
@@ -805,6 +846,7 @@ func GAESTE() -> Array:
 	return l
 func _einzug(e: Dictionary) -> void:
 	var n := Buerger.new(h, e); h.add_child(n); h.leute[e.id] = n
+	if leben: leben.kleide(n)
 	if e.innen.art == "schlaf" and e.innen.decke: var m := _stell_netz(Moebel.hol("schlafdecke", rb.ton, absi(hash(e.id)) % 3).netz(_mat_r)); var y: float = e.innen.yaw; m.rotation.y = y; m.position = Vector3(e.innen.p.x, Y, e.innen.p.z) - o - Vector3(sin(y), 0, cos(y)) * 0.18; n.decke = m
 func _wer_da(berufe: Array):
 	for b in h.leute.values(): if b.lebt() and b.b.beruf in berufe: return b
@@ -814,9 +856,7 @@ func _feinde() -> void:
 	if tr.has("laden") and art_unten(): Stadt.auslage(self, tr.laden)
 	bau_.append_array(bau_nach)
 	for q in rb.plaetze: if q.art == "geist": _gespenst(q)
-	if tr.feind != "" and typ == "burg" and int(S.d.tag) >= int(gem.get_or_add("feind", {}).get(hid, 0)):
-		for i in 4: var w := h.setze(tr.feind, o + Vector3(rb.start.x * 0.4 + [-2.0, 2.2, -1.2, 1.6][i], 0, -2.0 - i * 2.0), true); w.st = "ruhe"
-		_feinde_da = true
+	if leben: leben.aufbau(); leben.feinde()
 var _feinde_da := false
 func art_unten() -> bool: return typ == tr.haus
 
@@ -830,7 +870,7 @@ func _geist_rede(d: Dictionary) -> void:
 		d.txt = ""; _geist_t = -1.0; var ge: Array = gem.get_or_add("geister", []); if not d.id in ge: ge.append(d.id); S.erfahrung(12); if ge.size() == 5: S.nimm("essenz", 3); S.sag("Fünf Geister angehört. Etwas in der Klinge ist stiller geworden.", "gross"), {"id": "geist", "seed": int(d.nr), "hoehe": 1.0})
 var _schreck_t := 0.0
 func schritt(dt: float) -> void:
-	var p := h.held.position
+	var p := h.held.position; if leben and bau_.is_empty(): leben.schritt(dt)
 	if gespenst:
 		var d := p.distance_to(gespenst.global_position); gespenst.schritt(dt, d); gespenst.position.y = 0.08 + sin(_z * 1.1) * 0.05
 		_geist_t = move_toward(_geist_t, 1.0 if d < 6.5 else 0.25, dt * 0.6) if _geist_t >= 0.0 else _geist_t - dt; gespenst.geist_a((0.85 if _geist_t >= 0.0 else maxf(0.0, 0.85 + (_geist_t + 1.0) * 0.6)) * (_geist_t if _geist_t >= 0.0 else 1.0)); gespenst.rotation.y = lerp_angle(gespenst.rotation.y, atan2(p.x - gespenst.global_position.x, p.z - gespenst.global_position.z), minf(1.0, dt * 2.0))
@@ -841,7 +881,7 @@ func schritt(dt: float) -> void:
 			_schreck_t = -1.0; if S.d.opt.schreck and h.spuk == null and randf() < 0.55:
 				var v := Vector3(sin(h.held.kyaw + PI), 0, cos(h.held.kyaw + PI)); var a := innerhalb(p + v * 5.0, 0.3); var f := Figur.neu("menschen/" + ["f_7", "k_4", "m_alter"][randi() % 3]); f.geist(Color(0.55, 0.75, 1)); h.add_child(f); f.spiel("steh"); f.geist_a(0); h.spuk = {"n": f, "a": a, "b": a, "t": 0.0, "jagd": true, "x": 0}; Ton.bei("fluester", a, 0.9)
 			else: Ton.spiel("knarren" if Ton.EINZEL.has("knarren") else "kichern", 0.8); S.sag(["Oben geht jemand. Es gibt kein Oben.", "Hinter dir fällt ein Löffel um. Von allein, natürlich."][randi() % 2])
-	if _feinde_da and not h.wesen.any(func(w): return w.lebt()): _feinde_da = false; gem.feind[hid] = int(S.d.tag) + 4; S.erfahrung(50); S.gold(60 + _wz(60)); S.sag("Die Halle ist still. Diesmal wirklich.", "gross")
+	if _feinde_da and not h.wesen.any(func(w): return w.lebt() and w.art != "kerkergeist"): _feinde_da = false; gem.feind[hid] = int(S.d.tag) + 4; S.erfahrung(50); S.gold(60 + _wz(60)); S.sag("Die Halle ist still. Diesmal wirklich." if typ == "burg" else "Nichts klappert mehr. Vorerst.", "gross")
 
 # ── Gespräche ──
 func sprich(b: Buerger) -> bool:

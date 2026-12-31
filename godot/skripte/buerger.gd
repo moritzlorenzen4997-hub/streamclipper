@@ -201,7 +201,11 @@ func _platz_innen() -> void:
 	var i: Dictionary = b.innen; position = Vector3(i.p.x, Innen.Y, i.p.z); yaw = i.yaw; clip = "stehf" if b.has("frau") else ["steh", "steh2", "steh3"][absi(hash(id)) % 3]; schau = null
 	match i.art:
 		"schlaf": liegt = true; var v := Vector3(sin(yaw), 0, cos(yaw)); var g: float = b.get("gr", 1.0); fig.rotation = Vector3(-PI / 2, yaw, 0); fig.position = v * 1.70 * g + Vector3(0, i.p.y + 0.13, 0); clip = "steh"
-		"sitz", "herr": _sitzhaltung(i.p.y if i.p.y > 0.0 else 0.46)
+		"sitz", "herr", "musik", "lesen": _sitzhaltung(i.p.y if i.p.y > 0.0 else 0.46)
+		"tanz": _tanzhaltung()
+		"kueche": clip = "schlachten" if absi(hash(id)) % 2 else "bau"; schau = null
+		"ballgast": clip = ["jubel", "steh2", "steh3", "steh"][absi(hash(id)) % 4] if not b.has("frau") else "stehf2"
+		"kind": clip = "jubel"
 		"schmied": clip = "bau"; _zeug("zeug_hammer"); schau = position + Vector3(0, 0, -1)
 		"priester": clip = "bet"
 		"wache": clip = "wache"
@@ -221,6 +225,15 @@ func _sitzhaltung(hoehe: float) -> void:
 		var k := sk.find_bone(q[0]); if k < 0: continue
 		var ax := (sk.get_bone_global_pose(k).basis.orthonormalized().inverse() * quer).normalized(); var d := sk.get_bone_pose_rotation(k) * Quaternion(ax, q[1]); sk.set_bone_pose_rotation(k, d); _kn.append([k, d])
 	fig.position = Vector3(0, hoehe + 0.10 - hueft, 0)
+# Tanzhaltung: Arme angehoben, eine Hand höher
+var _arme := []
+func _tanzhaltung() -> void:
+	if not is_inside_tree():
+		tree_entered.connect(_tanzhaltung, CONNECT_ONE_SHOT | CONNECT_DEFERRED); return
+	var sk := fig.sk; fig.spiel("steh"); fig.ap.advance(0.3); var quer := sk.global_basis.orthonormalized().inverse() * global_basis.orthonormalized().x; var fr := b.has("frau")
+	for q in [["arm_L", -1.15 if not fr else -1.30], ["arm_R", -0.95 if not fr else -1.15], ["forearm_L", -0.35], ["forearm_R", -0.60]]:
+		var k := sk.find_bone(q[0]); if k < 0: continue
+		var ax := (sk.get_bone_global_pose(k).basis.orthonormalized().inverse() * quer).normalized(); var dr := sk.get_bone_pose_rotation(k) * Quaternion(ax, q[1]); sk.set_bone_pose_rotation(k, dr); _arme.append([k, dr])
 func _drinnen(dt: float, p: Vector3, d: float) -> void:
 	if st == "flucht":
 		# zur Tür, hinaus, Hilfe holen
@@ -234,11 +247,13 @@ func _drinnen(dt: float, p: Vector3, d: float) -> void:
 	if liegt:
 		fig.schritt(dt, d); if fig.kopf: fig.kopf.set_blend_shape_value(1, 1.0)
 		return
-	var sitzt := not _kn.is_empty()
-	if not sitzt:
+	var sitzt := not _kn.is_empty(); var gef: bool = st == "frei" and h.kerker is Innen and h.kerker.leben != null and h.kerker.leben.fuehre(self, dt)
+	if not sitzt and not gef:
 		if st == "rede" or (d < 3.0 and clip != "bau" and clip != "bet"): yaw = lerp_angle(yaw, atan2(p.x - position.x, p.z - position.z), minf(1, dt * 4))
 		elif not _steht: yaw = lerp_angle(yaw, b.innen.yaw, minf(1, dt * 2))
-	fig.spiel(clip); fig.rotation.y = yaw; fig.schritt(dt, d)
+	if not gef: fig.spiel(clip)
+	fig.rotation.y = yaw; fig.schritt(dt, d)
+	if gef and fig._acc == 0.0: for q in _arme: fig.sk.set_bone_pose_rotation(q[0], q[1])
 	if sitzt and fig._acc == 0.0: for q in _kn: fig.sk.set_bone_pose_rotation(q[0], q[1])
 	if d < 5.0 and ruf_t < 0.0 and h.zustand == "spiel":
 		ruf_t = randf_range(16, 34); var l: Array = InnenTexte.FREMD if h.kerker is Innen and h.kerker.typ in Innen.PRIVAT and not b.has("gast") and randf() < 0.6 else b.rede if b.get("rede", []).size() else S.g.rufe[b.get("rufe", "folk")]; h.ui.ruf(self, l[randi() % l.size()]); redet = 2.2

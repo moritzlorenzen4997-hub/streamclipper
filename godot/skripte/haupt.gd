@@ -222,11 +222,16 @@ func naechster(p: Vector3, r: float, yaw: float, dot: float):
 		var q: Vector3 = w.position - p; q.y = 0; var d: float = q.length() - w.rad
 		if d < r and (d < 0.6 or q.normalized().dot(v) > dot): var s: float = d * (1.4 - q.normalized().dot(v)) + (4.0 if w.st in ["ruhe", "geh"] else 0.0); if s < bd: bd = s; b = w
 	return b
+var _klingenrat := -99.0
 signal held_getroffen(n: float, von: Vector3)
 # Ein Treffer des Helden: Kritisches, Wirkungen der Klinge, Fähigkeiten
 func schlag(q, n: float, von: Vector3, wucht := 0.0, klinge := false) -> void:
 	var kr := randf() < S.krit(); if kr: n *= 1.8
 	if S.rang("hinrichten") > 0 and q.hp < q.mhp * 0.25: n *= 1.0 + 0.15 * S.rang("hinrichten")
+	if klinge and q is Wesen and q.a.has("nurzauber"):
+		fx("schatten", q.position + Vector3(0, q.hoch * 0.6, 0)); Ton.bei("fluester", q.position, 0.7); ui.zahl(q.position + Vector3(0, q.hoch, 0), "Nur Zauber!", Color(0.6, 0.8, 1.0)); q.zorn = 12.0; if q.st == "ruhe": q.st = "jagd"
+		if zeit - _klingenrat > 12.0: _klingenrat = zeit; S.sag("Die Klinge fährt durch ihn hindurch. Nur Zauber treffen einen Geist.", "gross")
+		return
 	q.krit_ = kr; q.treffer(n, von, true, wucht); q.krit_ = false; if kr: held.wackel = maxf(held.wackel, 0.4)
 	if not klinge: return
 	for e in S._wirk: match e:
@@ -324,6 +329,7 @@ func platz_fuer(b: Dictionary, tun: String) -> Array:
 	match be:
 		"amt": var t := _haus(z, "halle" if b.z != "B" else "tempel"); var m := Vector3(t.tx, 0, t.tz) + (Vector3(t.tx - t.x, 0, t.tz - t.z)).normalized() * 2.5; return [_platz(m), "stehf" if b.has("frau") else "bet" if b.has("geist") else "steh", null]
 		"wache":
+			if b.has("uebt"): return [_platz(c + Vector3(b.steht[0], 0, b.steht[1])), ["hieb", "hieb2", "zwei"][hh % 3] if tun in ["arbeit", "abend"] else "wache", Vector3(b.uebt[0], 0, b.uebt[1])]
 			if b.has("fest"): return [_platz(c + Vector3(b.steht[0], 0, b.steht[1])), "wache", null]
 			var a := randf() * TAU; return [_platz(c + Vector3(cos(a), 0, sin(a)) * z.r * randf_range(0.35, 0.95)), "wache", null]
 		"haendler": var t := _haus(z, "markt" if b.z != "D" else "chaus_2"); var m := Vector3(t.tx, 0, t.tz) + Vector3(t.tx - t.x, 0, t.tz - t.z).normalized() * 1.2; return [_platz(m), "stehf2" if b.has("frau") else "steh2", null]
@@ -546,6 +552,7 @@ func _bereite() -> void:
 	for z in W.ORD + ["H"]: var c := _dorfdaten(z); f.call(_platz(Vector3(c.v[0] + 5, 0, c.v[1] + 3)), {"art": "brett", "id": z, "txt": "Aushang lesen", "bau": 1})
 	for q in W.info.get("fernrohr", []): f.call(Vector3(q.x, W.H(q.x, q.z), q.z), {"art": "fernrohr", "id": "fernrohr_" + str(q.name), "txt": "Durchs Fernrohr blicken", "bau": 1, "r": 3.0, "ziel": Vector3(q.zx, q.zy, q.zz)})
 	if W.info.has("himmelstieg"): var hs: Dictionary = W.info.himmelstieg; f.call(_platz(Vector3(hs.x, 0, hs.z + 8.5)), {"art": "truhe", "id": "himmelsburg", "txt": "Truhe des Himmelsburgvogts öffnen"})
+	for g in W.info.get("schlossgarten", []): for i in g.truhen.size(): var q: Array = g.truhen[i]; f.call(Vector3(q[0], W.HL(q[0], q[1]), q[1]), {"art": "truhe", "id": "%s_%d" % [g.id, i], "txt": "Truhe im Labyrinth öffnen"}); if i == 0: fest[-1]["geheim"] = 1
 	fest.append_array(Fundorte.orte()); fest.append_array(Mini.orte())
 	var r := RandomNumberGenerator.new(); r.seed = 11; var m = W.dorf("B")
 	for i in 9: var a := i * 0.7 + 0.2; f.call(_platz(Vector3(430 + cos(a) * 120, 0, 440 + sin(a) * 110)), {"art": "mond", "id": "m%d" % i, "txt": "Mondblüte pflücken"})
@@ -672,6 +679,14 @@ func _streue() -> void:
 			_seh[o.id] = true
 			if o.has("feind"): for n in int(o.n): var pl := "p%s%d" % [o.id, n]; if int(S.d.get("weg", {}).get(pl, 0)) <= int(S.d.tag): var a := n * 1.1; _plane(o.feind, Vector3(o.x + cos(a) * o.r * 0.55, 0, o.z + sin(a) * o.r * 0.55), {"platz": pl})
 		elif nah > 160 and _seh.has(o.id): _seh.erase(o.id)
+	Schlossleben.kunde(self)
+	for g in W.info.get("schlossgarten", []):
+		# kleine Gegner in den Irrgärten hinter den Schlössern
+		var nah := Vector2(g.x - held.position.x, g.z - held.position.z).length()
+		if nah < 85 and not _seh.has(g.id):
+			_seh[g.id] = true; var l: Array = [["gauner", "eber"], ["ranke", "ranke"], ["skelett", "skelett"], ["gauner", "wolf"], ["wolf", "skelett"]][W.zone(g.x, g.z)]
+			for n in g.feinde.size(): var pl := "%s_f%d" % [g.id, n]; if n % 2 == 0 or n == 1: if int(S.d.get("weg", {}).get(pl, 0)) <= int(S.d.tag): _plane(l[n % 2], Vector3(g.feinde[n][1], 0, g.feinde[n][2]), {"platz": pl})
+		elif nah > 150 and _seh.has(g.id): _seh.erase(g.id)
 	for z in S.ZID:
 		if int(S.d.q[z]) != 2: continue
 		var a: String = S.g.auftrag[z].boss[0]; var o = null
@@ -1121,7 +1136,7 @@ func _flieg(dt: float) -> void:
 	for r in ringe.duplicate():
 		r.t += dt; if r.t >= r.d: ringe.erase(r); if r.e.is_valid(): r.e.call()
 func _klang(dt: float) -> void:
-	Ton.raumart("frei" if kerker == null else "hoehle" if not kerker is Innen else "halle" if kerker.typ in ["burg", "burgoben", "tempel", "halle", "gruft", "kapelle"] else "haus")
+	Ton.raumart("frei" if kerker == null else "hoehle" if not kerker is Innen else "halle" if kerker.typ in ["burg", "burgoben", "tempel", "halle", "gruft", "kapelle"] else "hoehle" if kerker.typ == "burgkeller" else "haus")
 	if kerker is Innen: kerker.klang(dt); return
 	var nah := 0.0; for l in u._nah: nah = maxf(nah, 1.0 - l[0] / 90.0)
 	_ufer_t -= dt

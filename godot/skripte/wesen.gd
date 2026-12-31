@@ -29,6 +29,7 @@ const ART := {
 	"ertrunkene": {"n": "Die Ertrunkene", "m": ["menschen/f_3"], "hp": 300, "d": 16, "v": 3.2, "r": 2.8, "au": 1.0, "xp": 105, "gr": 1.35, "h": 2.4, "mensch": 1, "boss": 1, "zone": "wasser", "kugel": "wasser", "seil": "wasser", "geist": 0.95, "beute": {"essenz": 1.0, "silber": 1.0}},
 	"aebtissin": {"n": "Äbtissin Ohnemund", "m": ["alt/skelett"], "hp": 330, "d": 17, "v": 3.0, "r": 3.0, "au": 1.0, "xp": 115, "gr": 1.6, "h": 2.9, "rad": 0.6, "fluch": 0.3, "boss": 1, "zone": "asche", "kugel": "asche", "ton": Color(0.72, 0.80, 0.98), "leucht": Color(0.0, 0.05, 0.10), "beute": {"essenz": 1.0, "silber": 1.0}},
 	"leerseite": {"n": "Magister Leerseite", "m": ["menschen/m_priester"], "hp": 320, "d": 18, "v": 3.4, "r": 2.6, "au": 0.95, "xp": 120, "gr": 1.22, "h": 2.2, "mensch": 1, "waffe": ["w_stab"], "boss": 1, "zone": "seite", "kugel": "seite", "ton": Color(1.0, 0.95, 0.82), "beute": {"essenz": 1.0, "rune": 0.6}},
+	"kerkergeist": {"n": "Der alte Kerkermeister", "m": ["menschen/m_gauner2"], "hp": 130, "d": 17, "v": 3.2, "r": 2.9, "au": 1.05, "xp": 95, "gr": 1.35, "h": 2.45, "rad": 0.6, "mensch": 1, "waffe": ["w_zweihandaxt"], "boss": 1, "seil": "kette", "geist": 0.9, "nurzauber": 1, "ton": Color(0.55, 0.75, 1.0), "beute": {"essenz": 1.0, "silber": 1.0}},
 	"kerkermeister": {"n": "Der Kerkermeister", "m": ["menschen/m_gauner2"], "hp": 390, "d": 20, "v": 3.4, "r": 3.0, "au": 1.05, "xp": 125, "gr": 1.5, "h": 2.7, "rad": 0.7, "mensch": 1, "waffe": ["w_zweihandaxt"], "boss": 1, "seil": "kette", "ton": Color(0.62, 0.58, 0.60), "beute": {"eisen": 1.0, "silber": 1.0}},
 	"schmelzer": {"n": "Der letzte Schmelzer", "m": ["menschen/m_schmied"], "hp": 420, "d": 21, "v": 3.4, "r": 3.2, "au": 1.05, "xp": 150, "gr": 1.6, "h": 2.9, "rad": 0.75, "mensch": 1, "waffe": ["w_streitkolben"], "boss": 1, "zone": "feuer", "kugel": "feuer", "stampf": 1, "ton": Color(0.55, 0.38, 0.32), "leucht": Color(0.30, 0.07, 0.0), "beute": {"glut": 1.0, "silber": 1.0}},
 	"kristall": {"n": "Der Kristallwächter", "m": ["alt/golem"], "hp": 450, "d": 22, "v": 2.6, "r": 4.0, "au": 1.3, "xp": 165, "gr": 2.2, "h": 4.2, "rad": 1.3, "stampf": 1, "boss": 1, "zone": "kristall", "kugel": "kristall", "ton": Color(0.85, 0.60, 1.7), "leucht": Color(0.10, 0.02, 0.22), "beute": {"sturm": 1.0, "silber": 1.0}},
@@ -115,7 +116,8 @@ func _init(haupt: Haupt, k: String, p: Vector3) -> void:
 	h = haupt; art = k; tak = Taktik.new(self); a = ART[k]; var gr: float = a.get("gr", 1.0); modell = a.m[(_letzt.get(k, randi()) + 1 + randi() % maxi(1, a.m.size() - 1)) % a.m.size()]; _letzt[k] = a.m.find(modell); fig = Figur.neu(modell, gr); add_child(fig); position = Vector3(p.x, W.H(p.x, p.z), p.z); heim = position; ziel = position; yaw = randf() * TAU; rad = a.get("rad", 0.42); hoch = a.get("h", 1.85)
 	mhp = float(a.hp) * (1.7 if boss() else 1.0); hp = mhp; setz_stufe(int(h.kerker.th.get("st", 1)) + randi_range(-2, 0) if h.kerker and "th" in h.kerker else _draussen(W.stufe(p.x, p.z)) + (randi_range(-1, 1) if not boss() else 1)); cd = randf_range(0.8, 2.0)
 	if a.has("waffe"): waffe_ = a.waffe[randi() % a.waffe.size()]; fig.gib(waffe_)
-	if a.has("ton"): _toene()
+	if a.has("ton") and not a.has("nurzauber"): _toene()
+	if a.has("nurzauber"): fig.geist(a.ton)
 	if a.has("geist"): fig.geist_a(a.geist)
 	if randf() < a.get("schild", 0.0): schild = true; fig.gib("schild_%d" % (randi() % 8), "shield")
 	for m in fig.netze:
@@ -266,6 +268,7 @@ func _feind(dt: float, d: float, dz: float, zp: Vector3, o) -> void:
 	if boss() and st != "ruhe" and st != "geh" and st != "heim" and h.zustand == "spiel": Endgegner.takt(self, dt, dz)
 	match st:
 		"phase": Endgegner.wechsel(self, dt)
+		"drill": position = get_meta("platz", position); _wach(dz, 8.5)
 		"ruhe":
 			if t > 1.8 and a.v > 0.0 and randf() < dt * 0.5: ziel = heim + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)); t = 0.0; st = "geh"
 			fig.spiel(_steh())
