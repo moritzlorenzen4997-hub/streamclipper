@@ -216,9 +216,9 @@ func gold(n: int) -> void:
 	if n > 0: Ton.spiel("gold"); sag("+%d Gold" % n, "gold")
 	geaendert.emit()
 func schaden() -> float:
-	var w := waffe(); var v: float = Rpg.schaden(_waffe) * (1.0 + 0.016 * int(att[w.att])) * (1.12 if hat("zahn") else 1.0)
+	var w := waffe(); var v: float = Rpg.schaden(_waffe) * (1.0 + 0.021 * int(att[w.att])) * (1.12 if hat("zahn") else 1.0)
 	return v * (1.0 + 0.05 * rang("pfeile") if w.art in ["bogen", "stich"] else 1.0 + 0.04 * rang("wucht"))
-func zauberkraft() -> float: return 15.0 * Rpg.faktor(maxi(int(_waffe.st), int(d.stufe) - 3)) * (1.0 + 0.018 * int(att.geist)) * (1.0 + 0.05 * rang("tiefe")) * (1.25 if waffe().art == "stab" else 1.0)
+func zauberkraft() -> float: return 15.0 * Rpg.faktor(maxi(int(_waffe.st), int(d.stufe) - 3)) * (1.0 + 0.023 * int(att.geist)) * (1.0 + 0.05 * rang("tiefe")) * (1.25 if waffe().art == "stab" else 1.0)
 # roh: schon auf die Stufe des Gegners umgerechnet
 func erfahrung(n: int, roh := false) -> void:
 	d.xp = int(d.xp) + (n if roh else roundi(n * (1.0 + 0.07 * (int(d.stufe) - 1)) * (1.0 + Gilde.bonus("xp"))))
