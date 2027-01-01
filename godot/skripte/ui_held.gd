@@ -10,7 +10,6 @@ var w: Control
 var i: Control               # Inhalt des Reiters
 var gew = null               # gewählter Gegenstand, Stoff, Platz oder Fähigkeit
 var filter := "alles"
-var blaettern := 0
 func _init(u: Ui) -> void: ui = u; h = u.h; filter = letzter
 func auf(r: String) -> void:
 	var l := REITER.duplicate(); if not ResourceLoader.exists("res://skripte/gilde_ui.gd"): l.pop_back()

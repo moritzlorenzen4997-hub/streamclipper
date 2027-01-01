@@ -26,7 +26,6 @@ var warte := []
 var letzte := Vector2i(999, 999)
 var lampen: Array[Vector3] = []
 var lichter: Array[OmniLight3D] = []
-var laub_mat := {}
 var regen := 0.0
 var blitz := 0.0
 var nebelplus := 0.0
@@ -35,7 +34,6 @@ var qual := 1                  # 0 niedrig, 1 mittel, 2 hoch
 var ausgeblendet := false
 var regenp: GPUParticles3D
 var schneep: GPUParticles3D
-var partikel := {}
 
 func modell(n: String) -> Mesh:
 	if not netz.has(n):

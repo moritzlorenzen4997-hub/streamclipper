@@ -23,7 +23,6 @@ var pool := []
 var _pt := 0.0
 var warm := true             # brennt hier Licht?
 var wohnt := []              # Bewohner im Raum
-var dieb_t := 0.0
 var schrank_n: MeshInstance3D
 var musik: AudioStreamPlayer
 var bier := 0

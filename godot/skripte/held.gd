@@ -12,7 +12,6 @@ var t := 0.0
 var dauer := 0.5
 var kombo := 0
 var tempo := 0.0
-var richt := Vector3.ZERO
 var getroffen := false
 var gewirkt := false
 var schutz := 0.0

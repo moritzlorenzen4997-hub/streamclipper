@@ -1,7 +1,6 @@
 class_name Schlossleben extends RefCounted
 # Was in den Schlössern geschieht: Hofstaat mit Tagesablauf, Bälle und Maskenbälle, Waffenübung in den bösen Burgen,
 # der Kerkermeister im Keller und die lockere Wand vor dem Geheimgang.
-const GEISTFARBE := Color(0.5, 0.74, 1.0)
 var k: Innen
 var h: Haupt
 var z := 0.0

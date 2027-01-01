@@ -154,8 +154,8 @@ static func kutsche(h: Haupt, z: String) -> void:
 		var o: Dictionary = q[0]; var d := Vector2(o.v[0] - s.v[0], o.v[1] - s.v[1]).length(); var p := 10 + roundi(d * 0.02)
 		h.ui._reihe(v, "%s, Stufe %d%s" % [q[1], W.stufe(o.v[0], o.v[1]), " (Stadt)" if o.has("laeden") else ""], "%d Gold" % p, func():
 			if not h.ruhig: S.sag("Nicht, solange jemand hinter dir her ist."); return
-			S.gold(-p); if not o.id in S.d.orte: S.d.orte.append(o.id)
-			var t: Array = o.markt if o.has("markt") else o.v; h.kutschfahrt({"name": q[1], "x": t[0], "z": t[1]}), int(S.d.gold) >= p)
+			var t: Array = o.markt if o.has("markt") else o.v
+			if h.reise({"name": q[1], "x": t[0], "z": t[1]}, p) and not o.id in S.d.orte: S.d.orte.append(o.id), int(S.d.gold) >= p)
 
 # ── Auslage im Laden: die Ware hängt auf einer Tafel an der Rückwand ──
 const HAENGT := {"waffen": ["w_langschwert", "w_doppelaxt", "w_speer", "w_bogen", "w_khopesh", "w_zweihandaxt", "w_falcata", "w_streitkolben"], "ruestung": ["schild_0", "schild_3", "schild_5", "schild_1", "schild_6"], "schmied": ["zeug_hammer", "w_schwert", "w_breitschwert", "w_axt", "zeug_pick"], "kramer": ["zeug_shovel", "zeug_hoe", "zeug_axe", "zeug_pick", "zeug_hammer"]}

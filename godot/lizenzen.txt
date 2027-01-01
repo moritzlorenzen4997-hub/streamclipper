@@ -322,6 +322,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ===== Stimmen =====
+Deutsche Sprachfassung mit synthetischen Stimmen (KI-erzeugt). Zusätzliche Sprachaufnahmen mit OpenAI Sound.
+Bearbeitung der vorhandenen Supertonic-3-Sprachbank aus Schattenklinge 2. Die Angaben zur ursprünglichen Produktion folgen hier.
 Die gesprochenen Dialoge (assets/ton/stimmen*.bin) sind künstlich erzeugt und stammen von keiner lebenden Person, die diese Sätze gesagt hat.
 Erzeugt mit Supertonic 3 (Supertone Inc., https://github.com/supertone-inc/supertonic; Code MIT, Modell BigScience OpenRAIL-M),
 ausgeführt mit sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx, Apache 2.0) und nachbearbeitet mit WORLD (pyworld, MIT).

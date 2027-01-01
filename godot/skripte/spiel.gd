@@ -32,57 +32,111 @@ func zuletzt() -> void:
 func info(n: int) -> Dictionary:
 	if not gibt(n): return {}
 	if n == platz: warte()
-	var x = JSON.parse_string(FileAccess.get_file_as_string(datei(n))); if not x is Dictionary: return {"kaputt": true}
-	return {"name": x.get("figur", {}).get("n", "Wanderer"), "stufe": int(x.get("stufe", 1)), "tag": int(x.get("tag", 1)), "zeit": float(x.get("zeit", 0.0)), "pos": x.get("pos", []), "splitter": ZID.filter(func(z): return int(x.get("q", {}).get(z, 0)) >= 4).size(), "wann": FileAccess.get_modified_time(datei(n))}
+	var x := lies_stand(datei(n)); var alt := x.is_empty(); if alt: x = lies_stand(punktdatei(n))
+	if x.is_empty(): return {"kaputt": true}
+	return {"name": x.get("figur", {}).get("n", "Wanderer"), "stufe": int(x.get("stufe", 1)), "tag": int(x.get("tag", 1)), "zeit": float(x.get("zeit", 0.0)), "pos": x.get("pos", []), "splitter": ZID.filter(func(z): return int(x.get("q", {}).get(z, 0)) >= 4).size(), "wann": FileAccess.get_modified_time(datei(n)), "punkt": alt}
 func loesche(n: int) -> void:
 	warte(); for f in [datei(n), punktdatei(n)]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
-# Das Schreiben auf den Handyspeicher kann stocken, darum im Nebenfaden und erst in eine Zweitdatei
+
+# ── Lesen: Ein Stand wird erst geprüft und dann übernommen. {} heißt: nicht lesbar ──
+func lies_stand(quelle: String) -> Dictionary:
+	if not FileAccess.file_exists(quelle): return {}
+	var j := JSON.new(); if j.parse(FileAccess.get_file_as_string(quelle)) != OK: return {}
+	return geprueft(j.data)
+static func _art_passt(soll, x) -> bool:
+	if soll is float or soll is int or soll is bool: return x is float or x is int or x is bool
+	return typeof(soll) == typeof(x)
+func geprueft(x) -> Dictionary:
+	if not x is Dictionary or not x.get("stufe") is float or not (x.has("inv") or x.has("waffen") or x.has("waffe")): return {}
+	for k in ["inv", "an", "att", "stoff", "q", "koennen", "zauber", "figur"]:   # ohne diese ist ein Stand nicht spielbar
+		if x.has(k) and not _art_passt(d[k], x[k]): return {}
+	for k in x.keys(): if d.has(k) and not _art_passt(d[k], x[k]): x.erase(k)     # Nebensachen fallen auf den Anfangswert zurück
+	for k in ["att", "q", "stoff", "koennen", "kopfgeld", "n"]:
+		if x.has(k): for l in x[k].keys(): if not (x[k][l] is float or x[k][l] is bool): x[k].erase(l)
+	if x.has("att"): for a in Rpg.ATT: if not x.att.has(a): x.att[a] = 3.0
+	if x.has("pos") and not x.pos.all(func(p): return p is float): x.pos = []
+	if x.has("inv"): x.inv = x.inv.filter(func(i): return i is Dictionary and i.has("u") and i.get("art") is String and i.get("typ") is String)
+	return x
+
+# ── Schreiben: im Nebenfaden und erst in eine Zweitdatei. Die letzte gute Datei bleibt, bis die neue vollständig ist ──
+signal gesichert(gut: bool)
 var _schreiber: Thread
-func speichern() -> void:
-	var t := JSON.stringify(d); _sperre.lock(); _text = t; var lauf := _schreibt; _schreibt = true; _sperre.unlock()
-	if lauf: return
-	warte(); _schreiber = Thread.new(); _schreiber.start(_schreib)
 var _sperre := Mutex.new()
 var _text := ""
 var _ptext := ""             # wartender Checkpoint
 var _schreibt := false
+var _nr := 0                 # laufende Nummer: gemeldet wird erst, wenn genau dieser oder ein neuerer Stand liegt
+var _melde := ["", 0]
+var _klage := -1000000
+func speichern(melde := "") -> void: _ab(JSON.stringify(d), "", melde)
+func _ab(t: String, pt: String, melde := "") -> void:
+	_sperre.lock(); _nr += 1; _text = t; if pt != "": _ptext = pt
+	var lauf := _schreibt; _schreibt = true; _sperre.unlock()
+	if melde != "": _melde = [melde, _nr]
+	if lauf: return
+	warte(); _schreiber = Thread.new()
+	if _schreiber.start(_schreib) != OK: _schreiber = null; _schreib()   # kein Nebenfaden zu haben: dann eben hier
 func _schreib() -> void:
 	while true:
-		_sperre.lock(); var t := _text; _text = ""; var pt := _ptext; _ptext = ""; if t == "" and pt == "": _schreibt = false
+		_sperre.lock(); var t := _text; _text = ""; var pt := _ptext; _ptext = ""; var nr := _nr; if t == "" and pt == "": _schreibt = false
 		_sperre.unlock()
 		if t == "" and pt == "": return
-		if pt != "": _datei(punktdatei(), pt)
-		if t != "": _datei(datei(), t)
-func _datei(n: String, t: String) -> void:
-	var f := FileAccess.open(n + ".neu", FileAccess.WRITE)
-	if f: f.store_string(t); f.close(); DirAccess.rename_absolute(n + ".neu", n)
+		var gut := true
+		if t != "": gut = _datei(datei(), t)
+		if pt != "": gut = _datei(punktdatei(), pt) and gut
+		_fertig.call_deferred(gut, nr)
+func _datei(n: String, t: String) -> bool:
+	var f := FileAccess.open(n + ".neu", FileAccess.WRITE); if f == null: return false
+	f.store_string(t); f.flush(); var gut := f.get_error() == OK and f.get_length() == t.to_utf8_buffer().size(); f.close()
+	if not gut: DirAccess.remove_absolute(n + ".neu"); return false
+	return DirAccess.rename_absolute(n + ".neu", n) == OK
+func _fertig(gut: bool, nr: int) -> void:
+	if gut:
+		if _melde[0] != "" and nr >= _melde[1]: sag(_melde[0]); _melde = ["", 0]
+	else:
+		_melde = ["", 0]; var ms := Time.get_ticks_msec()
+		if ms - _klage > 60000: _klage = ms; sag("Speichern hat nicht geklappt. Ist auf dem Handy noch Platz frei? Dein letzter Stand ist sicher.", "boese")
+	gesichert.emit(gut)
+func warte() -> void: if _schreiber: _schreiber.wait_to_finish(); _schreiber = null
+func _exit_tree() -> void: warte()
+# Neue Figur: liegt sicher auf dem Platz, bevor der Vorspann beginnt. Erst danach geht der alte Checkpoint
+func neuer_stand(n: int) -> void:
+	setz_platz(n); d["tore"] = []; d["id"] = "%08x%08x" % [randi(), randi()]
+	if _datei(datei(), JSON.stringify(d)):
+		if FileAccess.file_exists(punktdatei()): DirAccess.remove_absolute(punktdatei())
+	else: _fertig(false, 0)
+
 # Checkpoint: eigener Stand nach jedem geschafften Auftrag, den das laufende Speichern nicht überschreibt
 const PUNKT := "user://checkpoint.json"
 func punkt() -> void:
-	_koenig()
-	d["punkt"] = [d.pos.duplicate(), int(d.tag)]; _sperre.lock(); _ptext = JSON.stringify(d); _sperre.unlock(); speichern()
+	_koenig(); d["punkt"] = [d.pos.duplicate(), int(d.tag)]; var t := JSON.stringify(d); _ab(t, t, "Checkpoint gesichert")
+# Der Checkpoint dieser Reise, {} wenn keiner da oder er nicht lesbar ist
+func punkt_stand() -> Dictionary: warte(); var x := lies_stand(punktdatei()); return x if x.get("id", "") == d.get("id", "") else {}
 func punkt_laden() -> bool:
-	if not FileAccess.file_exists(punktdatei()): return false
-	laden(punktdatei()); speichern(); return true
-func warte() -> void: if _schreiber: _schreiber.wait_to_finish(); _schreiber = null
-func _exit_tree() -> void: warte()
+	var x := punkt_stand(); if x.is_empty(): return false
+	_nimm_an(x); speichern(); return true
 var _da := false              # die Einstellungen gelten für alle Plätze: nur der erste Stand nach dem Start bringt sie mit
-func laden(quelle := "") -> void:
-	warte(); if quelle == "": quelle = datei()
-	if not FileAccess.file_exists(quelle): return
-	var x = JSON.parse_string(FileAccess.get_file_as_string(quelle))
-	if x is Dictionary:
-		neu()
-		var alt: bool = not x.has("inv"); if alt: d.inv = []; d.an = {}
-		var o: Dictionary = d.opt
-		for k in x: d[k] = x[k]
-		if _da: d.opt = o
-		_da = true
-		for k in ["kopfgeld", "q", "n"]:   # Spielstände von vor der Frostkrone
-			if not d[k].has("F"): d[k]["F"] = 0
-		if alt: _umzug(x)
-		_koenig()
-		rechne()
+var gerettet := false         # der Stand war beschädigt, geladen wurde sein Checkpoint
+var lesbar := false           # S.d ist ein geladener oder laufender Stand, nicht die Ersatzfigur
+func laden() -> bool:
+	warte(); lesbar = false; var x := lies_stand(datei())
+	if x.is_empty() and gibt():
+		x = lies_stand(punktdatei()); if x.is_empty(): return false
+		DirAccess.copy_absolute(datei(), datei() + ".defekt"); gerettet = true
+	if x.is_empty(): return false
+	_nimm_an(x); return true
+func _nimm_an(x: Dictionary) -> void:
+	neu(); lesbar = true
+	var alt: bool = not x.has("inv"); if alt: d.inv = []; d.an = {}
+	var o: Dictionary = d.opt
+	for k in x: d[k] = x[k]
+	if _da: d.opt = o
+	else: d.opt.merge(o)
+	_da = true
+	for k in ["kopfgeld", "q", "n"]:   # Spielstände von vor der Frostkrone
+		for z in ZID: if not d[k].has(z): d[k][z] = 0
+	if alt: _umzug(x)
+	_koenig(); rechne()
 
 # Spielstände vor dem Rollenspielausbau: Waffen und Rüstung in Gegenstände umwandeln, Punkte nachreichen
 func _umzug(x: Dictionary) -> void:
@@ -125,7 +179,6 @@ func _koenig() -> void:
 	rechne()
 func waffe() -> Dictionary: return Rpg.WAFFE[_waffe.typ]           # Grundform (Modell, Tempo, Reichweite, Kampfart)
 func waffending() -> Dictionary: return _waffe                      # das Stück selbst (Stufe, Seltenheit, Wirkung e)
-func effekt() -> String: return _waffe.get("e", "")
 func wirkt(e: String) -> bool: return e in _wirk
 var _wirk := []
 func item(u) -> Dictionary:
@@ -150,9 +203,9 @@ func setze_ein(u, k: String) -> bool:
 func nimm_raus(u, k: String) -> void:
 	var i := item(u); if i.is_empty() or not k in i.get("rel", []): return
 	i.rel.erase(k); nimm(k, 1, true); rechne()
-# Alles Magische, das der Held je hatte (auch eingesetzt)
+# Alles Magische, das der Held besitzt (auch eingesetzt). Verkauftes oder Verlorenes kann er wieder finden
 func relikte() -> Array:
-	var o := []; for k in Rpg.RELIKT: if d.stoff.has(k) or d.inv.any(func(i): return k in i.get("rel", [])): o.append(k)
+	var o := []; for k in Rpg.RELIKT: if hab(k) > 0 or d.inv.any(func(i): return k in i.get("rel", [])): o.append(k)
 	return o
 func finde_relikt(st: int) -> bool:
 	var k := Rpg.relikt_fuer(mini(st, int(d.stufe)), relikte()); if k == "": return false
@@ -160,6 +213,11 @@ func finde_relikt(st: int) -> bool:
 func ablegen(platz: String) -> void: if platz != "waffe": d.an.erase(platz); rechne()
 func getragen(u) -> bool: return d.an.values().any(func(x): return int(x) == int(u))
 func weg(u) -> void: if not getragen(u): d.inv = d.inv.filter(func(i): return int(i.u) != int(u)); geaendert.emit()
+# Beim Verkauf behält der Held, was er eingesetzt hat
+func verkaufe(u) -> void:
+	var i := item(u); if i.is_empty() or getragen(u): return
+	var p := verkaufspreis(i); var l: Array = i.get("rel", []); weg(u); for k in l: nimm(k, 1, true); sag("%s aus der Waffe genommen" % STOFF[k][0], "fund")
+	d.gold = int(d.gold) + p; geaendert.emit()
 func zerlege(u) -> void:
 	var i := item(u); if i.is_empty() or getragen(u): return
 	var r := Rpg.zerlegt(i); weg(u); for k in i.get("rel", []): nimm(k, 1)

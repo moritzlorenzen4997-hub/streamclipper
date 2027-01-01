@@ -180,10 +180,6 @@ func fenster(titel: String, breit := 860.0) -> VBoxContainer:
 	var v := St.spalte(p, 6); var o := St.reihe(v); var l := St.titel(o, titel, 35); l.size_flags_horizontal = SIZE_EXPAND_FILL; schliesser(o); St.linie(v); return St.rolle(v, 8)
 func text(p: Node, t: String, gr := 21, c := PAPIER) -> Label: return St.text(p, t, gr, c)
 func _reihe(p: Node, links: String, knopf: String, f: Callable, an := true) -> void: var z := St.reihe(p, 12); text(z, links).size_flags_vertical = SIZE_SHRINK_CENTER; var b := St.taste(z, knopf, f, an); b.custom_minimum_size = Vector2(190, 50)
-func _reste(r: Dictionary) -> String:
-	var o := []
-	for k in r: o.append("%s %d/%d" % [S.STOFF[k][0], S.hab(k), int(r[k])])
-	return ", ".join(o)
 # Bildschirmfüllendes Menü mit Reitern: reiter = [[Schlüssel, Name, Zeichen]], bau(Schlüssel, Inhalt) füllt den Inhalt
 func vollbild(reiter: Array, start: String, bau: Callable, ende := zu) -> Control:
 	var w := Control.new(); _auf(w, true); w.set_anchors_and_offsets_preset(PRESET_FULL_RECT); w.mouse_filter = MOUSE_FILTER_STOP; var g := TextureRect.new(); g.texture = load("res://assets/ui/leder.jpg"); g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; w.add_child(g); g.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -218,9 +214,9 @@ func pause() -> void:
 	for o in [["blick", "Kameratempo", 0.4, 2.0], ["knopf", "Knopfgröße", 0.8, 1.2]]: var r: HBoxContainer = zeile.call(o[1]); var s := HSlider.new(); s.min_value = o[2]; s.max_value = o[3]; s.step = 0.05; s.value = d.opt.get(o[0], 1.0); s.custom_minimum_size = Vector2(230, 46); s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(x): d.opt[o[0]] = x; hud._knopflage()); r.add_child(s)
 	for o in [["unschaerfe", "Bewegungsunschärfe (ab Mittel)"], ["schreck", "Schreckmomente"], ["stimme", "Gesprochene Dialoge"], ["fps", "Bilder pro Sekunde anzeigen"]]: var r: HBoxContainer = zeile.call(o[1]); schalter(r, d.opt[o[0]], func(x): d.opt[o[0]] = x)
 	if d.opt.fps: text(v, h.hakbericht(), 16, St.MATT)
-	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern(); S.sag("Gesichert"); zu())
-	if FileAccess.file_exists(S.punktdatei()): _reihe(v, "Zurück zum letzten Checkpoint (nach jedem geschafften Auftrag). Was danach war, geht verloren.", "Checkpoint laden", func(): h.punkt_laden())
-	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung sowie viele Geräusche: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.68, 0.62, 0.55))
+	_reihe(v, "Der Spielstand wird automatisch gesichert.", "Jetzt sichern", func(): h.sichern("Gesichert"); zu())
+	if not S.punkt_stand().is_empty(): _reihe(v, "Zurück zum letzten Checkpoint (nach jedem geschafften Auftrag). Was danach war, geht verloren.", "Checkpoint laden", func(): h.punkt_laden())
+	text(v, "3D-Modelle und Texturen von Landschaft, Gebäuden, Tieren und Kleidung sowie viele Geräusche: Wildfire Games (0 A.D.), CC BY-SA 3.0, bearbeitet, http://www.wildfiregames.com/ und https://creativecommons.org/licenses/by-sa/3.0/. Köpfe: Microsoft Rocketbox (MIT). Alle Stimmen sind künstlich erzeugt (Supertonic 3, OpenAI Sound). Schriften Grenze und Alegreya (OFL). Erstellt mit Godot Engine (MIT).", 15, Color(0.68, 0.62, 0.55))
 func schalter(p: Node, an: bool, f: Callable) -> Button:
 	var b := Button.new(); b.toggle_mode = true; b.button_pressed = an; b.text = "An" if an else "Aus"; b.custom_minimum_size = Vector2(96, 46); b.mouse_filter = MOUSE_FILTER_PASS; b.toggled.connect(func(x): b.text = "An" if x else "Aus"; Ton.spiel("ui"); f.call(x)); p.add_child(b); return b
 func _held(r: String) -> void: load("res://skripte/ui_held.gd").new(self).auf(r)

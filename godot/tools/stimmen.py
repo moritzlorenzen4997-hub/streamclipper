@@ -145,6 +145,7 @@ def liste(datei):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'packen':
+        if '--ersetzen' not in sys.argv: sys.exit('Die Bank enthält nachbearbeitete Aufnahmen, die sich hier nicht neu erzeugen lassen. Einzelne Sätze: stimmen_dazu.py. Wirklich alles ersetzen: --ersetzen')
         import soundfile as sf
         idx = {}; bl = [b'']; 
         for f in sorted(glob.glob(sys.argv[2] + '/*.ogg')):

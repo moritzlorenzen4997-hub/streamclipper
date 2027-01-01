@@ -36,7 +36,6 @@ var _takt := 0.0
 var _sich := 0.0
 var _alt := Transform3D()
 var unsch: ColorRect
-var _fps := []
 var _fpst := 0.0
 var _seh := {}
 var _zelle := {}
@@ -53,7 +52,7 @@ var film                    # Vorspann oder Rundflug, solange einer läuft
 
 func _ready() -> void:
 	randomize(); get_tree().set_auto_accept_quit(true); get_tree().quit_on_go_back = false
-	S.zuletzt(); if S.gibt(): S.laden()
+	S.zuletzt(); S.laden()
 	S._da = true
 	var q := int(S.d.opt.qual); auto_qual = q < 0
 	if q < 0: q = 1
@@ -123,8 +122,8 @@ func titel() -> void:
 # Zurück zum Titelbild: sichern, Verbindung lösen, Verlies verlassen und alles Lebendige wegräumen
 func hauptmenue() -> void:
 	if zustand in ["titel", "tot", "ende"]: return
-	ui.zu(); Engine.time_scale = 1.0; sichern()
-	if Netz.offen(): Netz.trenne()
+	ui.zu(); Engine.time_scale = 1.0; _punkt_jetzt(); sichern()
+	if Netz.offen() or Netz.sucht or Netz.dienst.laeuft(): Netz.suche(false); Netz.trenne()   # auch ein Beitritt, der noch läuft
 	if kerker: _raus()
 	_leer_alles(); ui.blende(); titel()
 func _leer_alles() -> void:
@@ -135,7 +134,8 @@ func _leer_alles() -> void:
 func beginne(neu: bool, gemacht := false) -> void:
 	if ui.menue: ui.menue.queue_free(); ui.menue = null
 	if kerker: _raus()
-	if neu: u.stunde = 9.0
+	u.stunde = 9.0 if neu else float(S.d.stunde); S.lesbar = true
+	held.brand = 0.0; held.fluch = 0.0; held.fessel = 0.0; held.cd.clear(); _punkt = 0.0
 	if neu and not gemacht: S.neu()
 	if neu: S.d["tore"] = []
 	elif not S.d.has("tore"): Grenznebel.alt(S.d)
@@ -148,6 +148,7 @@ func beginne(neu: bool, gemacht := false) -> void:
 	held.position = _platz(held.position); oben = held.position; zerst.laden(); u.sofort(oben); Lager.stelle(self)
 	if S.d.hund or S.neben("funke") == 2: _hund(held.position)
 	Netz.los()
+	if S.gerettet: S.gerettet = false; S.sag("Dein Spielstand war beschädigt. Es geht am letzten Checkpoint weiter.", "gross")
 	if neu and gemacht and DisplayServer.get_name() != "headless": load("res://skripte/vorspann.gd").new(self).auf()
 	elif neu: ui.rede("Schattenklinge", [S.g.vorspann, "Unten liegt Eichenbrück. Irgendwer dort hat immer ein Problem, und Probleme sind das Einzige, wovon du je gelebt hast."])
 	elif not ui.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -156,27 +157,30 @@ var _gleich: Array[Callable] = []; var _gleicht := 0.0
 func gleich(c: Callable) -> void: _gleich.append(c)
 func _alles_gleich() -> void: while _gleich.size(): (_gleich.pop_front() as Callable).call()
 func sichern_bald() -> void: if _gleicht <= 0.0: _gleicht = 1.2
-func sichern() -> void:
+func sichern(melde := "") -> void:
 	if zustand == "film" and film is Betrachter: return
 	_gleicht = 0.0; _alles_gleich()
-	var p := oben; S.d.pos = [p.x, p.z, held.yaw]; S.d.stunde = u.stunde; S.speichern()
+	var p := oben; S.d.pos = [p.x, p.z, held.yaw]; S.d.stunde = u.stunde; S.speichern(melde)
 # Nach jedem geschafften Auftrag: eigener Speicherpunkt. Mehrere im selben Moment zählen einmal
 var _punkt := 0.0
 func checkpoint() -> void: if _punkt <= 0.0: _punkt = 1.6
 func _punkt_takt(dt: float) -> void:
 	if _punkt <= 0.0: return
 	_punkt -= dt; if _punkt > 0.0: return
-	if zustand in ["titel", "tot"] or held.st == "tod": return
-	sichern_vor(); S.punkt(); S.sag("Checkpoint gesichert")
+	if zustand == "titel": return
+	if zustand in ["tot", "film"] or held.st == "tod": _punkt = 0.5; return      # erst wenn der Held wieder steht
+	_punkt = 1.0; _punkt_jetzt()
+# Ein fälliger Checkpoint sofort, etwa vor dem Wechsel ins Titelbild
+func _punkt_jetzt() -> void: if _punkt > 0.0: _punkt = 0.0; sichern_vor(); S.punkt()
 func sichern_vor() -> void: _gleicht = 0.0; _alles_gleich(); S.d.pos = [oben.x, oben.z, held.yaw]; S.d.stunde = u.stunde
 func punkt_laden() -> void:
-	ui.zu(); if kerker: _raus()
-	if not S.punkt_laden(): S.sag("Noch kein Checkpoint."); return
-	ui.blende(); beginne(false); S.sag("Letzter Checkpoint", "gross")
+	ui.zu(); if S.punkt_stand().is_empty(): S.sag("Der Checkpoint lässt sich nicht lesen. Deine Reise geht weiter wie bisher.", "boese"); return
+	if kerker: _raus()
+	S.punkt_laden(); ui.blende(); beginne(false); S.sag("Letzter Checkpoint", "gross")
 func _notification(w: int) -> void:
 	if held == null or not bereit: return
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST:
-		if zustand in ["spiel", "menue", "rede"]: sichern(); S.warte()
+		if zustand in ["spiel", "menue", "rede"]: _punkt_jetzt(); sichern(); S.warte()
 	elif w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if zustand == "spiel": ui.pause()
 		elif zustand == "menue": ui.zu()
@@ -195,7 +199,7 @@ func held_tot() -> void:
 	for z in W.info.zonen + W.info.get("weiler", []) + W.info.get("staedte", []):
 		var d := Vector2(z.v[0] - held.position.x, z.v[1] - held.position.z).length(); if d < bd and (z.id in S.d.orte or z.id == "E"): bd = d; b = z
 	var wo: Array = b.markt if b.has("markt") else [b.v[0] + 8, b.v[1] + 20] if b.r > 40 and not b.id == "wHS" else b.v
-	_leere(); ui.blende(); held.setz(_platz(Vector3(wo[0], 0, wo[1]))); u.sofort(held.position); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", b.get("name", "")), v]); sichern()
+	_leere(); ui.blende(); held.setz(_platz(Vector3(wo[0], 0, wo[1]))); oben = held.position; u.sofort(oben); held.st = "frei"; held.fluch = 0; zustand = "spiel"; S.sag("Du wachst in %s auf. %d Gold fehlen." % [b.get("dorf", b.get("name", "")), v]); sichern()
 # In die Tiefe gestürzt: tot, weiter geht es am letzten Lagerfeuer der Höhle
 func sturz() -> void:
 	zustand = "tot"; held.visible = false; await get_tree().create_timer(2.2).timeout
@@ -531,9 +535,6 @@ func _beute(w: Wesen) -> void:
 func _ding(st: int, gl: int, q: int, mehr := 0) -> void: S.gib_item(Rpg.zufall(st, gl, q, mehr))
 func _erz(st: int) -> String:
 	var x := st + randi_range(-5, 3); return "stern" if x > 32 else "schwarz" if x > 21 else "silber" if x > 11 else "eisen"
-func beschwoer(w: Wesen) -> void:
-	if wesen.filter(func(q): return q.lebt() and q.art == "skelett").size() > 4: return
-	for i in 2: var s := setze("skelett", _platz(w.position + Vector3(randf_range(-5, 5), 0, randf_range(-5, 5))), w.get_meta("k", false)); s.st = "jagd"; s.zorn = 20; fx("seele", s.position)
 var _hz := 0
 func _huehner() -> void:
 	_hz += 1; if _hz == 5: _ei("huehner", "Die Rache der Hühner"); ui.ruf(held, "Ein Gackern. Dann viele."); for i in 9: var w := setze("huhn", _platz(held.position + Vector3(cos(i * 0.7) * 9, 0, sin(i * 0.7) * 9))); w.set_meta("rache", 1); w.fig.scale = Vector3.ONE * 1.5
@@ -853,12 +854,16 @@ func _angeln(ort: String) -> void:
 	if ort == "see" and randf() < 0.15 and not "karpfen" in S.d.eier: ui.rede("Der alte Karpfen", ["*Er sieht dich an. Du siehst ihn an.*", "*Ohne zu wissen warum, sagst du: Entschuldigung.*"], func(_a): _ei("karpfen", "Der alte Karpfen")); return
 	if randf() < 0.72: S.nimm("fisch"); S.erfahrung(4)
 	else: S.sag(["Ein Stiefel. Er passt nicht.", "Nichts.", "Er war SO groß."][randi() % 3])
-func kutschfahrt(o: Dictionary) -> void: u.stunde = fmod(u.stunde + 1.0, 24.0); reise(o)
-func reise(o: Dictionary) -> void:
-	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return
-	if Grenznebel.zu(o.x, o.z): S.sag("Dorthin kommst du erst, wenn du die Riesenhöhle davor durchquert hast."); ui.zu(); return
-	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; u.sofort(oben); u.stunde = fmod(u.stunde + 1.0, 24.0); S.sag(o.name, "gross"); sichern()
+# Zeitsprung, der ganze Tage mitzählt
+func vergeht(stunden: float) -> void: var n: float = u.stunde + stunden; S.d.tag = int(S.d.tag) + int(n / 24.0); u.stunde = fmod(n, 24.0)
+# true, wenn es losging. Bezahlt wird erst dann
+func reise(o: Dictionary, preis := 0) -> bool:
+	if not ruhig or kerker: S.sag("Jetzt nicht."); ui.zu(); return false
+	if Grenznebel.zu(o.x, o.z): S.sag("Dorthin kommst du erst, wenn du die Riesenhöhle davor durchquert hast."); ui.zu(); return false
+	if preis > 0: S.gold(-preis)
+	ui.zu(); _leere(); ui.blende(); held.setz(_platz(Vector3(o.x + 7, 0, o.z + o.get("r", 6) * 0.6 + 6))); oben = held.position; vergeht(1.0); u.sofort(oben); S.sag(o.name, "gross"); sichern()
 	if hund: hund.komm(held.position)
+	return true
 func _rein(k: String, tuer := {}) -> void:
 	ui.blende(); oben = held.position; sichern(); _leere(); for d in fest: if d.has("n3"): d.n3.queue_free(); d.erase("n3")
 	for d in fest: d.erase("da_")
@@ -1055,7 +1060,7 @@ func _process(dt: float) -> void:
 	if zustand == "spiel": S.d.zeit = float(S.d.get("zeit", 0.0)) + dt
 	_punkt_takt(dt)
 	dt = _glatt(dt); zeit += dt; var leer := {"lauf": Vector2.ZERO, "blick": Vector2.ZERO, "renn": false, "schlag": false, "rolle": false, "magie": false, "trank": false, "aktion": false, "pause": false, "karte": false}
-	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; held.schritt(dt, leer); u.schritt(dt, held.position); Ton.lage({"titel": true}, dt); stimmung.schritt(dt); return
+	if zustand == "titel": held.kyaw += dt * 0.04; held.kdist = 6.5; var hm := [S.d.hp, S.d.mp]; held.schritt(dt, leer); S.d.hp = hm[0]; S.d.mp = hm[1]; u.schritt(dt, held.position); Ton.lage({"titel": true}, dt); stimmung.schritt(dt); return
 	held.kdist = 4.0; if zustand == "menue": u.schritt(0.0, held.position); return
 	var e := ui.eingabe() if zustand == "spiel" else leer; var st: float = u.stunde
 	if e.pause: ui.pause(); return
@@ -1104,21 +1109,23 @@ func _runde(n: int) -> void:
 var _dtg := 0.0167
 var _rest := 0.0
 var _was := ""
+var haker_n := 0
 var haker := []             # letzte lange Bilder: [Spielzeit, ms, womit]
 func _glatt(roh: float) -> float:
-	if roh > maxf(0.030, _dtg * 1.9) and zeit > 3.0 and zustand == "spiel": haker.append([zeit, roi(roh * 1000.0), _was]); if haker.size() > 40: haker.pop_front()
+	if roh > maxf(0.030, _dtg * 1.9) and zeit > 3.0 and zustand == "spiel": haker.append([zeit, roi(roh * 1000.0), _was]); haker_n += 1; if haker.size() > 40: haker.pop_front()
 	_was = ""; var x := minf(roh, 0.06); _dtg = lerpf(_dtg, x, 0.10 if x < _dtg * 1.6 else 0.03); _rest += x - _dtg; var zug := clampf(_rest * 0.12, -_dtg * 0.12, _dtg * 0.12); _rest = clampf(_rest - zug, -0.05, 0.05); return _dtg + zug
 func roi(x: float) -> int: return roundi(x)
 func hakbericht() -> String:
 	if haker.is_empty(): return "Keine langen Bilder in dieser Sitzung."
 	var o := []; for k in haker.slice(-8): o.append("%d ms%s" % [k[1], " (%s)" % k[2] if k[2] != "" else ""])
-	return "%d lange Bilder in %d Minuten. Zuletzt: %s. Bildtakt %d, Bildschirm %d Hz, %s, Grafik %d, Schärfe %d %%" % [haker.size(), ceili(zeit / 60.0), ", ".join(o), Engine.max_fps, roundi(hz()), RenderingServer.get_video_adapter_name(), u.qual, roundi(get_viewport().scaling_3d_scale * 100)]
+	return "%d lange Bilder in %d Minuten. Zuletzt: %s. Bildtakt %d, Bildschirm %d Hz, %s, Grafik %d, Schärfe %d %%" % [haker_n, ceili(zeit / 60.0), ", ".join(o), Engine.max_fps, roundi(hz()), RenderingServer.get_video_adapter_name(), u.qual, roundi(get_viewport().scaling_3d_scale * 100)]
 # Bildtakte, die glatt in die Bildschirmfrequenz passen. 60 Bilder auf einem 90-Hz-Bildschirm ruckeln immer.
 func hz() -> float: var r := DisplayServer.screen_get_refresh_rate(); return r if r > 20.0 else 60.0
 func takte() -> Array:
 	var o := []; for t in 5: var f := hz() / (t + 1.0); if f < 62.0 and f > 27.0: o.append(f)
 	return o if o.size() else [60.0]
-func setz_takt(n: int) -> void: _taktn = clampi(n, 0, takte().size() - 1); Engine.max_fps = ceili(takte()[_taktn]) + 1
+func setz_takt(n: int) -> void: var l := takte(); _takt_hz = hz(); _taktn = clampi(n, 0, l.size() - 1); Engine.max_fps = ceili(l[_taktn]) + 1
+var _takt_hz := 0.0
 var _taktn := 0
 func _trifft(g: Dictionary, p: Vector3) -> bool:
 	if p.y < W.H(p.x, p.z) + 0.05 or (kerker != null and kerker.wand(p)): return true
@@ -1184,6 +1191,7 @@ func _leistung(dt: float) -> void:
 	# Automatik: selten und in kleinen Schritten regeln. Ein gleichmäßiger Takt wirkt flüssiger als ein schwankender,
 	# darum lieber feste 30 Bilder als ein ständiges Springen zwischen 35 und 60.
 	if DisplayServer.get_name() == "headless" or zustand != "spiel": return
+	if absf(hz() - _takt_hz) > 1.0: setz_takt(_taktn)      # der Bildschirm hat die Frequenz gewechselt
 	var wahl := int(S.d.opt.get("rate", 0)); _fpst += dt; _fpsn += 1
 	if wahl == 30 and _taktn != takte().size() - 1: setz_takt(9)
 	elif wahl == 60 and _taktn != 0: setz_takt(0)
@@ -1191,7 +1199,7 @@ func _leistung(dt: float) -> void:
 	var f := _fpsn / _fpst; _fpst = 0.0; _fpsn = 0; if not auto_qual or zeit < 6.0: return
 	var v := get_viewport(); var ziel: float = minf(1.0, [560.0, 760.0, 1080.0][u.qual] / maxf(1.0, get_window().size.y)); var s := v.scaling_3d_scale; var soll: float = takte()[_taktn]
 	if f < soll * 0.88:
-		_tief += 1; _gut = 0; if _tief < 2: return
+		_tief += 1; if _tief < 2: return
 		_tief = 0
 		if u.umg.ssao_enabled and s <= ziel * 0.91: u.umg.ssao_enabled = false
 		elif s > ziel * 0.80: v.scaling_3d_scale = maxf(0.3, s - ziel * 0.10)
@@ -1199,5 +1207,4 @@ func _leistung(dt: float) -> void:
 		elif u.qual > 0: u.setz_qual(u.qual - 1)
 	else: _tief = 0
 var _fpsn := 0
-var _gut := 0
 var _tief := 0

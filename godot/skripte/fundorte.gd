@@ -159,7 +159,7 @@ static func nutze(h, d: Dictionary) -> void:
 			Ton.spiel("ghost", 0.6); h.fx("seele", p + Vector3(0, 1.5, 0)); g.call("Das alte Schlachtfeld", ["*Du richtest die Fahne auf. Der Wind dreht sich, als hätte jemand lange die Luft angehalten.*", "»Haben wir gewonnen?«, *fragt es von überall.*", ["*Was sagst du ihnen?*", ["Ja. Ihr könnt nach Hause.", 1], ["Es weiß niemand mehr, worum es ging.", 2]]], func(a):
 				if int(a) == 1: S.ruf(6); _lohn(h, k, "Feierabend nach hundert Jahren", 60, {"essenz": 3}); for i in 3: h.fx("seele", p + Vector3(i * 3 - 3, 1, 2))
 				else: _lohn(h, k, "Die unbequeme Wahrheit", 60, {"eisen": 5}); for i in 3: _feind(h, "skelett", p + Vector3(cos(i * 2.1) * 6, 0, sin(i * 2.1) * 6)))
-		"meiler": g.call("Köhlerei", ["*Der Meiler glimmt. Auf einem Brett steht:* »Bin kurz weg. Wer das liest, passt auf. NICHT EINSCHLAFEN.«", "*Darunter elf andere Handschriften:* »Bin auch kurz weg.«"], func(_a): h.u.stunde = fmod(h.u.stunde + 1.0, 24.0); _lohn(h, k, "Vertretung der Vertretung", 15, {"kohle": 6}))
+		"meiler": g.call("Köhlerei", ["*Der Meiler glimmt. Auf einem Brett steht:* »Bin kurz weg. Wer das liest, passt auf. NICHT EINSCHLAFEN.«", "*Darunter elf andere Handschriften:* »Bin auch kurz weg.«"], func(_a): h.vergeht(1.0); _lohn(h, k, "Vertretung der Vertretung", 15, {"kohle": 6}))
 		"quader":
 			Ton.spiel("cast", 0.8, -0.5); h.fx("schatten", p + Vector3(0, 1.6, 0)); g.call("Der glatte Stein", ["*Schwarz, glatt, warm. Kein Werkzeug der Täler macht solche Kanten.*", "*Ein Affe hätte jetzt vermutlich eine große Idee. Du hast eine mittlere.*"], func(_a): _lohn(h, k, "Eine mittlere Idee", 0, {"silber": 2}); S.erfahrung(60); S.d.mp = S.max_mp())
 		"blick1", "blick2":
@@ -297,11 +297,6 @@ static func _rohr(punkte: Array, r0: float, r1: float, f: Color) -> Array:
 	for i in punkte.size() - 1:
 		var a: Vector3 = punkte[i]; var b: Vector3 = punkte[i + 1]; var r := lerpf(r0, r1, float(i) / (punkte.size() - 1)); var q := Quaternion(Vector3.UP, (b - a).normalized()); o.append(["z", f, Vector3(r * 2, a.distance_to(b) * 1.12, r * 2), (a + b) * 0.5, Basis(q).get_euler()])
 	return o
-static func tropfstein(f: Color) -> Array:
-	# gewachsene Säule: gestapelte, leicht versetzte Wülste, in der Mitte schmal
-	var o := []
-	for i in 13: var y := i * 0.36; var g := 0.5 + 1.15 * pow(absf(y - 2.0) / 2.2, 1.7); o.append(["s", f * (0.8 + 0.3 * fmod(i * 0.61, 1.0)), Vector3(g, 0.74, g * 0.92), Vector3(0.05 * sin(i * 1.9), y, 0.05 * cos(i * 2.6)), Vector3(0, i * 0.7, 0)])
-	o.append(["c", f * 0.9, Vector3(0.6, 1.2, 0.6), Vector3(0.75, 0.55, 0.35)]); o.append(["c", f * 0.8, Vector3(0.45, 0.8, 0.45), Vector3(-0.65, 0.35, 0.5)]); return o
 static func _an(n: Node3D, m: Mesh, p := Vector3.ZERO, rot := 0.0, s := 1.0, weit := 80.0) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = m; i.position = p; i.rotation.y = rot; i.scale = Vector3.ONE * s; i.visibility_range_end = weit; n.add_child(i); return i
 static func _neu_bauen(h, d: Dictionary) -> void:

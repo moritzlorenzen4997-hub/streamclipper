@@ -17,7 +17,7 @@ func _initialize() -> void:
 	for k in q:
 		for e in ["ask", "wait", "end"]: nimm(q[k].g, q[k][e])
 		for s in q[k].schritte: for e in ["rede", "gefasst", "duell"]: if s.has(e): nimm(s.id if s.a == "person" else "q_" + k, s[e])
-	nimm("", g.rufe, "mf"); nimm("", b, "mf"); nimm("geist", T.GEIST)
+	nimm("", g.rufe, "mf"); nimm("", b, "mf"); for e in T.GEIST: nimm("geist", e[1])   # [Name, [Sätze]]: der Name wird nicht gesprochen
 	for k in ["GERUECHT", "FREMD", "DIEB", "WACH", "BURGHERR", "GAST", "AUFGABE"]: if k in T: nimm("", T.get(k), "mf")
 	var leute := []; for p in L.L: leute.append({"id": p.id, "n": p.n, "z": p.z, "b": p.get("beruf", ""), "f": p.has("frau"), "geist": p.has("geist")})
 	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE); f.store_string(JSON.stringify({"t": o, "leute": leute})); f.close(); quit()

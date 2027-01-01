@@ -52,8 +52,8 @@ func bau(r: String, inhalt: Control) -> void:
 			var su := 0
 			for s in bil: su += S.verkaufspreis(s)
 			St.taste(v, "Alles Gewöhnliche verkaufen (%d Stück, %d Gold)" % [bil.size(), su], func():
-				for q in bil: S.weg(q.u)
-				S.d.gold = int(S.d.gold) + su; Ton.spiel("gold"); _wieder())
+				for q in bil: S.verkaufe(q.u)
+				Ton.spiel("gold"); _wieder())
 		St.titel(v, "Stoffe", 23); g = raster.call(); var ks: Array = S.d.stoff.keys().filter(func(k): return S.hab(k) > 0 and k != "trank" and Rpg.STOFF.has(k)); if ks.is_empty(): St.text(v, "Keine.", 19, St.MATT)
 		for k in ks: neu.call(g, k, St.stoff(k), St.stoff_farbe(k), str(S.hab(k)), _stoff.bind(re, k, false))
 	if alle.has(gew): alle[gew].pressed.emit()
@@ -64,7 +64,7 @@ func _ding(re: Control, s: Dictionary, kauf: bool) -> void:
 	if kauf:
 		St.taste(re, "Kaufen für %d Gold" % p, func(): var x := s.duplicate(true); x.erase("ware"); x.u = randi() % 1000000000; S.d.gold = int(S.d.gold) - p; S.d["gekauft"] = S.d.get("gekauft", []).slice(-40) + [s.ware]; stueck.erase(s); S.gib_item(x, true); Ton.spiel("gold"); _wieder(), int(S.d.gold) >= p, "st_muenze")
 		if int(S.d.gold) < p: St.text(re, "Dir fehlen %d Gold. Anschreiben gibt es hier nicht." % (p - int(S.d.gold)), 17, St.MATT)
-	else: St.taste(re, "Verkaufen für %d Gold" % p, func(): S.weg(s.u); S.d.gold = int(S.d.gold) + p; Ton.spiel("gold"); _wieder(), true, "st_muenze")
+	else: St.taste(re, "Verkaufen für %d Gold" % p, func(): S.verkaufe(s.u); Ton.spiel("gold"); _wieder(), true, "st_muenze")
 func _stoff(re: Control, k: String, kauf: bool) -> void:
 	St.leeren(re); var c := St.stoff_farbe(k); var z := St.reihe(re, 10); St.fach(z, St.stoff(k), c, Callable(), 84.0).mouse_filter = Control.MOUSE_FILTER_IGNORE; var t := St.spalte(z, 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; St.text(t, S.STOFF[k][0], 25, c.lerp(Color.WHITE, 0.25), "alegreya-700"); St.text(t, "Du hast %d" % S.hab(k), 18, St.MATT)
 	if Held_.NUTZEN.has(k): St.text(re, Held_.NUTZEN[k], 20)
@@ -83,7 +83,7 @@ func brett(z: String) -> void:
 		var da: bool = a.n >= a.need if a.art == "jagd" else S.hab(a.was) >= a.need if a.art == "liefer" else z == a.was
 		if (a.z == z or a.art == "brief") and da: w += 1; _zettel(g, "Erledigt", a.t, a.gold, "Lohn nehmen", func():
 			if a.art == "liefer": S.nimm(a.was, -int(a.need), true)
-			d.aushang.erase(a); S.gold(int(a.gold)); S.ruf(2); S.erfahrung(25); d["fertig"] = d.get("fertig", []) + [a.id]; S.speichern(); brett(z))
+			d.aushang.erase(a); S.gold(int(a.gold)); S.ruf(2); S.erfahrung(25); d["fertig"] = d.get("fertig", []) + [a.id]; S.speichern(); h.checkpoint(); brett(z))
 	for a in S.aushang_neu(z):
 		if a.id in d.get("fertig", []) or d.aushang.any(func(b): return b.id == a.id): continue
 		w += 1; _zettel(g, {"jagd": "Jagd", "liefer": "Lieferung", "brief": "Botengang"}.get(a.art, "Auftrag"), a.t, a.gold, "Annehmen", func(): d.aushang.append(a); Ton.spiel("quest"); brett(z))

@@ -25,11 +25,12 @@ func titelbild() -> void:
 	var l := St.text(v, "Schattenklinge", 82, Color(1.0, 0.86, 0.58), "grenze-700", false); l.add_theme_color_override("font_outline_color", Color(0.10, 0.03, 0.14, 0.9)); l.add_theme_constant_override("outline_size", 14); St.linie(v); St.text(v, "Fünf Länder. Eine Klinge, die flüstert.", 23, St.PAPIER, "alegreya-500i"); var abst := Control.new(); abst.custom_minimum_size.y = 10; v.add_child(abst); var t := St.spalte(v, 10); _titeltasten(t)
 func _gr(b: Button, br := 400.0, ho := 60.0) -> Button: b.custom_minimum_size = Vector2(br, ho); b.add_theme_font_size_override("font_size", 25 if br > 200.0 else 20); return b
 func _titeltasten(t: Control) -> void:
-	St.leeren(t); var da := S.gibt(); var frei := 0; var viele := 0
+	St.leeren(t); var da: bool = S.gibt() and S.lesbar; var frei := 0; var viele := 0
 	for n in range(1, S.PLAETZE + 1):
 		if S.gibt(n): viele += 1
 		elif frei == 0: frei = n
 	if da: var f: Dictionary = S.d.figur; _gr(St.taste(t, "Weiterspielen", func(): h.beginne(false), true, "i_flamme")); St.text(t, "Platz %d: %s, Stufe %d, Tag %d" % [S.platz, f.get("n", "Wanderer"), S.d.stufe, S.d.tag], 18, St.MATT)
+	elif S.gibt(): St.text(t, "Platz %d lässt sich nicht lesen. Die Datei bleibt liegen, bis du sie überschreibst." % S.platz, 18, St.MATT)
 	if viele > 0: _gr(St.taste(t, "Spielstände", func(): Ton.spiel("ui"); _plaetze(t, false)))
 	_gr(St.taste(t, "Neues Spiel", func():
 		if viele == 0: _neu(1)
@@ -50,7 +51,10 @@ func _frage(t: Control, text: String, ja: String, f: Callable, zurueck: Callable
 	St.leeren(t); St.text(t, text, 21); _gr(St.taste(t, ja, f)); _gr(St.taste(t, "Zurück", func(): Ton.spiel("ui"); zurueck.call()))
 func _nimm(t: Control, n: int, neu: bool, i: Dictionary) -> void:
 	Ton.spiel("ui")
-	if not neu: S.setz_platz(n); S.laden(); h.beginne(false)
+	if not neu:
+		var a: int = S.platz; S.setz_platz(n)
+		if S.laden(): h.beginne(false)
+		else: S.setz_platz(a); S.laden(); S.sag("Dieser Spielstand lässt sich nicht lesen.", "boese"); _plaetze(t, false)
 	elif i.is_empty(): _neu(n)
 	else: _frage(t, "Auf Platz %d liegt schon %s. Diese Reise wird überschrieben." % [n, "die Reise von %s" % i.name if i.has("name") else "ein unlesbarer Spielstand"], "Ja, hier neu beginnen", func(): _neu(n), func(): _plaetze(t, true))
 func _loesche(t: Control, n: int, i: Dictionary) -> void:
@@ -59,7 +63,7 @@ func _loesche(t: Control, n: int, i: Dictionary) -> void:
 		if range(1, S.PLAETZE + 1).any(func(k): return S.gibt(k)): _plaetze(t, false)
 		else: _titeltasten(t), func(): _plaetze(t, false))
 # Erst wenn die Figur fertig ist, wechselt der Platz: Wer die Erstellung abbricht, verliert nichts
-func _neu(n: int) -> void: ui.erstellung(func(): S.loesche(n); S.setz_platz(n); h.beginne(true, true))
+func _neu(n: int) -> void: ui.erstellung(func(): S.neuer_stand(n); h.beginne(true, true))
 
 # ── Erstellung ──
 func auf(f: Callable) -> void:
