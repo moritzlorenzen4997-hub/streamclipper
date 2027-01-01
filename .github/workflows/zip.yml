@@ -1,0 +1,44 @@
+name: Spiel und Quellcode als Zip
+# Packt die geprüfte APK eines früheren Baus und das vollständige Godot-Projekt samt Erweiterungen.
+on:
+  push:
+    branches: ['claude/**', main]
+    paths: ['.github/workflows/zip.yml']
+permissions: { contents: read, actions: read }
+env: { LAUF: '53062038174', STAND: c6fa3d1, GODOT: 4.6-stable }
+jobs:
+  packen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: Schattenklinge2.apk, run-id: '${{ env.LAUF }}', github-token: '${{ github.token }}', path: spiel, skip-decompress: true }
+      - uses: actions/cache/restore@v6
+        with: { path: addons, key: effekseer-8706d29-linux-x86_64-2, fail-on-cache-miss: true }
+      - name: Spiel packen
+        run: |
+          ls -lR spiel; A=$(find spiel -type f | head -1); file "$A"; unzip -l "$A" | grep -q classes.dex
+          mkdir -p Schattenklinge2_Spiel aus; mv "$A" Schattenklinge2_Spiel/Schattenklinge2.apk; cp godot/lizenzen.txt Schattenklinge2_Spiel/; cp godot/tools/liesmich_spiel.txt Schattenklinge2_Spiel/LIESMICH.txt
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs Schattenklinge2_Spiel/Schattenklinge2.apk
+          zip -q -r -0 aus/Schattenklinge2_Spiel.zip Schattenklinge2_Spiel
+      - name: Quellcode packen
+        run: |
+          D=Schattenklinge2_Quellcode; mkdir -p $D; git diff --stat $STAND HEAD -- godot 2>/dev/null || true
+          git archive HEAD | tar x -C $D; cp godot/tools/liesmich_quellcode.txt $D/LIESMICH.txt; mkdir -p $D/godot/addons; cp -r addons/effekseer $D/godot/addons/
+          curl -fsSL --retry 3 -o v.zip https://github.com/Zylann/godot_voxel/releases/download/v1.7x/GodotVoxelExtension.zip
+          echo "600737572a5e25541ba6f503e842a3717ba19afafa5474510a6ceff995a1d2d8  v.zip" | sha256sum -c -; unzip -q v.zip 'addons/zylann.voxel/*' -d $D/godot
+          cd $D/godot/addons/zylann.voxel/bin; ls; ls | grep -v 'linux.*x86_64\|android\|windows\|macos' | xargs -r rm -r --; cd - > /dev/null
+          zip -q -r -6 aus/Schattenklinge2_Quellcode.zip $D; ls -l aus
+      - uses: actions/cache/restore@v6
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT }}-1', fail-on-cache-miss: true }
+      - name: Probe, ob das ausgepackte Projekt sich öffnen und starten lässt
+        run: |
+          mkdir probe && unzip -q aus/Schattenklinge2_Quellcode.zip -d probe; P=probe/Schattenklinge2_Quellcode/godot
+          ~/godot/godot --headless --path $P --import > i.txt 2>&1; tail -3 i.txt
+          timeout 90 ~/godot/godot --headless --path $P --quit-after 400 > s.txt 2>&1 || true; grep -c "SCRIPT ERROR\|Parse Error" s.txt || true; grep -A2 "SCRIPT ERROR\|Parse Error" s.txt | head; grep "SK " s.txt | tail -3
+          ! grep -q "SCRIPT ERROR\|Parse Error" s.txt
+      - uses: actions/upload-artifact@v7
+        with: { path: aus/Schattenklinge2_Spiel.zip, archive: false, retention-days: 90 }
+      - uses: actions/upload-artifact@v7
+        with: { path: aus/Schattenklinge2_Quellcode.zip, archive: false, retention-days: 90 }

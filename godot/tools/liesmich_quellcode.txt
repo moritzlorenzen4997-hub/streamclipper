@@ -1,0 +1,21 @@
+SCHATTENKLINGE - QUELLCODE
+
+Öffnen (am PC)
+1. Godot 4.6 (Standard-Fassung, kostenlos) von godotengine.org laden.
+2. In Godot "Importieren" wählen und die Datei godot/project.godot öffnen.
+3. Das erste Öffnen dauert einige Minuten, weil Godot alle Modelle und Bilder einliest. Danach startet F5 das Spiel.
+
+Was wo liegt
+godot/skripte     Spielcode (GDScript)
+godot/shader      Shader
+godot/assets      Modelle, Texturen, Musik, Geräusche, Stimmen, Karte
+godot/daten       Aufträge und andere Spieldaten
+godot/tools       Python-Werkzeuge, mit denen Karte, Modelle und Klänge erzeugt wurden
+godot/addons      Erweiterungen: Voxel Tools und Effekseer
+.github/workflows Bauanleitung, nach der GitHub die APK baut
+schattenklinge, android   frühere Browser-Fassung des Spiels
+
+Hinweis: Effekseer liegt für Linux und Mac bei. Unter Windows meldet Godot dafür eine fehlende Datei.
+Das Spiel prüft das und lässt dann nur einen Teil der Zaubereffekte weg.
+
+Lizenzen: godot/lizenzen.txt. Ein Teil der Modelle, Texturen und Geräusche stammt aus 0 A.D. (CC BY-SA 3.0).

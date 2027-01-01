@@ -1,0 +1,8 @@
+SCHATTENKLINGE
+
+Installieren (Android)
+1. Diese Zip-Datei entpacken, zum Beispiel in "Eigene Dateien" antippen und "Entpacken" wählen.
+2. Schattenklinge2.apk antippen und die Installation erlauben.
+3. Eine ältere Fassung vorher nicht löschen, sonst geht der Spielstand verloren. Einfach darüber installieren.
+
+Lizenzen der verwendeten Teile: lizenzen.txt. Diese Datei beim Weitergeben immer mitgeben.
