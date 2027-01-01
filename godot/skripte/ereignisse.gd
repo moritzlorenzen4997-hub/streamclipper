@@ -342,6 +342,20 @@ func _an_ueberfall() -> void:
 	h.ui.ruf(w[0], "Nehmt alles! Auch die Hühner!" if h.gebiet != "D" else "*Knochen klappern im Takt.*"); for b in h.leute.values(): if b.lebt() and not b.wache and b.position.distance_to(h.held.position) < 40.0: b.angst()
 	x.f = []; for i in 3: var q := h._platz(m + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 11.0, 0.9); _feuer(q)
 	x.n = l.size()
+	# zwei Häuser haben es ihnen angetan; Schmiede, Schenke und Halle bleiben verschont
+	x.hs = []; var f := Vector2i(floori(m.x / 8.0), floori(m.z / 8.0)); var c := []
+	for j in range(-5, 6): for i in range(-5, 6): for nr in h.zerst.raster.get(f + Vector2i(i, j), []):
+		var na := String(W.info.obj[nr][0]); if h.zerst.art(nr) != "h" or not ("haus_" in na or "langhaus" in na) or h.zerst.siedlung(nr) == "" or h.u.weg.has(nr) and not h.zerst.bau.has(nr): continue
+		var d: float = h.zerst._abstand(nr, m); if d < 32.0 and not c.any(func(q): return q[1] == nr): c.append([d, nr])
+	c.sort_custom(func(q, r): return q[0] < r[0]); for q in c.slice(0, 2): x.hs.append(q[1])
+# Ein Räuber schlägt zu oder wirft eine Fackel. Wer trödelt, sieht das erste Haus einstürzen
+func _pluendern() -> void:
+	for i in x.hs.size():
+		var nr: int = x.hs[i]; var bw = h.zerst.bau.get(nr); if bw != null and (bw.aus or bw.st.size() < bw.max * (0.0 if i == 0 and t > 70.0 else 0.72)): continue
+		if randf() < 0.4 and i < x.hs.size() - 1: continue
+		var o: Array = W.info.obj[nr]; var g: Vector3 = h.zerst.maass(nr); var a := randf() * TAU; var q := Vector3(cos(a) * g.x * 0.46, g.y * randf_range(0.2, 0.55), sin(a) * g.z * 0.46).rotated(Vector3.UP, o[4]) + Vector3(o[1], o[2], o[3])
+		if q.distance_to(h.held.position) < 3.5: continue
+		h.zerst._haus_treffer(nr, q, 0.34 if t < 70.0 else 0.6, false); h.glanz.glueh(q, Color(1.0, 0.55, 0.2), 5.0, 0.5, 9.0); x["schaden"] = true; return
 func _feuer(q: Vector3) -> void:
 	var c: CPUParticles3D = h.wetter._wolke(26, 0.9, Color(1.5, 0.62, 0.22, 0.8), 1.0, 1.2, 2.8, 1.5, 14.0, 0.0, true); c.one_shot = false; c.preprocess = 1.0; c.reparent(self); c.position = q + Vector3(0, 0.3, 0); c.emitting = true; n.append(c); var r: CPUParticles3D = h.wetter._wolke(14, 2.8, Color(0.10, 0.09, 0.08, 0.5), 2.2, 1.0, 2.2, 0.8, 16.0, 0.0); r.one_shot = false; r.preprocess = 3.0; r.reparent(self); r.position = q + Vector3(0, 1.3, 0); r.emitting = true; n.append(r)
 	var g: MeshInstance3D = h.u.leuchtpunkt(Color(1.0, 0.55, 0.2, 0.55), 4.5); g.position = q + Vector3(0, 1, 0); add_child(g); n.append(g); var m := MeshInstance3D.new(); m.mesh = h.u.modell("dinge/hay_small"); m.position = q; add_child(m); n.append(m); x.f.append(q)
@@ -349,9 +363,10 @@ func _ueberfall(dt: float) -> void:
 	if s == 0: s = 1
 	for q in x.f: if q.distance_to(h.held.position) < 45.0: h.glanz.glueh(q + Vector3(0, 1.2, 0), Color(1.0, 0.55, 0.2), 4.0 + sin(t * 9.0 + q.x), 0.2, 9.0)
 	if fmod(t, 3.5) < dt and s == 1: Ton.bei("feuer", x.f[0], 0.8); if t < 20.0: Ton.bei(["schrei_f", "schrei_m"].pick_random(), x.f.pick_random(), 0.7)
+	if s == 1 and t > 8.0 and fmod(t, 6.0) < dt: _pluendern()
 	for e in w: if is_instance_valid(e) and e.lebt() and e.st == "ruhe" and t > 5.0: e.st = "jagd"; e.zorn = 60.0
 	if s == 1 and _lebend() == 0:
-		s = 2; x.zu = t; _lohn(120, 25 + int(S.d.stufe) * 5); S.ruf(8); _satz("Die Räuber sind besiegt. Das Dorf wird das nicht vergessen.", "Dorf gerettet!"); Ton.stinger("fund"); h.checkpoint(); var z := 0
+		s = 2; x.zu = t; _lohn(120, 25 + int(S.d.stufe) * 5); S.ruf(8); _satz("Die Räuber sind besiegt. Jetzt bauen die Leute ihre Häuser wieder auf." if x.has("schaden") else "Die Räuber sind besiegt. Das Dorf wird das nicht vergessen.", "Dorf gerettet!"); Ton.stinger("fund"); h.checkpoint(); var z := 0
 		for b in h.leute.values(): if z < 3 and b.lebt() and not b.geist and b.position.distance_to(h.held.position) < 45.0: z += 1; b.st = "frei"; h.ui.ruf(b, ["Du hast uns gerettet!", "Die Hühner leben! Alle neun!", "Einen Krug auf unseren Helden!"][z - 1])
 	if s == 2: for k in n: if k is CPUParticles3D: k.emitting = false
 	if s == 2 and t > x.zu + 6.0: s = 9

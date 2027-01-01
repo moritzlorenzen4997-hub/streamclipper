@@ -298,7 +298,8 @@ var _schimpf := 0.0
 func _empoert(q: Vector3) -> void:
 	var b = h.zeuge(q); if b == null: return
 	if _z < _schimpf: return
-	_schimpf = _z + 6.0; S.verbrechen(zone, 6, "Sachbeschädigung"); h.ui.ruf(b, ["Meine Einrichtung!", "Das war ein Erbstück!", "Hast du sie noch alle?", "Das bezahlst du!", "RAUS HIER!"].pick_random())
+	_schimpf = _z + 6.0; if h.notlage(h.held.position, 10.0): return
+	S.verbrechen(zone, 6, "Sachbeschädigung"); h.ui.ruf(b, ["Meine Einrichtung!", "Das war ein Erbstück!", "Hast du sie noch alle?", "Das bezahlst du!", "RAUS HIER!"].pick_random())
 	for w in h.leute.values(): if w.wache and w.lebt() and w.position.distance_to(q) < 12.0: w.st = "kampf"; w.opfer = null
 func _leuchten() -> void:
 	# Flammen, Lichthöfe und Lichtquellen neu bestimmen (nach jedem zerbrochenen Leuchter)

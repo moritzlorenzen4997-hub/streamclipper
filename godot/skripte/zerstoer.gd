@@ -59,7 +59,7 @@ func laden() -> void:
 	for k in s.o: var nr := int(k); var da: bool = h.u.knoten.has(nr); _nimm(nr); if da: _ruine(nr)
 	for k in s.b: _baum_weg(int(k), String(s.b[k][0]), int(s.b[k][1]), int(s.b[k][2]))
 # Alles wieder aufbauen (neues Spiel, anderer Spielstand)
-func _dauer(k: String) -> int: return 2 if stand().get_or_add("t", {}).has(k) else NACH.get(art(int(k)), 0)
+func _dauer(k: String) -> int: return 99999 if siedlung(int(k)) != "" else 2 if stand().get_or_add("t", {}).has(k) else NACH.get(art(int(k)), 0)
 func leeren() -> void:
 	plan.clear()
 	for e in stuecke: _los(e)
@@ -83,9 +83,115 @@ func _heil(nr: int) -> void:
 	h.u.weg.erase(nr); for k in koll.get(nr, []): W.hindernis(k)
 	W.stufen_aus(nr, false); var n = h.u.knoten.get(nr); if n: n.visible = true
 	else: h.u.nachstellen(nr)
+	_geruest_weg(nr)
 	if ruinen.has(nr): ruinen[nr].queue_free(); ruinen.erase(nr)
 	if bau.has(nr): _hind_weg(bau[nr].ko.values()); bau.erase(nr)
 	if h.lose: h.lose.fort(nr, false)
+
+# ── Wiederaufbau: In Siedlungen richten die Bewohner ihre Häuser selbst wieder her, Stück für Stück ──
+const BAUZEIT := 30.0        # Arbeitsstunden für ein ganz zerstörtes Haus
+var geruest := {}            # Objektnummer -> Gerüst mit Baustoff
+var _siedl := {}
+var _wt := 0.0
+func siedlung(nr: int) -> String:
+	if not _siedl.has(nr):
+		_siedl[nr] = ""; if art(nr) == "h":
+			var o: Array = W.info.obj[nr]; for z in W.orte_(): if Vector2(o[1] - z.v[0], o[3] - z.v[1]).length() < float(z.r) + 15.0: _siedl[nr] = String(z.id)
+	return _siedl[nr]
+# r: verbleibende Arbeitsstunden. fehlt: Anteil des Hauses, der weg ist
+func _arbeit(nr: int, fehlt: float) -> void: if siedlung(nr) != "": stand().get_or_add("r", {})[str(nr)] = maxf(2.0, BAUZEIT * fehlt)
+func _rest(k: String) -> float: return float(stand().get_or_add("r", {}).get_or_add(k, 6.0 if stand().get_or_add("t", {}).has(k) else BAUZEIT * 0.96))
+# Offene Baustellen einer Siedlung, an denen gerade gearbeitet werden kann
+func baustellen(z: String) -> Array:
+	var l := []; if h.ereig and h.ereig.id == "ueberfall" or h.zeit < h._alarm: return l
+	for k in stand().o: if siedlung(int(k)) == z and ruinen.has(int(k)): l.append(int(k))
+	return l
+func _bewohnt(z: String) -> bool:
+	for b in Leute.L: if b.z == z and not (S.d.tot.has(b.id) and int(S.d.tot[b.id]) < 0): return true
+	return not Stadt.ort(z).is_empty()
+func _wachse() -> void:
+	var s := stand(); var jetzt: float = int(S.d.tag) * 24.0 + h.u.stunde; var dh: float = clampf(jetzt - float(s.get("std", jetzt)), 0.0, 240.0); s["std"] = jetzt
+	var fl: float = dh * 13.0 / 24.0 if dh > 3.0 else dh if h.u.stunde > 6.0 and h.u.stunde < 19.0 else 0.0; var ruht: bool = h.ereig and h.ereig.id == "ueberfall" or h.zeit < h._alarm
+	for k in s.o.keys():
+		var nr := int(k); var z := siedlung(nr); if z == "": continue
+		var r := _rest(k); if not ruht and _bewohnt(z): r -= fl; s.r[k] = r
+		var p: Vector3 = h.held.position; var da := _abstand(nr, p); if not bau.has(nr):
+			if r <= 0.0: s.o.erase(k); s.r.erase(k); s.get_or_add("t", {}).erase(k); _heil(nr)
+			continue
+		if ruht or da < 0.9 or plan.any(func(x): return x[0] == nr) or bau[nr].has("pruef"): continue
+		if r <= 0.0: _fertiggebaut(k, nr); continue
+		_raeume(nr, ceili(dh * 8.0)); _mauere(nr, int(bau[nr].max * (1.0 - r / BAUZEIT)), dh > 1.0)
+		if not geruest.has(nr): _geruest(nr); if da < 90.0: _ruf_zur_arbeit(z)
+# fehlende Stücke einsetzen, von unten nach oben
+func _mauere(nr: int, soll: int, alles := false) -> void:
+	var w: Dictionary = bau[nr]; if w.st.size() >= soll: return
+	if w.aus:
+		# erst wird der Schutt weggeräumt, dann wächst das Haus auf den stehen gebliebenen Mauern
+		var l: Array = w.st.keys(); var ts: Array = w.ts; _hind_weg(w.ko.values()); ruinen[nr].queue_free(); ruinen.erase(nr); bau.erase(nr); w = _aufbau(nr, ts, l)
+	var fehl := []; for i in w.ts.size(): if not w.st.has(i): fehl.append(i)
+	fehl.sort_custom(func(a, b): return w.ts[a].y + w.ts[a].hb.y * 0.2 < w.ts[b].y + w.ts[b].hb.y * 0.2)
+	var n := mini(soll - w.st.size(), 2 if not alles and w.has("neu") and w.wo.origin.distance_to(h.held.position) < 60.0 else 999); w["neu"] = true; var m: Mesh = h.u.modell(W.info.obj[nr][0])
+	for i in fehl.slice(0, n):
+		var k := _knoten(w.ts[i], w.wo, w.s); ruinen[nr].add_child(k); w.st[i] = k; _hell(k, m, true); _hind_an(w, i)
+		if n < 4: var q: Vector3 = w.wo * w.ts[i].m; h.fx("staub", q); Ton.bei("hack_" + _wandstoff(nr), q, 0.5)
+	stand().get_or_add("t", {})[str(nr)] = w.st.keys()
+# herumliegende Trümmer wegschaffen
+func _raeume(nr: int, n: int) -> void:
+	var p := _wo(nr).origin; var r := maass(nr).length() * 0.5 + 7.0
+	for e in stuecke.duplicate():
+		if n <= 0: return
+		if e.k == null and Vector2(e.n.position.x - p.x, e.n.position.z - p.z).length() < r:
+			n -= 1; if e.has("ko"): _hind_weg([e.ko])
+			stuecke.erase(e); _los(e)
+func _fertiggebaut(k: String, nr: int) -> void:
+	var s := stand(); var z := siedlung(nr); var p := _wo(nr).origin; s.o.erase(k); s.r.erase(k); s.get_or_add("t", {}).erase(k); _raeume(nr, 999); _heil(nr); Boden.neu(p); Navi.neu(p)
+	if p.distance_to(h.held.position) > 60.0: return
+	var n := 0; for b in h.leute.values(): if b.lebt() and b.b.z == z and b.st == "frei" and b.position.distance_to(p) < 14.0 and n < 2: n += 1; h.ui.ruf(b, ["Fertig! Steht besser als vorher.", "Das hält. Diesmal hält es!"][n - 1]); b.plan()
+func _ruf_zur_arbeit(z: String) -> void: for b in h.leute.values(): if b.lebt() and b.b.z == z and b.st == "frei": b.plan()
+# Standort für einen Helfer: [Ort, Bewegung, Blickziel, Werkzeug] oder []
+func helfer(b: Dictionary, z: String) -> Array:
+	var l := baustellen(z); if l.is_empty() or b.get("beruf", "") in ["wache", "kind", "haendler", "wirt", "priester", "amt", "schmied", "handel"] or b.has("laden") or b.has("geist") or Neben.gebraucht(b.id): return []
+	var hh: int = absi(hash(b.id)); var nr: int = l[hh % l.size()]; var o: Array = W.info.obj[nr]
+	if b.has("anker") and Vector2(b.anker[0] - o[1], b.anker[1] - o[3]).length() > 60.0: return []
+	var g := maass(nr); var wo := _wo(nr); var mi := wo.origin; var best = null
+	for v in 8:
+		var a := (hh / 7 + v * 3) % 12 / 12.0 * TAU; var q := Vector3(cos(a), 0, sin(a)); var f := minf((g.x * 0.5 + 1.5) / maxf(0.01, absf(q.x)), (g.z * 0.5 + 1.5) / maxf(0.01, absf(q.z))); var p := mi + (q * f).rotated(Vector3.UP, o[4])
+		if W.frei(p.x, p.z, 0.4) and absf(W.H(p.x, p.z) - mi.y) < 1.6: best = p; break
+	if best == null: return []
+	return [best, ["bau", "holz", "bau", "erz"][hh % 4], mi, ["zeug_hammer", "zeug_axe", "zeug_hammer", "zeug_pick"][hh % 4]]
+func _geruest(nr: int) -> void:
+	var n := Node3D.new(); add_child(n); geruest[nr] = n; var wo := _wo(nr); n.position = wo.origin; n.rotation.y = W.info.obj[nr][4]; var a: AABB = h.u.modell(W.info.obj[nr][0]).get_aabb(); var s: float = W.info.obj[nr][5]
+	var x0 := a.position.x * s - 0.45; var x1 := a.end.x * s + 0.45; var z0 := a.position.z * s - 0.45; var z1 := a.end.z * s + 0.45; var hoch := clampf(a.size.y * s * 0.62, 2.6, 6.2); var t := []; var ko := []
+	var tuer = null; for z in W.orte_(): if z.id == siedlung(nr): for q in z.get("haus", []): if absf(q.x - wo.origin.x) < 0.3 and absf(q.z - wo.origin.z) < 0.3 and q.has("tx"): tuer = n.transform.affine_inverse() * Vector3(q.tx, wo.origin.y, q.tz)
+	var r := RandomNumberGenerator.new(); r.seed = nr; var ton := func() -> Color: var f := r.randf_range(0.8, 1.15); return Color(0.47 * f, 0.34 * f, 0.21 * f)
+	var ecken := [Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)]
+	for e in 4:
+		var p0: Vector3 = ecken[e]; var p1: Vector3 = ecken[(e + 1) % 4]; var l := p0.distance_to(p1); var v := (p1 - p0) / l; var k := maxi(2, roundi(l / 2.3)); var aus_ := v.cross(Vector3.UP); var ry := atan2(-v.z, v.x)
+		for i in k:
+			var p := p0 + v * l * i / k; if tuer != null and Vector2(p.x - tuer.x, p.z - tuer.z).length() < 1.7: continue
+			var g: Vector3 = n.transform * p; var u := W.H(g.x, g.z) - wo.origin.y; var ho: float = hoch + r.randf_range(0.2, 0.7); t.append(["z", ton.call(), Vector3(0.13, ho - u + 0.3, 0.13), Vector3(p.x, (ho + u - 0.3) * 0.5, p.z), Vector3(r.randf_range(-0.02, 0.02), 0, r.randf_range(-0.02, 0.02))])
+			var c := [g.x, g.z, 0.10, 0, 0.0, 2.5]; W.hindernis(c); ko.append(c)
+		for y: float in [hoch * 0.48, hoch * 0.94]:
+			if y < 2.15: continue
+			t.append(["z", ton.call(), Vector3(0.09, l + 0.4, 0.09), (p0 + p1) * 0.5 + aus_ * 0.09 + Vector3(0, y - 0.07, 0), Basis(Quaternion(Vector3.UP, v)).get_euler()])
+			for b in 2: t.append(["k", ton.call(), Vector3(l + r.randf_range(-0.5, 0.3), 0.045, 0.21), (p0 + p1) * 0.5 - aus_ * (0.06 + b * 0.23) + Vector3(0, y + b * 0.006, 0), Vector3(0, ry, 0)])
+		var sc := p0 + v * l * 0.5; if e != 0: var d := v * minf(l, 2.3) * 0.5 + Vector3(0, hoch * 0.4, 0); t.append(["z", ton.call(), Vector3(0.07, d.length() * 2.0, 0.07), sc + aus_ * 0.1 + Vector3(0, hoch * 0.5, 0), Basis(Quaternion(Vector3.UP, d.normalized())).get_euler()])
+	# Leiter
+	var lz := z0 - 0.35; for x in [-0.22, 0.22]: t.append(["z", ton.call(), Vector3(0.06, hoch + 0.9, 0.06), Vector3(x1 - 1.1 + x, hoch * 0.5 + 0.1, lz - 0.25), Vector3(0.14, 0, 0)])
+	for i in int(hoch / 0.34): var y := 0.3 + i * 0.34; t.append(["z", ton.call(), Vector3(0.04, 0.46, 0.04), Vector3(x1 - 1.1, y, lz - 0.25 + (y - hoch * 0.5) * 0.14), Vector3(0, 0, PI / 2)])
+	var m := MeshInstance3D.new(); m.mesh = Fundorte.netz("geruest_%d" % nr, t); m.visibility_range_end = 130.0; m.cast_shadow = 1; n.add_child(m)
+	# Baustoff daneben
+	var i := 0
+	for x in [["plank_pile_big_01", 0.9], ["block_granite", 0.55], ["handcart_1", 0.95]]:
+		for v in 10:
+			var w := r.randf() * TAU; var p := Vector3(cos(w) * (x1 + 2.2), 0, sin(w) * (z1 + 2.2)); var g: Vector3 = n.transform * p; if not W.frei(g.x, g.z, 1.1) or tuer != null and p.distance_to(tuer) < 4.0: continue
+			var d := MeshInstance3D.new(); d.mesh = h.u.modell("dinge/" + x[0]); d.scale = Vector3.ONE * float(x[1]); d.position = g; d.position.y = W.H(g.x, g.z); d.rotation.y = r.randf() * TAU; d.visibility_range_end = 100.0; add_child(d); n.set_meta("d%d" % i, d); i += 1; Sperre.an(W.dyn, d, d.position.y); break
+	n.set_meta("ko", ko); _bn = true
+func _geruest_weg(nr: int) -> void:
+	if not geruest.has(nr): return
+	var n: Node3D = geruest[nr]; geruest.erase(nr); _hind_weg(n.get_meta("ko", []))
+	for i in 3: if n.has_meta("d%d" % i): var d: Node3D = n.get_meta("d%d" % i); W.dyn.weg(d); d.queue_free()
+	Fundorte._gitter.erase("geruest_%d" % nr); n.queue_free()
 
 # ── Zerlegen ──
 static func _teile(fl: Array, zelle: Vector3, kante: float, saat: int, masstab := 1.0, stoff := "stein", bilder := [], haus := false) -> Array:
@@ -263,7 +369,7 @@ func _haus_bei(x: Vector3) -> int:
 # Ist das Haus noch heil genug, um hineinzugehen?
 func bewohnbar(nr: int) -> bool:
 	if bau.has(nr): return not bau[nr].aus and bau[nr].st.size() > bau[nr].max * 0.7
-	return stand().get_or_add("t", {}).has(str(nr))
+	return stand().get_or_add("t", {}).has(str(nr)) and float(stand().get_or_add("r", {}).get(str(nr), 0.0)) < BAUZEIT * 0.3
 func zerfall(name: String, wo: Transform3D, q: Vector3, stoff: String, wucht: float) -> void:
 	zerlege(name, false, func(ts):
 		for t in ts.slice(0, 9): var d: Vector3 = wo * t.m - q; d.y = maxf(0.1, d.y); _flieg(t, wo, wo.basis.get_scale().x, stoff, d.normalized() * wucht * randf_range(0.7, 1.3) + Vector3(0, wucht * 0.45, 0), 14.0))
@@ -365,7 +471,7 @@ func _haus_treffer(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
 	zerlege(o[0], true, func(ts):
 		if h.u.weg.has(nr): return
 		var l := []; for i in ts.size(): l.append(i)
-		_nimm(nr); _aufbau(nr, ts, l); stand().o[str(nr)] = int(S.d.tag); stand().get_or_add("t", {})[str(nr)] = l
+		_nimm(nr); _aufbau(nr, ts, l); stand().o[str(nr)] = int(S.d.tag); stand().get_or_add("t", {})[str(nr)] = l; _arbeit(nr, 0.0)
 		var tr: Array = staerke.get(nr, []); staerke.erase(nr); for x in tr: _reiss(nr, x[0], x[1], x[2]))
 func _reiss(nr: int, q: Vector3, kraft: float, vom_held: bool) -> void:
 	var w: Dictionary = bau[nr]; if w.aus: return
@@ -406,7 +512,7 @@ func _entbehrlich(w: Dictionary, i: int) -> bool:
 	w.st[i] = k; return gut
 # Statik: wer keine oder eine viel zu lange Stütze hat, fällt, von unten nach oben und mit kleiner Verzögerung
 func _statik(nr: int, w: Dictionary) -> void:
-	if w.get("sanft", false): w.sanft = false; stand().get_or_add("t", {})[str(nr)] = w.st.keys(); return
+	if w.get("sanft", false): w.sanft = false; stand().get_or_add("t", {})[str(nr)] = w.st.keys(); _arbeit(nr, 1.0 - float(w.st.size()) / w.max); return
 	var c := _last(w); var raus := 0; var fuss := 0; var los := {}; for x in plan: if x[0] == nr: los[x[1]] = true
 	for i in w.st.keys():
 		if w.ts[i].y * w.s < 0.7: fuss += 1
@@ -414,9 +520,9 @@ func _statik(nr: int, w: Dictionary) -> void:
 		if c[i] > c0 * 1.45 + 1.3 or c0 >= 1e6: raus += 1; plan.append([nr, i, _t + 0.05 + randf() * 0.30 + w.ts[i].y * w.s * 0.05, Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))])
 	if raus > 0: h.fx("staub", w.mitte + Vector3(0, 1.5, 0)); Ton.bei("knarren", w.mitte, 1.0); w["pruef"] = _t + 0.45
 	if w.st.size() < w.max * 0.5 or fuss < w.fuss * 0.5: _einsturz(nr, w)
-	else: stand().get_or_add("t", {})[str(nr)] = w.st.keys()
+	else: stand().get_or_add("t", {})[str(nr)] = w.st.keys(); _arbeit(nr, 1.0 - float(w.st.size()) / w.max)
 func _einsturz(nr: int, w: Dictionary) -> void:
-	h.u.fahnen.haus(w.wo.origin, maass(nr).length() * 0.45, true); w.aus = true; w.erase("pruef"); stand().get_or_add("t", {}).erase(str(nr)); stand().o[str(nr)] = int(S.d.tag); var o: Array = W.info.obj[nr]; var g := maass(nr); var mi: Vector3 = w.wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter; var vom_held: bool = w.get("held", false)
+	h.u.fahnen.haus(w.wo.origin, maass(nr).length() * 0.45, true); w.aus = true; w.erase("pruef"); _geruest_weg(nr); _arbeit(nr, 0.96); stand().get_or_add("t", {}).erase(str(nr)); stand().o[str(nr)] = int(S.d.tag); var o: Array = W.info.obj[nr]; var g := maass(nr); var mi: Vector3 = w.wo.origin + Vector3(0, g.y * 0.35, 0); var we = h.wetter; var vom_held: bool = w.get("held", false)
 	Ton.bei("einsturz", mi, 1.0); h.held.wackel = maxf(h.held.wackel, clampf(1.5 - h.held.position.distance_to(mi) / 30.0, 0.0, 1.2)); for i in 3: we._an(we._naechst("s", we.staub), w.wo * (Vector3([-g.x, g.x, 0.0][i] * 0.3, 0.6, 0.0) / float(w.s)))
 	we._an(we._naechst("r", we.rauch), mi); we._an(we._naechst("g", we.glut), mi)
 	# wer dicht dran steht, bekommt es ab
@@ -489,7 +595,8 @@ func knall(q: Vector3, r: float, kraft: float, vom_held: bool, haeuser := true) 
 var _ruf := 0.0
 func _zeuge(o: Array, stufe: int, wert: int) -> void:
 	# nur wer gesehen wird, bekommt Ärger; ein gesprengtes Haus hört jeder
-	var p := Vector3(o[1], o[2], o[3]); var weit: float = [16.0, 45.0, 90.0][stufe]; var b = null; var bd := weit
+	var p := Vector3(o[1], o[2], o[3]); if h.notlage(p): h.verziehen(); return
+	var weit: float = [16.0, 45.0, 90.0][stufe]; var b = null; var bd := weit
 	if stufe == 0: b = h.zeuge(p)
 	else: for x in h.leute.values(): if x.lebt() and not x.geist: var d: float = x.position.distance_to(p); if d < bd: bd = d; b = x
 	if b == null: return
@@ -685,6 +792,7 @@ func schritt(dt: float) -> void:
 		var p: Vector3 = h.held.position; var f := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
 		for j in range(-1, 2): for i in range(-1, 2): for nr in raster.get(f + Vector2i(i, j), []): if not h.u.weg.has(nr) and art(nr) == "o" and KLEIN[String(W.info.obj[nr][0]).get_file()][2] and _abstand(nr, p) < 0.75: schlage(nr, 9.0, p, 3.0, true)
 	_pruef -= dt; if _pruef < 0.0: _pruef = 5.0; if int(S.d.tag) != int(get_meta("tag", -1)): set_meta("tag", int(S.d.tag)); _neuer_tag()
+	_wt -= dt; if _wt < 0.0: _wt = 3.0; _wachse()
 func truemmer(dt: float) -> void:
 	if W.kerker: _t += dt; _fertig()
 	for e in stuecke.duplicate():

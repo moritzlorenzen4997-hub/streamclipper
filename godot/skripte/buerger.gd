@@ -75,6 +75,8 @@ func _da() -> void:
 
 func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 	if tot or drin: return
+	# im Getümmel trifft man keine Unbeteiligten; wer den Helden selbst angreift, bekommt es ab
+	if vom_held and not (st == "kampf" and opfer == null) and h.notlage(position, 10.0): return
 	if liegt or not _kn.is_empty(): wecke()
 	if wucht == 0.0 and vom_held and h.held.st == "schlag" and h.held.kombo == 2 and von.distance_squared_to(h.held.position) < 1.0: wucht = 0.5
 	if geist: S.sag("Die Klinge fährt durch kalten Nebel."); return
@@ -125,7 +127,14 @@ func schritt(dt: float) -> void:
 	fig.redet = (redet > 0.0) or (h.zustand == "rede" and h.partner == self); redet -= dt
 	if geist: fig.geist_a((0.75 + 0.25 * sin(t * 1.3 + position.x)) * smoothstep(60.0, 22.0, d)); position.y = W.H(position.x, position.z) + 0.10 + sin(t * 1.1) * 0.06
 	else: position.y = W.H(position.x, position.z)
-	fig.rotation.y = yaw; fig.schritt(dt, d)
+	fig.rotation.y = yaw; _sch += dt; fig.schritt(dt, d); if clip == "schmied" and st == "frei" and pi_ >= pfad.size(): _schmiede(d)
+# Der Hammer geht im Takt auf die glühende Klinge nieder
+var _sch := 0.0
+var amboss: Schmiedekunst
+func _schmiede(d: float) -> void:
+	if fig._acc != 0.0 or d > 48.0: return
+	var a = amboss if amboss else Schmiedekunst.orte.get(id, [null])[0]; if a and is_instance_valid(a) and a.global_position.distance_to(position) < 1.1: a.schlage(h, self, fig, minf(_sch, 0.3), d)
+	_sch = 0.0
 
 func _alltag(dt: float, p: Vector3, d: float) -> void:
 	if fmod(t, 3.0) < dt and _was() != tun: plan()
@@ -137,7 +146,8 @@ func _alltag(dt: float, p: Vector3, d: float) -> void:
 		fig.spiel("lauf" if v > 2.5 else "wachgeh" if wache else ("gehf" if b.has("frau") and fig.hat("gehf") else "geh") if zeugn == "" else "gehaxt" if zeugn == "dinge/zeug_axe" else "geh", v / 1.35 if v < 2.5 else 1.0)
 		if pi_ >= pfad.size(): t = 0.0; _da()
 		return
-	fig.spiel(clip)
+	if clip == "schmied": position = position.move_toward(Vector3(ziel.x, position.y, ziel.z), dt * 0.8)
+	fig.spiel("steh" if clip == "schmied" else clip)
 	if schau: yaw = lerp_angle(yaw, atan2(schau.x - position.x, schau.z - position.z), minf(1, dt * 4))
 	elif d < 4.0 and not geist: yaw = lerp_angle(yaw, atan2(p.x - position.x, p.z - position.z), minf(1, dt * 3))
 	if t > b.get("bleib", 22.0) and randf() < dt * 0.2 and (b.get("beruf", "") in ["wache", "kind", "magd", "bummel", "laterne", "haendler2"] or tun in ["mittag", "abend"]): plan(); t = 0.0
@@ -207,7 +217,7 @@ func _platz_innen() -> void:
 		"kueche": clip = "schlachten" if absi(hash(id)) % 2 else "bau"; schau = null
 		"ballgast": clip = ["jubel", "steh2", "steh3", "steh"][absi(hash(id)) % 4] if not b.has("frau") else "stehf2"
 		"kind": clip = "jubel"
-		"schmied": clip = "bau"; _zeug("zeug_hammer"); schau = position + Vector3(0, 0, -1)
+		"schmied": clip = "schmied"; _zeug("zeug_hammer"); schau = position + Vector3(0, 0, -1)
 		"priester": clip = "bet"
 		"wache": clip = "wache"
 func wecke() -> void:
@@ -250,10 +260,12 @@ func _drinnen(dt: float, p: Vector3, d: float) -> void:
 		return
 	var sitzt := not _kn.is_empty(); var gef: bool = st == "frei" and h.kerker is Innen and h.kerker.leben != null and h.kerker.leben.fuehre(self, dt)
 	if not sitzt and not gef:
-		if st == "rede" or (d < 3.0 and clip != "bau" and clip != "bet"): yaw = lerp_angle(yaw, atan2(p.x - position.x, p.z - position.z), minf(1, dt * 4))
+		if st == "rede" or (d < 3.0 and clip != "bau" and clip != "bet" and clip != "schmied"): yaw = lerp_angle(yaw, atan2(p.x - position.x, p.z - position.z), minf(1, dt * 4))
 		elif not _steht: yaw = lerp_angle(yaw, b.innen.yaw, minf(1, dt * 2))
-	if not gef: fig.spiel(clip)
-	fig.rotation.y = yaw; fig.schritt(dt, d)
+	if not gef: fig.spiel("steh" if clip == "schmied" else clip)
+	fig.rotation.y = yaw; _sch += dt; fig.schritt(dt, d); if clip == "schmied" and not gef and st == "frei":
+		if amboss == null and h.kerker is Innen and is_inside_tree(): amboss = Schmiedekunst.new(false); h.kerker.add_child(amboss); amboss.position = h.kerker.to_local(Vector3(position.x, W.H(position.x, position.z), position.z) + Vector3(sin(b.innen.yaw), 0, cos(b.innen.yaw)) * Schmiedekunst.STAND); amboss.rotation.y = b.innen.yaw + PI
+		_schmiede(d)
 	if gef and fig._acc == 0.0: for q in _arme: fig.sk.set_bone_pose_rotation(q[0], q[1])
 	if sitzt and fig._acc == 0.0: for q in _kn: fig.sk.set_bone_pose_rotation(q[0], q[1])
 	if d < 5.0 and ruf_t < 0.0 and h.zustand == "spiel":

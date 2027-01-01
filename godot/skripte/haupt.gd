@@ -324,10 +324,11 @@ func _haus(z: Dictionary, t: String) -> Dictionary:
 	return z.haus[0]
 func platz_fuer(b: Dictionary, tun: String) -> Array:
 	# -> [Ort, Bewegung, Blickziel, Werkzeug]
+	if tun == "arbeit" and zerst: var he: Array = zerst.helfer(b, b.z); if he.size(): return he
 	if b.has("anker"): var sp := Stadt.platz(self, b, tun); if sp.size(): return sp
 	var z := _dorfdaten(b.z); var c := Vector3(z.v[0], 0, z.v[1]); var hh: int = absi(hash(b.id)); var be: String = b.get("beruf", "")
 	if tun == "schlaf": return [tuer(b), "steh", null]
-	if tun == "arbeit" and b.has("tu"): return [_platz(c + Vector3(b.tu[0], 0, b.tu[1])), b.tu[2], null, b.tu[3]]
+	if tun == "arbeit" and b.has("tu") and be != "schmied": return [_platz(c + Vector3(b.tu[0], 0, b.tu[1])), b.tu[2], null, b.tu[3]]
 	if tun == "mittag" and be != "wache": var a := hh % 12 / 12.0 * TAU; var q := c + Vector3(cos(a), 0, sin(a)) * (3.6 + hh % 3); return [_platz(q, 0.35), ["steh2", "steh3", "steh"][hh % 3] if not b.has("frau") else ["stehf", "stehf2"][hh % 2], c]
 	if tun == "abend" and be not in ["wache", "wirt", "priester"]:
 		var t := _haus(z, "taverne" if b.z in ["E", "H", "F"] else "tempel" if b.z == "B" else "bhalle" if b.z == "S" else "chaus"); var m := Vector3(t.tx, 0, t.tz); var v := (m - Vector3(t.x, 0, t.z)).normalized(); var a := hh % 9 / 9.0 * TAU; var q := m + v * 5.0 + Vector3(cos(a), 0, sin(a)) * 2.6; return [_platz(q, 0.35), ["jubel", "steh2", "steh3", "steh2"][hh % 4] if not b.has("frau") else ["stehf2", "jubel", "stehf"][hh % 3], m + v * 5.0]
@@ -339,7 +340,7 @@ func platz_fuer(b: Dictionary, tun: String) -> Array:
 			var a := randf() * TAU; return [_platz(c + Vector3(cos(a), 0, sin(a)) * z.r * randf_range(0.35, 0.95)), "wache", null]
 		"haendler": var t := _haus(z, "markt" if b.z != "D" else "chaus_2"); var m := Vector3(t.tx, 0, t.tz) + Vector3(t.tx - t.x, 0, t.tz - t.z).normalized() * 1.2; return [_platz(m), "stehf2" if b.has("frau") else "steh2", null]
 		"wirt": var t := _haus(z, "taverne"); return [_platz(Vector3(t.tx, 0, t.tz) + Vector3(t.tx - t.x, 0, t.tz - t.z).normalized() * 1.5), "steh2", null]
-		"schmied": var t := _haus(z, "schmiede"); var m := _platz(Vector3(t.tx, 0, t.tz) + Vector3(t.tx - t.x, 0, t.tz - t.z).normalized() * 2.2); return [m, "bau", Vector3(t.x, 0, t.z), "zeug_hammer"]
+		"schmied": var t := _haus(z, "schmiede"); var m := _platz(Vector3(t.tx, 0, t.tz) + Vector3(t.tx - t.x, 0, t.tz - t.z).normalized() * 2.2); var am := Schmiedekunst.platz(self, b.id, Vector2(t.tx, t.tz), Vector2(t.x, t.z), m); return [am[1], "schmied", am[2], "zeug_hammer"] if am.size() else [m, "steh2", null]
 		"bauer", "saat", "beeren":
 			var f: Array = W.info.felder.filter(func(q): return Vector2(q[0] - c.x, q[1] - c.z).length() < 100); var m := c + Vector3(30, 0, 30)
 			if f.size(): var q = f[hh % f.size()]; m = Vector3(q[0], 0, q[1])
@@ -407,6 +408,16 @@ func zeuge(p: Vector3, ausser = null):
 	var best = null; var bd := 1e9
 	for b in leute.values(): if b != ausser: var d: float = b.position.distance_squared_to(p); if d < bd and sieht(b, p): bd = d; best = b
 	return best
+# Kampf gegen Räuber und Monster: Was dabei zu Bruch geht oder wer dabei einen Streifhieb abbekommt, ist kein Verbrechen.
+var _not_p := Vector3(1e6, 0, 0); var _not_t := -99.0; var _not_sag := -999.0
+func feind_nah(p: Vector3, r: float) -> bool:
+	for w in wesen: if w.lebt() and not w.a.has("zahm") and w.art != "jaeger" and w.st in ["jagd", "angriff", "wurf", "aus", "block", "getroffen"] and w.position.distance_squared_to(p) < r * r: return true
+	return false
+func notlage(p: Vector3, r := 20.0) -> bool:
+	if ereig and ereig.id == "ueberfall" and ereig.s == 1 and ereig.x.has("m") and Vector2(ereig.x.m.x - p.x, ereig.x.m.z - p.z).length() < 75.0: return true
+	return feind_nah(p, r) or zeit - _not_t < 10.0 and _not_p.distance_to(p) < r * 1.5
+func verziehen() -> void:
+	if zeit - _not_sag > 180.0: _not_sag = zeit; S.sag("Im Kampf geht etwas zu Bruch. Das nimmt dir hier niemand übel.")
 func anzeige(b: Buerger) -> void:
 	b.remove_meta("anzeige"); _alarm = zeit + 75.0; S.verbrechen(b.b.z, 25, "Angriff"); S.sag("%s hat dich angezeigt." % b.b.n, "boese")
 func verhaftung(b: Buerger, d: float) -> bool:
@@ -504,7 +515,7 @@ func wesen_tot(w: Wesen, vom_held: bool) -> void:
 	if not w.a.has("tier"): S.wut_plus(1.0 if w.boss() else 0.5 if w.elite else 0.2)
 	var mitte := w.position + Vector3(0, 1, 0); _beute(w); gleich(S.erlegt.bind(w.art)); if not w.a.has("tier"): Gilde.tat("boss" if w.boss() else "jagd", 1, w.art)
 	if w.a.has("tier"):
-		if w.a.has("zahm") and zeuge(w.position) != null: S.verbrechen(z, 12, "Viehdiebstahl")
+		if w.a.has("zahm") and not notlage(w.position) and zeuge(w.position) != null: S.verbrechen(z, 12, "Viehdiebstahl")
 		if w.a.has("zahm"): if w.art == "huhn": _huehner()
 		return
 	# Tiere tragen keinen Geldbeutel, und nicht jeder Gauner hat etwas dabei
@@ -1052,7 +1063,7 @@ func _orte() -> void:
 	gebiet = W.ORD[W.zone(p.x, p.z)] if Vector2(p.x, p.z).length() > 60 else "H"
 	if S.sterne(gebiet) >= 3 and ruhig and randf() < 0.012 and not wesen.any(func(w): return w.art == "jaeger"): for i in 2: var w := setze("jaeger", _platz(p + Vector3(20, 0, i * 3 - 14))); w.st = "jagd"; w.zorn = 60
 	for b in leute.values(): if b.lebt() and b.has_meta("anzeige") and zeit > float(b.get_meta("anzeige")): anzeige(b)
-	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and b.position.distance_to(p) < (80.0 if zeit < _alarm else 18.0): b.st = "kampf"; b.opfer = null
+	for b in leute.values(): if b.wache and b.st == "frei" and b.lebt() and S.sterne(b.b.z) >= 1 and not (b is Begegnungen.Reisender and b.e != null) and not feind_nah(b.position, 20.0) and b.position.distance_to(p) < (80.0 if zeit < _alarm else 18.0): b.st = "kampf"; b.opfer = null
 
 # ── Takt ──
 func _process(dt: float) -> void:
@@ -1095,7 +1106,9 @@ func _process(dt: float) -> void:
 var _reihe_ := 0
 func _runde(n: int) -> void:
 	match n:
-		0: ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf", "aus", "block"] and w.position.distance_to(held.position) < 30); _suche_aktion()
+		0:
+			if feind_nah(held.position, 18.0): _not_p = held.position; _not_t = zeit
+			ruhig = not wesen.any(func(w): return w.lebt() and w.st in ["jagd", "angriff", "wurf", "aus", "block"] and w.position.distance_to(held.position) < 30); _suche_aktion()
 		1, 5: _auftrag(); if n == 5: _suche_aktion()
 		2:
 			if kerker == null: _was = "bewohner"; _bewohner()

@@ -122,7 +122,7 @@ class Reisender extends Buerger:
 	func angst() -> void: if not geist and not ruhig_: super()
 	func treffer(n: float, von: Vector3, vom_held := true, wucht := 0.0) -> void:
 		# im Getümmel trifft man keine Verbündeten
-		if vom_held and (lei.t < lei.frist or h.wesen.any(func(w): return w.lebt() and not w.a.has("tier") and w.st in ["jagd", "angriff", "getroffen", "wurf"] and w.position.distance_squared_to(position) < 100.0)): return
+		if vom_held and (lei.t < lei.frist or not (st == "kampf" and opfer == null) and h.notlage(position, 10.0) or h.wesen.any(func(w): return w.lebt() and not w.a.has("tier") and w.st in ["jagd", "angriff", "getroffen", "wurf"] and w.position.distance_squared_to(position) < 100.0)): return
 		var o = opfer; var vt := tot; ruhig_ = not vom_held; super(n, von, vom_held, wucht); ruhig_ = false
 		if tot and not vt: S.d.tot.erase(id); lei._gestorben(self, vom_held)
 		elif not tot and not vom_held:

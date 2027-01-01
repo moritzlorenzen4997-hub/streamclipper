@@ -84,7 +84,10 @@ static func platz(h: Haupt, b: Dictionary, tun: String) -> Array:
 	if tun == "schlaf": return [h.tuer(b), "steh", null]
 	if b.get("beruf", "") == "wache": return []
 	if b.has("ort") and (tun != "abend" or b.beruf in ["wirt", "priester"]):
-		var p := h._platz(Vector3(b.ort[0], 0, b.ort[1]), 0.35); var bl = b.get("blick"); if b.beruf == "schmied": return [p, "bau", null, "zeug_hammer"]
+		var p := h._platz(Vector3(b.ort[0], 0, b.ort[1]), 0.35); var bl = b.get("blick"); 
+		if b.beruf == "schmied":
+			var t := Vector2(b.tuer[0], b.tuer[1]); var hm := t - (Vector2(p.x, p.z) - t); for q in h._dorfdaten(b.z).get("haus", []): if q.has("tx") and Vector2(q.tx, q.tz).distance_to(t) < 0.5: hm = Vector2(q.x, q.z)
+			var am := Schmiedekunst.platz(h, b.id, t, hm, p); return [am[1], "schmied", am[2], "zeug_hammer"] if am.size() else [p, "steh2", null]
 		return [p, "bet" if b.beruf == "priester" else "stehf2" if b.has("frau") else ["steh2", "steh3"][absi(hash(b.id)) % 2], null if bl == null else Vector3(bl[0], 0, bl[1])]
 	var a := anker(b); var ziel := a
 	if b.has("hof"): var hf: Dictionary = s.hof; ziel = Vector2(hf.x, hf.z) + Vector2.from_angle(randf() * TAU) * randf_range(5.0, 24.0); return [h._platz(Vector3(ziel.x, 0, ziel.y), 0.35), "beeren" if b.beruf == "magd" and randf() < 0.4 else st, null]

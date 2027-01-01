@@ -391,7 +391,7 @@ func _esse() -> void:
 func _amboss() -> void:
 	hw = 0.42; tf = 0.7; ho = 0.85; var a := unter(Vector3(0, 0, 0.35)); dreh([[0.0, 0.0], [0.29, 0.0], [0.27, 0.25], [0.25, 0.48], [0.24, 0.50], [0.0, 0.50]], Vector3.ZERO, 14, HOLZ, Color(0.62, 0.50, 0.42), Vector3.ZERO, false); dreh([[0.295, 0.10], [0.295, 0.15]], Vector3.ZERO, 14, EISEN, W)
 	k(Vector3(0.34, 0.06, 0.22), Vector3(0, 0.53, 0), Vector3.ZERO, EISEN, W, 0.015); k(Vector3(0.18, 0.12, 0.11), Vector3(0, 0.61, 0), Vector3.ZERO, EISEN, W, 0.02); k(Vector3(0.46, 0.13, 0.15), Vector3(0.02, 0.725, 0), Vector3.ZERO, EISEN, Color(1, 1, 1), 0.012); dreh([[0.072, 0.0], [0.055, 0.12], [0.025, 0.22], [0.0, 0.26]], Vector3(-0.20, 0.735, 0), 10, EISEN, W, Vector3(0, 0, PI / 2 - 0.08))
-	hell = 1.3; k(Vector3(0.30, 0.022, 0.03), Vector3(0.12, 0.802, 0.02), Vector3(0, 0.4, 0), EISEN, Color(1, 0.45, 0.12), 0.004); hell = 0.0; rohr([Vector3(-0.02, 0.81, 0.05), Vector3(0.14, 0.82, 0.30)], 0.014, 0.017, HOLZ, hz, 6); k(Vector3(0.10, 0.06, 0.06), Vector3(-0.03, 0.82, 0.04), Vector3(0, 0.55, 0), EISEN, W, 0.008); t0 = a
+	t0 = a
 func _wasserfass() -> void:
 	hw = 0.36; tf = 0.72; ho = 0.7; var p := Vector3(0, 0, 0.36); dreh([[0.0, 0.02], [0.29, 0.0], [0.335, 0.30], [0.33, 0.62], [0.30, 0.62], [0.30, 0.54], [0.0, 0.54]], p, 16, HOLZ, f(hz), Vector3.ZERO, false); for y in [0.10, 0.50]: dreh([[0.312 + y * 0.05, y - 0.02], [0.314 + y * 0.05, y + 0.02]], p, 16, EISEN, W)
 	dreh([[0.30, 0.545], [0.0, 0.546]], p, 14, GLAS, Color(0.12, 0.16, 0.18)); k(Vector3(0.03, 0.5, 0.03), p + Vector3(0.1, 0.62, 0.1), Vector3(0.4, 0, -0.3), EISEN, W, 0.004)
