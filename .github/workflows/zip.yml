@@ -5,7 +5,7 @@ on:
     branches: ['claude/**', main]
     paths: ['.github/workflows/zip.yml']
 permissions: { contents: read, actions: read }
-env: { LAUF: '53062038174', STAND: c6fa3d1, GODOT: 4.6-stable }
+env: { LAUF: '53163119680', STAND: 392b392, GODOT: 4.6-stable }
 jobs:
   packen:
     runs-on: ubuntu-latest
