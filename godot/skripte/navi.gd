@@ -45,6 +45,7 @@ static func _zeilen() -> void:
 	g.add_faces(f, Transform3D())
 	if im:
 		for l in W.kerker.saeulen.values(): for s in l: if s[0] > o.x and s[1] > o.y and s[0] < o.x + n and s[1] < o.y + n: _kreis(g, s[0], s[1], s[2], W.kerker.Y - 0.5)
+		if not W.kerker is Riesenhoehle: for b in W.kerker.sp.alle(): if b[0] > o.x and b[1] > o.y and b[0] < o.x + n and b[1] < o.y + n: var ba := Basis(Vector3(b[4], 0, -b[5]), Vector3.UP, Vector3(b[5], 0, b[4])); var p := Vector3(b[0], 0, b[1]); g.add_projected_obstruction(PackedVector3Array([p + ba * Vector3(-b[2], 0, -b[3]), p + ba * Vector3(b[2], 0, -b[3]), p + ba * Vector3(b[2], 0, b[3]), p + ba * Vector3(-b[2], 0, b[3])]), W.kerker.Y - 0.5, 4.0, false)
 	else:
 		var da := {}
 		for j in range(floori(o.y / 8.0), floori((o.y + n) / 8.0) + 1): for i in range(floori(o.x / 8.0), floori((o.x + n) / 8.0) + 1):

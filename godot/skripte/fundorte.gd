@@ -225,7 +225,7 @@ static func takt(h) -> void:
 		if d.art != "fund" or not d.has("n3"): continue
 		var l: float = d.p.distance_to(p)
 		if d.id == "karton" and l > 3.2 and l < 16.0 and (d.p - p).normalized().dot(Vector3(sin(h.held.kyaw + PI), 0, cos(h.held.kyaw + PI))) < 0.1:
-			var q: Vector3 = d.p + (p - d.p).normalized() * 0.5; if W.frei(q.x, q.z, 0.4): q.y = W.HL(q.x, q.z); d.p = q; d.n3.position = q; d.n3.rotation.y = atan2(p.x - q.x, p.z - q.z)
+			var q: Vector3 = d.p + (p - d.p).normalized() * 0.5; if W.frei(q.x, q.z, 0.4): q.y = W.HL(q.x, q.z); d.p = q; d.n3.position = q; d.n3.rotation.y = atan2(p.x - q.x, p.z - q.z); h.fest_machen(d)
 		if _t > 0.0 or l > 13.0 or d.txt == "": continue
 		match d.id:
 			"streit": _t = 5.0; h.ui.ruf(d.n3.get_child(randi() % 2), ["Ich war zuerst tot!", "Zähl doch die Würmer!", "Du warst schon immer langsam.", "Mein Schädel ist älter!"][randi() % 4])
@@ -306,7 +306,7 @@ static func _an(n: Node3D, m: Mesh, p := Vector3.ZERO, rot := 0.0, s := 1.0, wei
 	var i := MeshInstance3D.new(); i.mesh = m; i.position = p; i.rotation.y = rot; i.scale = Vector3.ONE * s; i.visibility_range_end = weit; n.add_child(i); return i
 static func _neu_bauen(h, d: Dictionary) -> void:
 	if d.has("n3"): for c in d.n3.get_children(): c.queue_free()
-	if d.has("n3"): baue(h, d.n3, d)
+	if d.has("n3"): baue(h, d.n3, d); h.fest_machen(d)
 static func _vogel(h, d: Dictionary) -> void:
 	if d.has("n3"): var v: Vector3 = (h.held.position - d.p); v.y = 0; var q: Vector3 = v + Vector3(sin(h.held.kyaw), 0, cos(h.held.kyaw)) * 2.2; _an(d.n3, _scheuche(), q, atan2(-q.x, -q.z) + PI, 1.05)
 static func _scheuche() -> Mesh:

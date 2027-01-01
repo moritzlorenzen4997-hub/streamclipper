@@ -185,11 +185,20 @@ func bahn(oben: Vector3, unten: Vector3, b0: float, b1: float, f: Color) -> void
 # Wiederkehrende Stücke entstehen in vier Spielarten und werden danach nur noch hineinkopiert
 var _vor := {}
 func _bau(n: String) -> void: call("_" + n)
+# Pflanzen, Felle und loses Kleinzeug geben nach
+const WEICH := ["schilf", "schilfb", "farne", "laub", "blumen", "felle", "irrlicht", "balkenh"]
+# Einzelstück (Lampe, Prunkstück) bauen und seinen Umriss eintragen
+func _baus(n: String) -> void:
+	var a := m.v.size(); var t := m.t0; var q := m; _bau(n); if n in WEICH: return
+	k.sp.dazu(Sperre.umriss(q.v.slice(a), t.affine_inverse()), t)
 func _stueck(n: String) -> void:
 	var key := "%s|%d|%d|%s" % [n, r.randi() % 4, roundi(float(m.get_meta("h", 0.0)) * 4.0), m.ao]
 	if not _vor.has(key):
 		var alt := m; var st := strahl; m = Moebel.new(); m.ao = alt.ao; m.r.seed = hash(key); m.set_meta("h", alt.get_meta("h", 4.5)); strahl = []; _bau(n); _vor[key] = [m, strahl]; m = alt; strahl = st
 	var v: Array = _vor[key]; m.dazu(v[0], m.t0)
+	if m.ao and m.t0.origin.y < 1.5 and not n in WEICH:
+		if v.size() < 3: v.append(Sperre.umriss(v[0].v))
+		k.sp.dazu(v[2], m.t0)
 	for x in v[1]:
 		var y: Array = x.duplicate(); for i in (1 if y.size() == 3 else 4): y[i] = m.t0 * (y[i] as Vector3)
 		strahl.append(y)
@@ -221,14 +230,15 @@ func einrichten(kasten: Dictionary, pfad: Array, seite: Array, arten: Dictionary
 		var l := flaechen.filter(func(f): return f[2] == i + 1 and not nah.has(f[3])); var zahl := 6 if i == 6 else 3 if l.size() > 22 else 2
 		if l.is_empty(): continue
 		l.sort_custom(func(a, b): return _wi(a, kasten[alle[i]]) < _wi(b, kasten[alle[i]])); var v := r.randi() % l.size()
-		for e in zahl: var f: Array = l[(v + e * l.size() / zahl) % l.size()]; belegt[f] = 1; auf(f[0], f[1]); _bau(s.lampe[0])
+		for e in zahl: var f: Array = l[(v + e * l.size() / zahl) % l.size()]; belegt[f] = 1; auf(f[0], f[1]); _baus(s.lampe[0])
 	var gang := flaechen.filter(func(f): return f[2] == 0 and not nah.has(f[3])); var gl := []
 	for f in gang:
 		var weit := true; for p in gl: weit = weit and p.distance_to(f[0]) > 11.0
-		if weit and _wahl(f) < 0.5: gl.append(f[0]); belegt[f] = 1; auf(f[0], f[1]); _bau(s.lampe[0])
+		if weit and _wahl(f) < 0.5: gl.append(f[0]); belegt[f] = 1; auf(f[0], f[1]); _baus(s.lampe[0])
 	for f in flaechen:
 		if belegt.has(f): continue
 		var z := r.randf(); var su := 0.0
+		var hin: Vector2i = f[3] + Vector2i(roundi(-sin(f[1])), roundi(-cos(f[1]))); if k.tor.has(hin) or k.geheim.has(hin): continue     # vor Toren und Geheimwänden bleibt es frei
 		for w in s.wand: su += w[1]; if z < su: auf(f[0], f[1]); _stueck(w[0]); break
 	for j in N: for i in N:
 		var c := Vector2i(i, j)
@@ -244,7 +254,7 @@ func einrichten(kasten: Dictionary, pfad: Array, seite: Array, arten: Dictionary
 	if s.has("schiene") or s.has("teppich"): _laeufer(tuer)
 	# Prunkstück an der Wand gegenüber dem Eingang, sonst im Norden
 	var a6: Array = kasten[pfad[6]]; var vo: Vector2i = pfad[5] - pfad[6]; var ri := Vector2i(-vo.x, -vo.y); if ri == Vector2i(0, 1) or ri.x != 0: ri = Vector2i(0, -1) if vo != Vector2i(0, -1) else Vector2i(0, 1)
-	auf(Vector3((a6[0] + 4.5 + ri.x * 4.5) * C, Y, (a6[1] + 4.5 + ri.y * 4.5) * C), atan2(-ri.x, -ri.y)); k.set_meta("prunk", ort(Vector3(0, 0, 2))); _bau(s.prunk)
+	auf(Vector3((a6[0] + 4.5 + ri.x * 4.5) * C, Y, (a6[1] + 4.5 + ri.y * 4.5) * C), atan2(-ri.x, -ri.y)); k.set_meta("prunk", ort(Vector3(0, 0, 2))); _baus(s.prunk)
 	auf(Vector3((a6[0] + 4.5) * C, Y, (a6[1] + 4.5) * C)); if not s.form in ["hoehle"]: _rund_boden()
 	_fertig()
 func _wi(f: Array, a: Array) -> float: return atan2(f[0].x - (a[0] + a[2] * 0.5) * C, f[0].z - (a[1] + a[3] * 0.5) * C)

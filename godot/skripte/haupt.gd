@@ -613,8 +613,20 @@ func _fernrohr(n: Node3D, ziel: Vector3) -> void:
 	for i in 3: var a := i * TAU / 3.0; stab.call(Vector3(cos(a) * 0.55, -0.1, sin(a) * 0.55), k - Vector3(0, 0.08, 0), 0.028, 0.034, holz)
 	stab.call(k - d * 0.55, k + d * 0.10, 0.045, 0.055, mess); stab.call(k + d * 0.10, k + d * 0.60, 0.060, 0.072, mess); stab.call(k + d * 0.57, k + d * 0.64, 0.084, 0.084, mess); stab.call(k - d * 0.62, k - d * 0.53, 0.040, 0.062, mess)
 const BAU := {"brett": ["dinge/bench_1", 1.0], "laterne": ["dinge/obelisk_b", 0.7], "sturm": ["dinge/obelisk", 0.8], "feuer": ["dinge/campfire", 1.3], "truhe": ["dinge/crate_a", 0.8], "erz": ["dinge/stone_pile", 0.7], "holz": ["dinge/wood_sm_pile_a", 1.0], "pflanze": ["", 1], "grab": ["dinge/block_granite", 0.6], "strauss": ["dinge/basket_celt_a", 1.0], "puppe": ["dinge/sack_1", 0.6]}
+const LEICHT := ["pflanze", "mond", "strauss", "puppe", "funke", "holz", "erz", "ausgang"]
 func _baue(d: Dictionary) -> void:
 	if d.has("n3"): return
+	_baue_(d); if not d.art in LEICHT: fest_machen(d)
+# Aufgestelltes steht im Weg; ist es groß, reicht die Hand vom Rand aus bis hin
+func fest_machen(d: Dictionary) -> void:
+	var sp: Sperre = kerker.sp if kerker else W.dyn; var p: Vector3 = d.p
+	if Sperre.an(sp, d.n3, W.H(p.x, p.z)) == 0 or d.get("txt", "") == "": return
+	var nah := 9.0
+	for i in 16:
+		var v := Vector3(sin(i * TAU / 16.0), 0, cos(i * TAU / 16.0))
+		for k in 22: var q := p + v * (k * 0.2); if W.schieb(q, 0.38).distance_squared_to(q) < 1e-4: nah = minf(nah, k * 0.2); break
+	if nah < 8.0 and nah - 1.2 > float(d.get("r", 2.6)) - 0.5: d["r"] = nah - 0.7
+func _baue_(d: Dictionary) -> void:
 	var n := Node3D.new(); add_child(n); n.position = d.p; d["n3"] = n; var b: Array = BAU.get(d.art, ["", 1])
 	if d.art == "fund": Fundorte.baue(self, n, d); return
 	if d.art == "arena": Arena.baue_tor(self, n, d.id); return

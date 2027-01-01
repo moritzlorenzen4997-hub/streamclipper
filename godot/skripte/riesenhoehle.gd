@@ -314,7 +314,7 @@ func _zierde(k: String, p: Vector3, figur: String) -> void:
 		"echo": t = [["k", holz, Vector3(0.12, 1.3, 0.12), Vector3(0, 0.65, 0)], ["k", holz * 1.4, Vector3(1.1, 0.42, 0.07), Vector3(0, 1.35, 0.05), Vector3(0, 0, 0.06)]]
 		"hoehlenmalerei": t = [["s", Color(0.42, 0.40, 0.38), Vector3(2.6, 3.0, 0.9), Vector3(0, 1.2, 0)], ["k", Color(0.45, 0.12, 0.07), Vector3(0.09, 0.8, 0.03), Vector3(-0.3, 1.5, 0.46)], ["s", Color(0.45, 0.12, 0.07), Vector3(0.24, 0.24, 0.05), Vector3(-0.3, 2.0, 0.44)], ["k", Color(0.45, 0.12, 0.07), Vector3(0.6, 0.06, 0.03), Vector3(0.05, 1.7, 0.47), Vector3(0, 0, 0.5)], ["k", Color(0.45, 0.12, 0.07), Vector3(0.07, 0.5, 0.03), Vector3(-0.42, 0.95, 0.44), Vector3(0, 0, -0.4)], ["k", Color(0.45, 0.12, 0.07), Vector3(0.07, 0.5, 0.03), Vector3(-0.18, 0.95, 0.44), Vector3(0, 0, 0.4)]]
 	if t.is_empty(): return
-	var n := MeshInstance3D.new(); n.mesh = Fundorte.netz("hoehlenei_" + k, t); n.position = p; add_child(n)
+	var n := MeshInstance3D.new(); n.mesh = Fundorte.netz("hoehlenei_" + k, t); n.position = p; add_child(n); Sperre.an(sp, n, boden(p.x, p.z))
 	if k == "echo": var l := Label3D.new(); l.text = "Bitte nicht rufen."; l.font = h.ui.f2; l.font_size = 44; l.pixel_size = 0.0042; l.modulate = Color(0.12, 0.08, 0.05); l.outline_size = 0; l.position = p + Vector3(0, 1.35, 0.10); l.rotation.z = 0.06; add_child(l)
 
 # ── Laternen, Torbögen, Schreine ──
@@ -331,7 +331,7 @@ func _pfost(x: float, z: float, r: float) -> void:
 func _steinwerk(name: String, t: Array, p: Vector3, rot: float, moos := 0.5, he := 1.0) -> MeshInstance3D:
 	var me: ArrayMesh = Fundorte.netz(name, t); var a := me.surface_get_arrays(0).duplicate(true); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c := PackedColorArray(); var b := Basis(Vector3.UP, rot); var e := _licht(p) ; var no: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	for i in v.size(): var w := p + b * v[i]; var q := _licht(w).lerp(e, 0.4); var s := clampf(0.80 + 0.35 * no[i].y, 0.4, 1.2) * he; c.append(Color(sqrt(q.r * s / 4.0), sqrt(q.g * s / 4.0), sqrt(q.b * s / 4.0), moos * (0.6 + 0.4 * no[i].y)))
-	a[Mesh.ARRAY_COLOR] = c; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = _stoff; mi.cast_shadow = 0; mi.position = p; mi.rotation.y = rot; mi.visibility_range_end = 260.0; add_child(mi); return mi
+	a[Mesh.ARRAY_COLOR] = c; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = _stoff; mi.cast_shadow = 0; mi.position = p; mi.rotation.y = rot; mi.visibility_range_end = 260.0; add_child(mi); Sperre.an(sp, mi, boden(p.x, p.z)); return mi
 func _laternen() -> void:
 	var holz := Color(0.22, 0.15, 0.10); var eisen := Color(0.10, 0.10, 0.12); var glas := Color(1.0, 0.78, 0.42) * 1.6; var t := []
 	match gst:

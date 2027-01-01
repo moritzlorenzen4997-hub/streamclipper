@@ -125,8 +125,11 @@ func gewichte(x: float, z: float) -> Array:
 	return [(1 - a) * b * r, a * b * r, (1 - a) * (1 - b) * r, a * (1 - b) * r, f]
 
 # Aus Hindernissen herausschieben. Gibt true bei Berührung.
+var dyn := Sperre.new()      # zur Laufzeit aufgestellte Dinge im Freien
 func schieb(p: Vector3, r: float) -> Vector3:
-	if kerker: return kerker.schieb(p, r)
+	if kerker: return kerker.sp.schieb(kerker.schieb(p, r), r)
+	p = _schieb(p, r); return p if dyn.feld.is_empty() else dyn.schieb(p, r)
+func _schieb(p: Vector3, r: float) -> Vector3:
 	var fe := Vector2i(int(floor(p.x / FELD)), int(floor(p.z / FELD))); var fi := _feld(fe)
 	if fi >= 0:
 		for i in range(stamm_ab[fi], stamm_ab[fi + 1]):
@@ -308,7 +311,7 @@ func dorf(id: String) -> Dictionary:
 # Steckt der Punkt in einem Hindernis? Für Pfeile und Zauber (auch runde Stämme)
 # staemme: auch Baumstämme zählen (für Geschosse; Blicke und Wegsuche gehen daran vorbei)
 func fest(p: Vector3, staemme := false) -> bool:
-	if kerker: return kerker.wand(p)
+	if kerker: return kerker.wand(p) or not kerker.sp.feld.is_empty() and kerker.sp.belegt(p, p.y - H(p.x, p.z))
 	if staemme:
 		var fi := _feld(Vector2i(int(floor(p.x / FELD)), int(floor(p.z / FELD))))
 		if fi >= 0:

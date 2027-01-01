@@ -43,6 +43,7 @@ var rausch := FastNoiseLite.new()
 var schluessel := false
 var boss_da = null
 var scheine: Array[Node3D] = []     # Lichtflecken der Fackeln
+var sp := Sperre.new()      # Einrichtung als Hindernis, aus der sichtbaren Form
 var saeulen := {}                   # Rasterzelle -> [[x, z, Radius]]
 var ausl := []                      # einmalige Auslöser: {p, r, art}
 var schatz := ""                    # Kennung der gesicherten Truhe
@@ -189,7 +190,7 @@ func _raumarten(pfad: Array, seite: Array, r: RandomNumberGenerator) -> Dictiona
 	else: o[frei[-1]] = "schatz"
 	return o
 func _stell(n: String, p: Vector3, rot := 0.0, s := 1.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); mi.mesh = h.u.modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; add_child(mi); _merk(mi, n); return mi
+	var mi := MeshInstance3D.new(); mi.mesh = h.u.modell(n); mi.position = p; mi.rotation.y = rot; mi.scale = Vector3.ONE * s; add_child(mi); _merk(mi, n); Sperre.an(sp, mi, boden(p.x, p.z)); return mi
 func _saeule(p: Vector3, rad: float) -> void:
 	var q := Vector2i(int(floor(p.x / C)), int(floor(p.z / C)))
 	if not saeulen.has(q): saeulen[q] = []

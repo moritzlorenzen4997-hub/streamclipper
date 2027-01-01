@@ -172,6 +172,24 @@ func innerhalb(p: Vector3, r: float) -> Vector3:
 var _feld := {}
 var _feld_n := -1
 func neu_raster() -> void: _feld_n = -1
+# Genaue Umrisse aller Möbel, auch von Stühlen, Bänken und Kleinkram. Gilt nur für den Helden:
+# die Bewohner müssen sich ja hinsetzen und hinlegen können.
+var genau: Sperre = null
+static var _um := {}
+func _genau() -> void:
+	genau = Sperre.new()
+	for i in rb.stuecke.size():
+		var s: Array = rb.stuecke[i]; var t: Transform3D = s[3]; if _zu.has(i) or absf(t.origin.y) > 0.3: continue
+		var k := "%s|%s|%d|%d" % [s[0], s[1], s[2], roundi(t.basis.x.length() * 20.0)]
+		if not _um.has(k): _um[k] = Sperre.umriss(Moebel.hol(s[0], s[1], s[2]).v, Transform3D(Basis.from_scale(Vector3.ONE * t.basis.x.length()), Vector3.ZERO), 0.28)
+		genau.dazu(_um[k], Transform3D(t.basis, t.origin + Vector3(o.x, 0, o.z)), i)
+func drin(p: Vector3, alt: Vector3) -> Vector3:
+	if genau == null: _genau()
+	var r := 0.27; var q := p
+	for i in 4:
+		var a := schieb(genau.schieb(q, r), r); var gut := a.distance_squared_to(q) < 1e-7; q = a; if gut: return Vector3(q.x, p.y, q.z)
+	# eingeklemmt zwischen zwei Möbeln: stehen bleiben
+	return Vector3(alt.x, p.y, alt.z) if Vector2(q.x - p.x, q.z - p.z).length() > 0.3 or genau.schieb(alt, r * 0.9).distance_squared_to(alt) < 1e-6 else Vector3(q.x, p.y, q.z)
 func _felder() -> void:
 	_feld.clear(); _feld_n = rb.boxen.size()
 	for k in rb.boxen:
@@ -260,7 +278,8 @@ func schlag_an(q: Vector3, r: float, n: float, viele := false, vom_held := true)
 	if z > 0 and vom_held and not tot: _empoert(q)
 	return true
 func _brich(i: int, q: Vector3, wucht: float) -> void:
-	var s: Array = rb.stuecke[i]; var m := _mass(i); var a: Array = _ab.get(i, [0, 0, 0, 0]); _zu[i] = true; _wund.erase(i); var k: Dictionary = gem.get_or_add("kaputt", {}); if not k.has(hid): k[hid] = [int(S.d.tag), []]
+	var s: Array = rb.stuecke[i]; var m := _mass(i); var a: Array = _ab.get(i, [0, 0, 0, 0]); _zu[i] = true; if genau: genau.weg(i)
+	_wund.erase(i); var k: Dictionary = gem.get_or_add("kaputt", {}); if not k.has(hid): k[hid] = [int(S.d.tag), []]
 	k[hid][0] = int(S.d.tag); k[hid][1].append(i); _raeum(i); for d in h.dinge: if d.art == "innen" and d.get("lose") is Dictionary and d.txt != "" and d.was in ["such", "lies", "laute", "pferd", "bild"]: d.txt = d.lose.txt if d.was != "such" or "Trümmer" in d.lose.txt else d.txt
 	if a[1] > 0: var leer := PackedByteArray(); leer.resize(a[1] * 12); (_netz_r.mesh as ArrayMesh).surface_update_vertex_region(0, a[0] * 12, leer)
 	# wer darauf sitzt oder liegt, steht auf

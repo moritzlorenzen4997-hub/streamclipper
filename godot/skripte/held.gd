@@ -284,6 +284,7 @@ func schritt(dt: float, e: Dictionary) -> void:
 	_klemmt(dt, l, b)
 	if fliegt(): stoss = Vector3.ZERO
 	if stoss.length_squared() > 0.05: position = W.geh(position, stoss * dt, 0.38); stoss = stoss.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
+	if h.kerker is Innen and st != "tod" and not fliegt(): position = h.kerker.drin(position, alt)
 	position.y = maxf(W.H(position.x, position.z), W.wasser(position.x, position.z) - 1.15)
 	var echt := (position - alt).length() / maxf(dt, 0.001); if st not in ["schlag", "magie"]: dreh = 0.0
 	fig.rotation.y = yaw + dreh; fig.position.y = luft

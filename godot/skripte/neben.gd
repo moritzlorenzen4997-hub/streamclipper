@@ -219,7 +219,7 @@ static func _kpunkt(h: Haupt) -> Vector3:
 static func _ding(h: Haupt, k: String, s: Dictionary, p: Vector3, i: int, mit_knoten := true) -> void:
 	var d := {"art": "neben", "id": "%s_%d_%d" % [k, int(st(k).s), i], "k2": k, "i": i, "p": p, "txt": s.txt, "r": 2.8}
 	d["n3"] = _knoten(h, s, p) if mit_knoten else _fahne(h, p)
-	h.ding(d); _da[k].dinge.append(d)
+	h.ding(d); _da[k].dinge.append(d); if mit_knoten and not s.has("fig"): h.fest_machen(d)
 static func _fahne(h: Haupt, p: Vector3) -> Node3D: return _knoten(h, {"bau": "dinge/sword_rack", "gr": 1.0}, p)
 static func _baue(h: Haupt, k: String) -> void:
 	var s := _sch(k); var d := st(k); var a := {"dinge": [], "s": int(d.s), "wes": []}; _da[k] = a
@@ -453,7 +453,7 @@ class Gut extends Node3D:
 	func _init(haupt: Haupt, s: Dictionary, p: Vector3) -> void:
 		h = haupt; hp = int(s.get("halt", 5)); position = p; h.add_child(self); rotation.y = randf() * TAU
 		if s.has("fig"): fig = Figur.neu(s.fig, s.get("gr", 1.0)); add_child(fig); fig.spiel("steh")
-		else: m = MeshInstance3D.new(); m.mesh = h.u.modell(s.gut); m.scale = Vector3.ONE * float(s.get("gr", 1.0)); m.visibility_range_end = 110.0; add_child(m)
+		else: m = MeshInstance3D.new(); m.mesh = h.u.modell(s.gut); m.scale = Vector3.ONE * float(s.get("gr", 1.0)); m.visibility_range_end = 110.0; add_child(m); Sperre.an(h.kerker.sp if h.kerker else W.dyn, self, W.H(p.x, p.z))
 	func _process(dt: float) -> void: if fig: fig.schritt(dt, position.distance_to(h.held.position))
 	func lebt() -> bool: return hp > 0
 	func treffer(_n: float, von: Vector3, _vom_held := true, _wucht := 0.0) -> void:
